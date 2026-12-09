@@ -482,4 +482,6 @@
         onChange,
         DICT
     };
+
+    applyDom(document);
 })();
