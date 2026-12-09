@@ -307,6 +307,7 @@
           body: { email, password }
         });
         const user = res.user;
+        if (window.API && window.API.setCachedUser) window.API.setCachedUser(user);
         notify(lang() === 'ne' ? 'सफलतापूर्वक लगइन भयो!' : 'Signed in successfully!', 'success');
         if (user && user.role === 'admin') {
           window.location.href = '/admin.html';
@@ -338,10 +339,13 @@
       const btn = document.getElementById('register-submit-btn');
       btn.disabled = true;
       try {
-        await window.API.request('/api/auth/register', {
+        const regRes = await window.API.request('/api/auth/register', {
           method: 'POST',
           body: payload
         });
+        if (window.API && window.API.setCachedUser && regRes && regRes.user) {
+          window.API.setCachedUser(regRes.user);
+        }
         notify(lang() === 'ne' ? 'खाता सफलतापूर्वक दर्ता भयो!' : 'Citizen account created successfully!', 'success');
         window.location.href = '/portal.html';
       } catch (err) {

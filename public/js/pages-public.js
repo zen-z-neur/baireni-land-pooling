@@ -1145,6 +1145,8 @@
         document.body.style.overflow = '';
     }
 
+    let lightboxKeyBound = false;
+
     function initLightboxControls() {
         const lb = document.getElementById('galleryLightbox');
         if (!lb) return;
@@ -1152,12 +1154,16 @@
         document.getElementById('lightboxPrev')?.addEventListener('click', () => openLightbox(pageState.lightboxIndex - 1));
         document.getElementById('lightboxNext')?.addEventListener('click', () => openLightbox(pageState.lightboxIndex + 1));
         lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
-        document.addEventListener('keydown', (e) => {
-            if (!lb.classList.contains('open')) return;
-            if (e.key === 'Escape') closeLightbox();
-            if (e.key === 'ArrowLeft') openLightbox(pageState.lightboxIndex - 1);
-            if (e.key === 'ArrowRight') openLightbox(pageState.lightboxIndex + 1);
-        });
+        if (!lightboxKeyBound) {
+            lightboxKeyBound = true;
+            document.addEventListener('keydown', (e) => {
+                const activeLb = document.getElementById('galleryLightbox');
+                if (!activeLb || !activeLb.classList.contains('open')) return;
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') openLightbox(pageState.lightboxIndex - 1);
+                if (e.key === 'ArrowRight') openLightbox(pageState.lightboxIndex + 1);
+            });
+        }
     }
 
     /* ========================================================================
@@ -1299,63 +1305,294 @@
     }
 
     /* ========================================================================
-       BOOTSTRAP PAGE ROUTER
+       PERSISTENT-HEADER SOFT ROUTER (PJAX) + API CACHE + PAGE LIFECYCLE
+       Keeps #site-header & #site-footer 100% mounted across all public pages
        ======================================================================== */
-    document.addEventListener('DOMContentLoaded', async () => {
-        const page = document.body.dataset.page || 'index';
-        const { user, bootstrap } = await window.API.renderLayout(page);
-        pageState.bootstrap = bootstrap;
+    const PUBLIC_ROUTES = {
+        '/': 'index',
+        '/index': 'index',
+        '/index.html': 'index',
+        '/about': 'about',
+        '/about.html': 'about',
+        '/progress': 'progress',
+        '/progress.html': 'progress',
+        '/map': 'map',
+        '/map.html': 'map',
+        '/news': 'news',
+        '/news.html': 'news',
+        '/documents': 'documents',
+        '/documents.html': 'documents',
+        '/gallery': 'gallery',
+        '/gallery.html': 'gallery',
+        '/contact': 'contact',
+        '/contact.html': 'contact'
+    };
+
+    const PREFETCH_URLS = [
+        '/index.html',
+        '/about.html',
+        '/progress.html',
+        '/map.html',
+        '/news.html',
+        '/documents.html',
+        '/gallery.html',
+        '/contact.html'
+    ];
+
+    const htmlCache = new Map();
+    const inflightHtml = new Map();
+    const apiCache = new Map();
+    const API_CACHE_TTL_MS = 60 * 1000;
+
+    let activePageLangHandler = null;
+    let currentUserRef = null;
+    let navToken = 0;
+    let progressTimer = null;
+    let currentRenderedCanon = '';
+    let currentRenderedSearch = '';
+
+    if (window.I18N) {
+        window.I18N.onChange(() => {
+            if (activePageLangHandler) activePageLangHandler();
+        });
+    }
+
+    function normalizePublicPath(pathname) {
+        if (!pathname) return '/';
+        const clean = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+        return clean;
+    }
+
+    function getPublicPageFromUrl(urlObj) {
+        if (!urlObj || urlObj.origin !== window.location.origin) return null;
+        return PUBLIC_ROUTES[normalizePublicPath(urlObj.pathname)] || null;
+    }
+
+    function canonicalUrlForCache(urlObj) {
+        const clean = normalizePublicPath(urlObj.pathname);
+        return clean === '/' ? '/index.html' : (clean.endsWith('.html') ? clean : `${clean}.html`);
+    }
+
+    function ensurePageContentWrapper() {
+        let wrapper = document.getElementById('page-content');
+        if (wrapper) return wrapper;
+        const header = document.getElementById('site-header');
+        const footer = document.getElementById('site-footer');
+        if (!header || !footer) return null;
+
+        wrapper = document.createElement('main');
+        wrapper.id = 'page-content';
+
+        let node = header.nextSibling;
+        header.parentNode.insertBefore(wrapper, node);
+        while (node && node !== footer) {
+            const next = node.nextSibling;
+            if (node.nodeType === 1 && node.tagName === 'SCRIPT') {
+                node = next;
+                continue;
+            }
+            wrapper.appendChild(node);
+            node = next;
+        }
+        return wrapper;
+    }
+
+    function ensureProgressBar() {
+        let bar = document.getElementById('navProgressBar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'navProgressBar';
+            bar.className = 'nav-progress-bar';
+            document.body.appendChild(bar);
+        }
+        return bar;
+    }
+
+    function startNavProgress() {
+        clearTimeout(progressTimer);
+        progressTimer = setTimeout(() => {
+            const bar = ensureProgressBar();
+            bar.classList.remove('done');
+            bar.classList.add('active');
+        }, 140);
+    }
+
+    function finishNavProgress() {
+        clearTimeout(progressTimer);
+        const bar = document.getElementById('navProgressBar');
+        if (!bar || !bar.classList.contains('active')) return;
+        bar.classList.remove('active');
+        bar.classList.add('done');
+        setTimeout(() => bar.classList.remove('done'), 220);
+    }
+
+    function fetchHtml(urlPath) {
+        if (htmlCache.has(urlPath)) return Promise.resolve(htmlCache.get(urlPath));
+        if (inflightHtml.has(urlPath)) return inflightHtml.get(urlPath);
+        const p = fetch(urlPath, { credentials: 'same-origin' })
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.text();
+            })
+            .then(text => {
+                htmlCache.set(urlPath, text);
+                inflightHtml.delete(urlPath);
+                return text;
+            })
+            .catch(err => {
+                inflightHtml.delete(urlPath);
+                throw err;
+            });
+        inflightHtml.set(urlPath, p);
+        return p;
+    }
+
+    function prefetchUrl(href) {
+        try {
+            const urlObj = new URL(href, window.location.origin);
+            if (!getPublicPageFromUrl(urlObj)) return;
+            const key = canonicalUrlForCache(urlObj);
+            if (!htmlCache.has(key) && !inflightHtml.has(key)) {
+                fetchHtml(key).catch(() => {});
+            }
+        } catch (_) {}
+    }
+
+    function ensureStylesheets(parsedDoc) {
+        const promises = [];
+        const existingHrefs = new Set(
+            Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'))
+                .map(el => new URL(el.getAttribute('href'), window.location.origin).pathname)
+        );
+        parsedDoc.head.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+            const href = link.getAttribute('href');
+            if (!href) return;
+            const abs = new URL(href, window.location.origin);
+            if (abs.origin !== window.location.origin) return;
+            if (existingHrefs.has(abs.pathname)) return;
+            const newLink = document.createElement('link');
+            newLink.rel = 'stylesheet';
+            newLink.href = href;
+            promises.push(new Promise(resolve => {
+                newLink.onload = resolve;
+                newLink.onerror = resolve;
+                setTimeout(resolve, 1500);
+            }));
+            document.head.appendChild(newLink);
+        });
+        return promises.length ? Promise.all(promises) : Promise.resolve();
+    }
+
+    function extractPageContentFragment(parsedDoc) {
+        const frag = document.createDocumentFragment();
+        const srcWrapper = parsedDoc.getElementById('page-content');
+        if (srcWrapper) {
+            Array.from(srcWrapper.childNodes).forEach(n => frag.appendChild(document.importNode(n, true)));
+            return frag;
+        }
+        const srcHeader = parsedDoc.getElementById('site-header');
+        const srcFooter = parsedDoc.getElementById('site-footer');
+        if (!srcHeader || !srcFooter) return null;
+
+        let node = srcHeader.nextSibling;
+        while (node && node !== srcFooter) {
+            if (!(node.nodeType === 1 && node.tagName === 'SCRIPT')) {
+                frag.appendChild(document.importNode(node, true));
+            }
+            node = node.nextSibling;
+        }
+        return frag;
+    }
+
+    async function fetchCachedApi(url, onFreshData) {
+        const entry = apiCache.get(url);
+        const now = Date.now();
+        if (entry) {
+            if (now - entry.ts > API_CACHE_TTL_MS) {
+                window.API.request(url).then(fresh => {
+                    apiCache.set(url, { data: fresh, ts: Date.now() });
+                    if (onFreshData) onFreshData(fresh);
+                }).catch(() => {});
+            }
+            return entry.data;
+        }
+        const data = await window.API.request(url);
+        apiCache.set(url, { data, ts: Date.now() });
+        return data;
+    }
+
+    function closeAllOpenModals() {
+        document.getElementById('noticeReaderModal')?.classList.remove('open');
+        document.getElementById('committeeDetailModal')?.classList.remove('open');
+        closeLightbox();
+    }
+
+    async function initPage(page, user, token) {
+        activePageLangHandler = null;
+        pageState.noticeFilter = 'all';
+        pageState.noticeQuery = '';
+        pageState.docFilter = 'all';
+        pageState.docQuery = '';
+        pageState.galleryFilter = 'all';
 
         if (page === 'index') {
             renderHome();
-            window.I18N.onChange(renderHome);
+            activePageLangHandler = renderHome;
+            return;
         }
 
         if (page === 'about') {
             wireOrgChartClicks();
             renderAboutHighlights();
-            try {
-                const res = await window.API.request('/api/public/committees');
-                pageState.committees = Array.isArray(res) ? res : (res.committees || []);
-                renderCommittees();
-            } catch (err) {
-                console.error(err);
-            }
-            window.I18N.onChange(() => {
+            activePageLangHandler = () => {
                 renderAboutHighlights();
                 renderCommittees();
                 const modal = document.getElementById('committeeDetailModal');
                 if (modal && modal.classList.contains('open') && pageState.activeCommitteeModal) {
                     openCommitteeModal(pageState.activeCommitteeModal);
                 }
-            });
+            };
+            try {
+                const res = await fetchCachedApi('/api/public/committees', (fresh) => {
+                    if (token !== navToken || document.body.dataset.page !== 'about') return;
+                    pageState.committees = Array.isArray(fresh) ? fresh : (fresh.committees || []);
+                    renderCommittees();
+                });
+                if (token !== navToken) return;
+                pageState.committees = Array.isArray(res) ? res : (res.committees || []);
+                renderCommittees();
+            } catch (err) {
+                console.error(err);
+            }
+            return;
         }
 
         if (page === 'progress') {
+            activePageLangHandler = renderProgress;
             try {
-                pageState.progressData = await window.API.request('/api/public/progress');
+                const res = await fetchCachedApi('/api/public/progress', (fresh) => {
+                    if (token !== navToken || document.body.dataset.page !== 'progress') return;
+                    pageState.progressData = fresh;
+                    renderProgress();
+                });
+                if (token !== navToken) return;
+                pageState.progressData = res;
                 renderProgress();
             } catch (err) {
                 console.error(err);
             }
-            window.I18N.onChange(renderProgress);
+            return;
         }
 
         if (page === 'map') {
             initMapTabs();
             renderMapLandUseTable();
-            window.I18N.onChange(renderMapLandUseTable);
+            activePageLangHandler = renderMapLandUseTable;
+            return;
         }
 
         if (page === 'news') {
-            await window.API.loadBookmarks();
-            try {
-                const res = await window.API.request('/api/public/notices');
-                pageState.notices = Array.isArray(res) ? res : (res.notices || []);
-                renderNotices();
-            } catch (err) {
-                console.error(err);
-            }
+            activePageLangHandler = renderNotices;
             document.querySelectorAll('#newsFilterPills .filter-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('#newsFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
@@ -1368,18 +1605,26 @@
                 pageState.noticeQuery = e.target.value;
                 renderNotices();
             });
-            window.I18N.onChange(renderNotices);
-        }
-
-        if (page === 'documents') {
-            await window.API.loadBookmarks();
             try {
-                const res = await window.API.request('/api/public/documents');
-                pageState.documents = Array.isArray(res) ? res : (res.documents || []);
-                renderDocuments();
+                const [, res] = await Promise.all([
+                    window.API.loadBookmarks(),
+                    fetchCachedApi('/api/public/notices', (fresh) => {
+                        if (token !== navToken || document.body.dataset.page !== 'news') return;
+                        pageState.notices = Array.isArray(fresh) ? fresh : (fresh.notices || []);
+                        renderNotices();
+                    })
+                ]);
+                if (token !== navToken) return;
+                pageState.notices = Array.isArray(res) ? res : (res.notices || []);
+                renderNotices();
             } catch (err) {
                 console.error(err);
             }
+            return;
+        }
+
+        if (page === 'documents') {
+            activePageLangHandler = renderDocuments;
             document.querySelectorAll('#docFilterPills .filter-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('#docFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
@@ -1392,18 +1637,27 @@
                 pageState.docQuery = e.target.value;
                 renderDocuments();
             });
-            window.I18N.onChange(renderDocuments);
+            try {
+                const [, res] = await Promise.all([
+                    window.API.loadBookmarks(),
+                    fetchCachedApi('/api/public/documents', (fresh) => {
+                        if (token !== navToken || document.body.dataset.page !== 'documents') return;
+                        pageState.documents = Array.isArray(fresh) ? fresh : (fresh.documents || []);
+                        renderDocuments();
+                    })
+                ]);
+                if (token !== navToken) return;
+                pageState.documents = Array.isArray(res) ? res : (res.documents || []);
+                renderDocuments();
+            } catch (err) {
+                console.error(err);
+            }
+            return;
         }
 
         if (page === 'gallery') {
             initLightboxControls();
-            try {
-                const res = await window.API.request('/api/public/gallery');
-                pageState.gallery = Array.isArray(res) ? res : (res.gallery || res.photos || []);
-                renderGallery();
-            } catch (err) {
-                console.error(err);
-            }
+            activePageLangHandler = renderGallery;
             document.querySelectorAll('#galleryFilterPills .filter-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('#galleryFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
@@ -1412,10 +1666,232 @@
                     renderGallery();
                 });
             });
-            window.I18N.onChange(renderGallery);
+            try {
+                const res = await fetchCachedApi('/api/public/gallery', (fresh) => {
+                    if (token !== navToken || document.body.dataset.page !== 'gallery') return;
+                    pageState.gallery = Array.isArray(fresh) ? fresh : (fresh.gallery || fresh.photos || []);
+                    renderGallery();
+                });
+                if (token !== navToken) return;
+                pageState.gallery = Array.isArray(res) ? res : (res.gallery || res.photos || []);
+                renderGallery();
+            } catch (err) {
+                console.error(err);
+            }
+            return;
         }
 
         if (page === 'contact') {
+            initContactPage(user);
+        }
+    }
+
+    async function navigateTo(rawHref, options = {}) {
+        const { pushState = true, restoreScrollY = null } = options;
+        const urlObj = new URL(rawHref, window.location.origin);
+        const targetPage = getPublicPageFromUrl(urlObj);
+        if (!targetPage) {
+            window.location.href = rawHref;
+            return;
+        }
+
+        const targetCanon = canonicalUrlForCache(urlObj);
+
+        // Same page navigation (hash jump or scroll to top)
+        if (currentRenderedCanon === targetCanon && urlObj.search === currentRenderedSearch) {
+            if (urlObj.hash) {
+                const targetEl = document.querySelector(urlObj.hash);
+                if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
+                if (pushState) history.pushState({ scrollY: window.scrollY }, '', urlObj.pathname + urlObj.search + urlObj.hash);
+            } else if (pushState) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+            return;
+        }
+
+        const wrapper = ensurePageContentWrapper();
+        if (!wrapper) {
+            window.location.href = rawHref;
+            return;
+        }
+
+        const myToken = ++navToken;
+
+        // Instant visual feedback on nav bar (header stays completely stationary!)
+        if (window.API && window.API.setActiveNav) {
+            window.API.setActiveNav(targetPage);
+        }
+        startNavProgress();
+
+        try {
+            const html = await fetchHtml(targetCanon);
+            if (myToken !== navToken) return;
+
+            const parser = new DOMParser();
+            const parsedDoc = parser.parseFromString(html, 'text/html');
+            await ensureStylesheets(parsedDoc);
+            if (myToken !== navToken) return;
+
+            const fragment = extractPageContentFragment(parsedDoc);
+            if (!fragment) {
+                window.location.href = rawHref;
+                return;
+            }
+
+            // Translate fragment BEFORE inserting into visible DOM (zero language flash!)
+            if (window.I18N) {
+                window.I18N.applyDom(fragment);
+            }
+
+            closeAllOpenModals();
+
+            // Save scroll position on outgoing history entry before pushing
+            if (pushState) {
+                try {
+                    history.replaceState({ ...(history.state || {}), scrollY: window.scrollY }, '', window.location.href);
+                } catch (_) {}
+            }
+
+            // Atomic swap of ONLY #page-content (header & footer untouched!)
+            wrapper.classList.remove('page-entering');
+            wrapper.replaceChildren(fragment);
+            void wrapper.offsetWidth; // trigger smooth fade-in
+            wrapper.classList.add('page-entering');
+
+            document.title = parsedDoc.title || document.title;
+            document.body.dataset.page = targetPage;
+            currentRenderedCanon = targetCanon;
+            currentRenderedSearch = urlObj.search;
+
+            if (pushState) {
+                const newUrl = urlObj.pathname + urlObj.search + urlObj.hash;
+                history.pushState({ scrollY: 0 }, '', newUrl);
+            }
+
+            // Scroll positioning (instant so scroll-behavior: smooth doesn't drag)
+            if (restoreScrollY !== null && typeof restoreScrollY === 'number') {
+                window.scrollTo({ top: restoreScrollY, behavior: 'instant' });
+            } else if (urlObj.hash) {
+                const hashTarget = document.querySelector(urlObj.hash);
+                if (hashTarget) {
+                    hashTarget.scrollIntoView({ behavior: 'instant' });
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+            } else {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            }
+
+            finishNavProgress();
+
+            // Ensure bootstrap is available
+            if (!pageState.bootstrap && window.API) {
+                pageState.bootstrap = window.API.getCachedBootstrap() || await window.API.getBootstrap();
+            }
+
+            await initPage(targetPage, currentUserRef, myToken);
+        } catch (err) {
+            finishNavProgress();
+            console.warn('Soft navigation fallback:', err);
+            window.location.href = rawHref;
+        }
+    }
+
+    function wireSoftNavigation() {
+        // Intercept internal public page clicks
+        document.addEventListener('click', (e) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!anchor) return;
+            if (anchor.hasAttribute('download')) return;
+            const targetAttr = anchor.getAttribute('target');
+            if (targetAttr && targetAttr !== '_self') return;
+
+            const rawHref = anchor.getAttribute('href');
+            if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) return;
+
+            let urlObj;
+            try {
+                urlObj = new URL(rawHref, window.location.origin);
+            } catch (_) {
+                return;
+            }
+            if (!getPublicPageFromUrl(urlObj)) return;
+
+            e.preventDefault();
+            navigateTo(urlObj.href, { pushState: true });
+        });
+
+        // Prefetch on hover / keyboard focus / touch intent
+        const handleIntent = (e) => {
+            const anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (anchor) prefetchUrl(anchor.getAttribute('href'));
+        };
+        document.addEventListener('pointerenter', handleIntent, true);
+        document.addEventListener('focusin', handleIntent, true);
+        document.addEventListener('touchstart', handleIntent, { passive: true, capture: true });
+
+        // Browser Back / Forward support
+        window.addEventListener('popstate', (e) => {
+            const urlObj = new URL(window.location.href);
+            if (!getPublicPageFromUrl(urlObj)) {
+                window.location.reload();
+                return;
+            }
+            const savedY = e.state && typeof e.state.scrollY === 'number' ? e.state.scrollY : 0;
+            navigateTo(window.location.href, { pushState: false, restoreScrollY: savedY });
+        });
+
+        // Quietly prefetch all public pages when idle so even Back/Home is 0ms
+        const idlePrefetch = () => {
+            PREFETCH_URLS.forEach(u => prefetchUrl(u));
+            // Also warm org-chart.css into browser cache if not yet loaded
+            if (!document.head.querySelector('link[href*="org-chart.css"]')) {
+                const preload = document.createElement('link');
+                preload.rel = 'prefetch';
+                preload.as = 'style';
+                preload.href = '/css/org-chart.css?v=3';
+                document.head.appendChild(preload);
+            }
+        };
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(idlePrefetch, { timeout: 1500 });
+        } else {
+            setTimeout(idlePrefetch, 600);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const page = document.body.dataset.page || 'index';
+        const initialUrl = new URL(window.location.href);
+        currentRenderedCanon = canonicalUrlForCache(initialUrl);
+        currentRenderedSearch = initialUrl.search;
+        ensurePageContentWrapper();
+        wireSoftNavigation();
+
+        // Render synchronously from cached bootstrap immediately if present
+        const cachedB = window.API.getCachedBootstrap ? window.API.getCachedBootstrap() : null;
+        if (cachedB) {
+            pageState.bootstrap = cachedB;
+        }
+
+        const myToken = ++navToken;
+        const layoutPromise = window.API.renderLayout(page);
+
+        // If we already have cached bootstrap on home/map/about, render content immediately before network!
+        if (cachedB && (page === 'index' || page === 'map' || page === 'about')) {
+            initPage(page, window.API.getCachedUser ? window.API.getCachedUser() : null, myToken);
+        }
+
+        const { user, bootstrap } = await layoutPromise;
+        currentUserRef = user;
+        const bootstrapChanged = !cachedB && Boolean(bootstrap);
+        pageState.bootstrap = bootstrap;
+
+        if (myToken !== navToken) return;
+        if (!cachedB || !(page === 'index' || page === 'map' || page === 'about') || bootstrapChanged) {
+            await initPage(page, user, myToken);
+        } else if (page === 'contact') {
             initContactPage(user);
         }
     });

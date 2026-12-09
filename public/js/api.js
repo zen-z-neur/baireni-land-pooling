@@ -4,10 +4,49 @@
    ============================================================================ */
 
 (function () {
-    let cachedUser = undefined;
-    let cachedBootstrap = null;
+    const USER_CACHE_KEY = 'baireni_user_cache_v1';
+    const BOOTSTRAP_CACHE_KEY = 'baireni_bootstrap_cache_v1';
+    const BOOTSTRAP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+    function readSessionJson(key) {
+        try {
+            const raw = sessionStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function writeSessionJson(key, value) {
+        try {
+            if (value === null || value === undefined) {
+                sessionStorage.removeItem(key);
+            } else {
+                sessionStorage.setItem(key, JSON.stringify(value));
+            }
+        } catch (_) {}
+    }
+
+    const storedUserWrap = readSessionJson(USER_CACHE_KEY);
+    const storedBootstrapWrap = readSessionJson(BOOTSTRAP_CACHE_KEY);
+    const bootstrapFresh = storedBootstrapWrap && storedBootstrapWrap.data &&
+        (Date.now() - (storedBootstrapWrap.ts || 0) < BOOTSTRAP_TTL_MS);
+
+    let cachedUser = storedUserWrap ? storedUserWrap.user : undefined;
+    let cachedBootstrap = storedBootstrapWrap && storedBootstrapWrap.data ? storedBootstrapWrap.data : null;
+    let bootstrapFetchedAt = storedBootstrapWrap ? (storedBootstrapWrap.ts || 0) : 0;
     let bookmarkKeys = new Set();
     let currentActivePage = '';
+
+    function setCachedUser(user) {
+        cachedUser = user || null;
+        writeSessionJson(USER_CACHE_KEY, { user: cachedUser, ts: Date.now() });
+    }
+
+    function clearUserCache() {
+        cachedUser = null;
+        writeSessionJson(USER_CACHE_KEY, { user: null, ts: Date.now() });
+    }
 
     function escapeHtml(str) {
         if (str === undefined || str === null) return '';
@@ -54,9 +93,9 @@
         if (!force && cachedUser !== undefined) return cachedUser;
         try {
             const data = await request('/api/auth/me');
-            cachedUser = data ? (data.user !== undefined ? data.user : data) : null;
+            setCachedUser(data ? (data.user !== undefined ? data.user : data) : null);
         } catch (err) {
-            cachedUser = null;
+            setCachedUser(null);
         }
         return cachedUser;
     }
@@ -65,7 +104,7 @@
         try {
             await request('/api/auth/logout', { method: 'POST' });
         } catch (_) {}
-        cachedUser = null;
+        clearUserCache();
         bookmarkKeys.clear();
         toast(window.I18N.getLang() === 'ne' ? 'सफलतापूर्वक लगआउट भयो।' : 'Signed out successfully.', 'info');
         const path = window.location.pathname;
@@ -77,12 +116,14 @@
     }
 
     async function getBootstrap(force = false) {
-        if (!force && cachedBootstrap) return cachedBootstrap;
+        const isFresh = cachedBootstrap && (Date.now() - bootstrapFetchedAt < BOOTSTRAP_TTL_MS);
+        if (!force && isFresh) return cachedBootstrap;
         try {
             cachedBootstrap = await request('/api/public/bootstrap');
+            bootstrapFetchedAt = Date.now();
+            writeSessionJson(BOOTSTRAP_CACHE_KEY, { data: cachedBootstrap, ts: bootstrapFetchedAt });
         } catch (err) {
             console.warn('Bootstrap fetch failed:', err.message);
-            cachedBootstrap = null;
         }
         return cachedBootstrap;
     }
@@ -197,9 +238,57 @@
         return I18N.t('gov.defaultTicker');
     }
 
+    function buildAuthMarkup(user, I18N) {
+        if (user) {
+            const isAdmin = user.role === 'admin';
+            const dest = isAdmin ? '/admin.html' : '/portal.html';
+            const label = isAdmin ? I18N.t('auth.admin') : I18N.t('auth.portal');
+            const icon = isAdmin ? 'fa-shield-halved' : 'fa-user-circle';
+            return {
+                key: `user:${user.id}:${user.role}:${I18N.getLang()}`,
+                html: `
+                    <a href="${dest}" class="top-auth-btn ${isAdmin ? 'admin-pill' : ''}">
+                        <i class="fas ${icon}"></i> ${escapeHtml(label)}
+                    </a>
+                    <button type="button" class="top-logout-btn" id="globalLogoutBtn">
+                        <i class="fas fa-sign-out-alt"></i> ${escapeHtml(I18N.t('auth.logout'))}
+                    </button>
+                `
+            };
+        }
+        return {
+            key: `guest:${I18N.getLang()}`,
+            html: `
+                <a href="/login.html" class="top-auth-btn">
+                    <i class="fas fa-sign-in-alt"></i> ${escapeHtml(I18N.t('auth.login'))}
+                </a>
+            `
+        };
+    }
+
+    function setActiveNav(activePage) {
+        currentActivePage = activePage || '';
+        const navMenu = document.getElementById('navMenu');
+        if (navMenu) {
+            navMenu.querySelectorAll('li[data-nav-id]').forEach(li => {
+                li.classList.toggle('active', li.dataset.navId === currentActivePage);
+            });
+            if (navMenu.classList.contains('open')) {
+                navMenu.classList.remove('open');
+                const icon = document.querySelector('#navToggle i');
+                if (icon) {
+                    icon.classList.add('fa-bars');
+                    icon.classList.remove('fa-times');
+                }
+            }
+        }
+    }
+
     function renderHeader(activePage) {
         const headerEl = document.getElementById('site-header');
-        if (!headerEl) return;
+        if (!headerEl || !window.I18N) return;
+
+        currentActivePage = activePage !== undefined ? (activePage || '') : currentActivePage;
 
         const I18N = window.I18N;
         const lang = I18N.getLang();
@@ -209,27 +298,33 @@
         const addressText = getSetting(settings, 'address', '') || getSetting(settings, 'office_address', '') || I18N.t('gov.addressShort');
         const phoneText = I18N.num(getSetting(settings, 'phone', '') || getSetting(settings, 'contact_phone', '') || I18N.t('gov.phoneShort'));
         const emailText = getSetting(settings, 'email', '') || getSetting(settings, 'contact_email', '') || I18N.t('gov.emailShort');
+        const auth = buildAuthMarkup(user, I18N);
 
-        let authHtml = '';
-        if (user) {
-            const isAdmin = user.role === 'admin';
-            const dest = isAdmin ? '/admin.html' : '/portal.html';
-            const label = isAdmin ? I18N.t('auth.admin') : I18N.t('auth.portal');
-            const icon = isAdmin ? 'fa-shield-halved' : 'fa-user-circle';
-            authHtml = `
-                <a href="${dest}" class="top-auth-btn ${isAdmin ? 'admin-pill' : ''}">
-                    <i class="fas ${icon}"></i> ${escapeHtml(label)}
-                </a>
-                <button type="button" class="top-logout-btn" id="globalLogoutBtn">
-                    <i class="fas fa-sign-out-alt"></i> ${escapeHtml(I18N.t('auth.logout'))}
-                </button>
-            `;
-        } else {
-            authHtml = `
-                <a href="/login.html" class="top-auth-btn">
-                    <i class="fas fa-sign-in-alt"></i> ${escapeHtml(I18N.t('auth.login'))}
-                </a>
-            `;
+        // Zero-flicker in-place patch when header is already mounted in the same language
+        if (headerEl.dataset.renderedLang === lang && document.getElementById('navMenu')) {
+            setActiveNav(currentActivePage);
+
+            const addrEl = document.getElementById('topBarAddress');
+            if (addrEl && addrEl.textContent !== addressText) addrEl.textContent = addressText;
+
+            const phoneEl = document.getElementById('topBarPhone');
+            if (phoneEl && phoneEl.textContent !== phoneText) phoneEl.textContent = phoneText;
+
+            const emailEl = document.getElementById('topBarEmail');
+            const emailLink = document.getElementById('topBarEmailLink');
+            if (emailEl && emailEl.textContent !== emailText) emailEl.textContent = emailText;
+            if (emailLink && emailLink.getAttribute('href') !== `mailto:${emailText}`) {
+                emailLink.setAttribute('href', `mailto:${emailText}`);
+            }
+
+            const authWrap = document.getElementById('topBarAuth');
+            if (authWrap && authWrap.dataset.authKey !== auth.key) {
+                authWrap.innerHTML = auth.html;
+                authWrap.dataset.authKey = auth.key;
+                const logoutBtn = document.getElementById('globalLogoutBtn');
+                if (logoutBtn) logoutBtn.addEventListener('click', logout);
+            }
+            return;
         }
 
         const navItems = [
@@ -243,14 +338,15 @@
             { id: 'contact', href: '/contact.html', icon: 'fa-phone-alt', key: 'nav.contact' }
         ];
 
+        headerEl.dataset.renderedLang = lang;
         headerEl.innerHTML = `
             <div class="gov-national-strip"></div>
             <div class="top-bar">
                 <div class="container">
                     <div class="top-bar-left">
-                        <span><i class="fas fa-map-marker-alt"></i> ${escapeHtml(addressText)}</span>
-                        <a href="tel:+97765560166"><i class="fas fa-phone-alt"></i> ${escapeHtml(phoneText)}</a>
-                        <a href="mailto:${escapeHtml(emailText)}"><i class="fas fa-envelope"></i> ${escapeHtml(emailText)}</a>
+                        <span><i class="fas fa-map-marker-alt"></i> <span id="topBarAddress">${escapeHtml(addressText)}</span></span>
+                        <a href="tel:+97765560166"><i class="fas fa-phone-alt"></i> <span id="topBarPhone">${escapeHtml(phoneText)}</span></a>
+                        <a href="mailto:${escapeHtml(emailText)}" id="topBarEmailLink"><i class="fas fa-envelope"></i> <span id="topBarEmail">${escapeHtml(emailText)}</span></a>
                     </div>
                     <div class="top-bar-right">
                         <button type="button" class="lang-toggle-btn" id="globalLangToggle" aria-label="Switch Language">
@@ -259,7 +355,7 @@
                             <span>|</span>
                             <span class="${lang === 'en' ? 'lang-pill-active' : ''}">EN</span>
                         </button>
-                        ${authHtml}
+                        <span id="topBarAuth" data-auth-key="${escapeHtml(auth.key)}" style="display:inline-flex; align-items:center; gap:8px;">${auth.html}</span>
                     </div>
                 </div>
             </div>
@@ -269,8 +365,8 @@
                     <div class="header-content">
                         <a href="/index.html" class="logo-section">
                             <div class="logo-pair">
-                                <img src="/images/nepal-emblem.svg" alt="Government of Nepal Emblem" class="gov-logo">
-                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Official Logo" class="vyas-logo-img">
+                                <img src="/images/nepal-emblem.svg" alt="Government of Nepal Emblem" class="gov-logo" width="68" height="78" decoding="sync" fetchpriority="high">
+                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Official Logo" class="vyas-logo-img" width="74" height="74" decoding="sync" fetchpriority="high">
                             </div>
                             <div class="title-section">
                                 <p class="gov-title">${escapeHtml(I18N.t('gov.line1'))}</p>
@@ -289,7 +385,7 @@
                     </button>
                     <ul class="nav-menu" id="navMenu">
                         ${navItems.map(item => `
-                            <li class="${activePage === item.id ? 'active' : ''}">
+                            <li data-nav-id="${item.id}" class="${currentActivePage === item.id ? 'active' : ''}">
                                 <a href="${item.href}">
                                     <i class="fas ${item.icon}"></i>
                                     <span>${escapeHtml(I18N.t(item.key))}</span>
@@ -322,13 +418,22 @@
         }
     }
 
+    function mountHeader(activePage) {
+        const page = activePage || (document.body && document.body.dataset ? document.body.dataset.page : '') || '';
+        renderHeader(page);
+    }
+
     function renderFooter() {
         const footerEl = document.getElementById('site-footer');
-        if (!footerEl) return;
+        if (!footerEl || !window.I18N) return;
         const I18N = window.I18N;
+        const lang = I18N.getLang();
         const settings = (cachedBootstrap && cachedBootstrap.settings) || {};
         const piuphone = I18N.num(getSetting(settings, 'piu_phone', '') || '+977 9856043491, +977 9840245225');
         const piuemail = getSetting(settings, 'piu_email', '') || 'bairenilandpoolingproject@gmail.com';
+        const footerKey = `${lang}|${piuphone}|${piuemail}`;
+        if (footerEl.dataset.footerKey === footerKey && footerEl.children.length > 0) return;
+        footerEl.dataset.footerKey = footerKey;
 
         footerEl.innerHTML = `
             <footer class="main-footer">
@@ -403,16 +508,16 @@
 
     async function renderLayout(activePage) {
         currentActivePage = activePage || '';
-        // Render immediate shell before network completes
+        // Ensure immediate shell & translations BEFORE awaiting network
         renderHeader(currentActivePage);
         renderFooter();
         ensureBackToTop();
+        if (window.I18N) window.I18N.applyDom(document);
 
-        // Fetch auth state + bootstrap in parallel
+        // Fetch auth state + bootstrap in parallel; patch header in-place (zero flicker)
         await Promise.all([getUser(true), getBootstrap()]);
         renderHeader(currentActivePage);
         renderFooter();
-        if (window.I18N) window.I18N.applyDom(document);
         return { user: cachedUser, bootstrap: cachedBootstrap };
     }
 
@@ -427,12 +532,18 @@
     window.API = {
         request,
         getUser,
+        getCachedUser: () => cachedUser,
+        setCachedUser,
+        clearUserCache,
         logout,
         getBootstrap,
+        getCachedBootstrap: () => cachedBootstrap,
         loadBookmarks,
         isBookmarked,
         toggleBookmark,
         updateBookmarkButton,
+        mountHeader,
+        setActiveNav,
         renderLayout,
         toast,
         escapeHtml
