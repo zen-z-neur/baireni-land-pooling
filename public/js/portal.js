@@ -6,10 +6,10 @@
   const PORTAL_DICT = {
     ne: {
       auth_brand_title: 'बैरेनी जग्गा एकीकरण आयोजना\nडिजिटल सेवा पोर्टल',
-      auth_brand_desc: 'व्यास नगरपालिका वडा नं. १०, तनहुँ अन्तर्गत सञ्चालित बैरेनी जग्गा एकीकरण आयोजनाको आधिकारिक नागरिक तथा प्रशासनिक पोर्टलमा स्वागत छ।',
+      auth_brand_desc: 'व्यास नगरपालिका वडा नं. १०, तनहुँ अन्तर्गत सञ्चालित बैरेनी जग्गा एकीकरण आयोजनाको आधिकारिक नागरिक सेवा पोर्टलमा स्वागत छ।',
       auth_feat_1: 'अनलाइन गुनासो तथा सुझाव दर्ता र टिकट नं. बाट अवस्था ट्र्याक',
       auth_feat_2: 'आयोजनाका महत्वपूर्ण सूचना तथा दस्तावेजहरू सुरक्षित (Bookmark) गर्नुहोस्',
-      auth_feat_3: 'आयोजना प्रशासन तथा सामग्री व्यवस्थापन (Admin CMS)',
+      auth_feat_3: 'आफ्नो नागरिक प्रोफाइल तथा सम्पर्क विवरण अद्यावधिक गर्नुहोस्',
       auth_brand_footer: 'आयोजना कार्यान्वयन इकाई (PIU), बैरेनी, व्यास-१०, तनहुँ',
       tab_login: 'लगइन',
       tab_register: 'नागरिक दर्ता',
@@ -88,10 +88,10 @@
     },
     en: {
       auth_brand_title: 'Baireni Land Pooling Project\nDigital Service Portal',
-      auth_brand_desc: 'Welcome to the official Citizen & Administration Portal of Baireni Land Pooling Project, Vyas Municipality Ward-10, Tanahun.',
+      auth_brand_desc: 'Welcome to the official Citizen Service Portal of Baireni Land Pooling Project, Vyas Municipality Ward-10, Tanahun.',
       auth_feat_1: 'Submit online grievances/suggestions and track status by Ticket No.',
       auth_feat_2: 'Bookmark important project notices and downloadable documents',
-      auth_feat_3: 'Official Project Administration & Content Management (Admin CMS)',
+      auth_feat_3: 'Manage your citizen profile and contact details',
       auth_brand_footer: 'Project Implementation Unit (PIU), Baireni, Vyas-10, Tanahun',
       tab_login: 'Login',
       tab_register: 'Citizen Register',
