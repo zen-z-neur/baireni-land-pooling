@@ -7,6 +7,8 @@
     const pageState = {
         bootstrap: null,
         committees: null,
+        expandedCommittees: new Set(),
+        activeCommitteeModal: null,
         progressData: null,
         notices: [],
         documents: [],
@@ -373,6 +375,142 @@
     /* ========================================================================
        2. ABOUT PAGE (about.html) — Interactive Org Chart + Dynamic Committees
        ======================================================================== */
+    function getCommitteeSlug(c, idx) {
+        return c.slug || c.code || `committee-${c.id || idx + 1}`;
+    }
+
+    function getMemberCountLabel(count) {
+        const isEn = window.I18N.getLang() === 'en';
+        if (isEn) {
+            return `${num(count)} ${count === 1 ? 'Member' : 'Members'}`;
+        }
+        return `${num(count)} सदस्य`;
+    }
+
+    function buildCommitteeTableHtml(c) {
+        const members = c.members || [];
+        if (!members.length) {
+            return `<p class="text-center" style="color:var(--text-light); padding:16px 0; margin:0;">${esc(t('common.noData'))}</p>`;
+        }
+        const hasContact = members.some(m => m.phone || m.email);
+        return `
+            <div class="table-responsive">
+                <table class="gov-table">
+                    <thead>
+                        <tr>
+                            <th style="width:65px;">${esc(t('common.sn'))}</th>
+                            <th>${esc(t('common.role'))}</th>
+                            <th>${esc(t('common.nameOrg'))}</th>
+                            ${hasContact ? `<th>${esc(t('common.contact'))}</th>` : ''}
+                            <th>${esc(t('common.responsibility'))}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${members.map((m, mIdx) => {
+                            const role = field(m, 'role') || field(m, 'position') || field(m, 'designation');
+                            const name = field(m, 'name') || field(m, 'full_name') || field(m, 'office');
+                            const org = field(m, 'organization') || field(m, 'office_name') || '';
+                            const resp = field(m, 'responsibility') || field(m, 'remarks') || '-';
+                            const contactBits = [];
+                            if (m.phone) contactBits.push(`<a href="tel:${esc(m.phone)}" style="color:var(--primary); font-weight:600; display:block;"><i class="fas fa-phone-alt" style="font-size:11px;"></i> ${esc(num(m.phone))}</a>`);
+                            if (m.email) contactBits.push(`<a href="mailto:${esc(m.email)}" style="color:var(--text-light); font-size:12.5px; display:block;"><i class="fas fa-envelope" style="font-size:11px;"></i> ${esc(m.email)}</a>`);
+                            return `
+                                <tr>
+                                    <td>${esc(num(mIdx + 1))}</td>
+                                    <td><strong>${esc(role)}</strong></td>
+                                    <td>
+                                        <strong>${esc(name)}</strong>
+                                        ${org && org !== name ? `<div style="font-size:12.5px; color:var(--text-light);">${esc(org)}</div>` : ''}
+                                    </td>
+                                    ${hasContact ? `<td>${contactBits.length ? contactBits.join('') : '-'}</td>` : ''}
+                                    <td>${esc(resp)}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function closeCommitteeModal() {
+        const modal = document.getElementById('committeeDetailModal');
+        if (modal) modal.classList.remove('open');
+        pageState.activeCommitteeModal = null;
+    }
+
+    function openCommitteeModal(committee) {
+        if (!committee) return;
+        pageState.activeCommitteeModal = committee;
+
+        let modal = document.getElementById('committeeDetailModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'committeeDetailModal';
+            modal.className = 'modal-backdrop';
+            modal.innerHTML = `
+                <div class="modal-card committee-modal-card" role="dialog" aria-modal="true" aria-labelledby="committeeModalTitle">
+                    <div class="modal-header committee-modal-header">
+                        <div class="committee-modal-title-wrap">
+                            <div class="committee-modal-icon" id="committeeModalIcon"></div>
+                            <div>
+                                <div class="committee-modal-meta" id="committeeModalMeta"></div>
+                                <h3 id="committeeModalTitle"></h3>
+                                <p class="committee-modal-desc" id="committeeModalDesc"></p>
+                            </div>
+                        </div>
+                        <button type="button" class="modal-close" id="committeeModalClose" aria-label="Close">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body committee-modal-body" id="committeeModalBody"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeCommitteeModal();
+            });
+            document.getElementById('committeeModalClose').addEventListener('click', closeCommitteeModal);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.classList.contains('open')) {
+                    closeCommitteeModal();
+                }
+            });
+        }
+
+        const icon = committee.icon || 'fa-users-cog';
+        const title = field(committee, 'name') || field(committee, 'title');
+        const desc = field(committee, 'description') || field(committee, 'subtitle');
+        const members = committee.members || [];
+
+        document.getElementById('committeeModalIcon').innerHTML = `<i class="fas ${esc(icon)}"></i>`;
+        document.getElementById('committeeModalMeta').innerHTML =
+            `<span class="committee-member-count">${esc(getMemberCountLabel(members.length))}</span>`;
+        document.getElementById('committeeModalTitle').textContent = title;
+        const descEl = document.getElementById('committeeModalDesc');
+        if (desc) {
+            descEl.textContent = desc;
+            descEl.style.display = '';
+        } else {
+            descEl.textContent = '';
+            descEl.style.display = 'none';
+        }
+        document.getElementById('committeeModalBody').innerHTML = buildCommitteeTableHtml(committee);
+        modal.classList.add('open');
+    }
+
+    function updateExpandAllButton(list) {
+        const btn = document.getElementById('committeesExpandAllBtn');
+        if (!btn) return;
+        const isEn = window.I18N.getLang() === 'en';
+        const allExpanded = list.length > 0 && list.every((c, idx) => pageState.expandedCommittees.has(getCommitteeSlug(c, idx)));
+        btn.setAttribute('aria-pressed', allExpanded ? 'true' : 'false');
+        btn.innerHTML = allExpanded
+            ? `<i class="fas fa-angle-double-up"></i> <span>${esc(isEn ? 'Collapse All' : 'सबै बन्द गर्नुहोस्')}</span>`
+            : `<i class="fas fa-angle-double-down"></i> <span>${esc(isEn ? 'Expand All' : 'सबै खोल्नुहोस्')}</span>`;
+    }
+
     function renderCommittees() {
         const container = document.getElementById('committeesContainer');
         if (!container) return;
@@ -382,91 +520,130 @@
             return;
         }
 
-        container.innerHTML = list.map((c, idx) => {
-            const slug = c.slug || c.code || `committee-${c.id || idx + 1}`;
+        const isEn = window.I18N.getLang() === 'en';
+        const headingLabel = isEn
+            ? 'Committees & Sub-Committees Roster'
+            : 'समिति तथा उपसमितिहरूको विस्तृत विवरण';
+
+        const cardsHtml = list.map((c, idx) => {
+            const slug = getCommitteeSlug(c, idx);
             const members = c.members || [];
             const title = field(c, 'name') || field(c, 'title');
             const desc = field(c, 'description') || field(c, 'subtitle');
             const icon = c.icon || 'fa-users-cog';
+            const isOpen = pageState.expandedCommittees.has(slug);
 
-            const hasContact = members.some(m => m.phone || m.email);
             return `
-                <div class="card mb-4 committee-roster-card" id="committee-${esc(slug)}" data-committee-slug="${esc(slug)}" data-committee-id="${esc(c.id || '')}" style="padding:26px;">
-                    <div style="display:flex; align-items:center; gap:13px; margin-bottom:16px; border-bottom:2px solid var(--primary-light); padding-bottom:12px;">
-                        <div style="width:44px; height:44px; border-radius:10px; background:rgba(26,82,118,0.1); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">
-                            <i class="fas ${esc(icon)}"></i>
+                <div class="card committee-roster-card committee-accordion${isOpen ? ' open' : ''}" id="committee-${esc(slug)}" data-committee-slug="${esc(slug)}" data-committee-id="${esc(c.id || '')}">
+                    <button type="button" class="committee-accordion-header" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="committee-panel-${esc(slug)}">
+                        <div class="committee-accordion-title-group">
+                            <div class="committee-accordion-icon">
+                                <i class="fas ${esc(icon)}"></i>
+                            </div>
+                            <div class="committee-accordion-text">
+                                <h3>${esc(num(idx + 1))}. ${esc(title)}</h3>
+                                ${desc ? `<small>${esc(desc)}</small>` : ''}
+                            </div>
                         </div>
-                        <div>
-                            <h3 style="margin:0; font-size:19px; color:var(--primary-dark);">${esc(num(idx + 1))}. ${esc(title)}</h3>
-                            ${desc ? `<small style="color:var(--text-light); font-size:13px;">${esc(desc)}</small>` : ''}
+                        <div class="committee-accordion-actions">
+                            <span class="committee-member-count">${esc(getMemberCountLabel(members.length))}</span>
+                            <span class="committee-accordion-chevron" aria-hidden="true">
+                                <i class="fas fa-chevron-down"></i>
+                            </span>
                         </div>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="gov-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:65px;">${esc(t('common.sn'))}</th>
-                                    <th>${esc(t('common.role'))}</th>
-                                    <th>${esc(t('common.nameOrg'))}</th>
-                                    ${hasContact ? `<th>${esc(t('common.contact'))}</th>` : ''}
-                                    <th>${esc(t('common.responsibility'))}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${members.map((m, mIdx) => {
-                                    const role = field(m, 'role') || field(m, 'position') || field(m, 'designation');
-                                    const name = field(m, 'name') || field(m, 'full_name') || field(m, 'office');
-                                    const org = field(m, 'organization') || field(m, 'office_name') || '';
-                                    const resp = field(m, 'responsibility') || field(m, 'remarks') || '-';
-                                    const contactBits = [];
-                                    if (m.phone) contactBits.push(`<a href="tel:${esc(m.phone)}" style="color:var(--primary); font-weight:600; display:block;"><i class="fas fa-phone-alt" style="font-size:11px;"></i> ${esc(num(m.phone))}</a>`);
-                                    if (m.email) contactBits.push(`<a href="mailto:${esc(m.email)}" style="color:var(--text-light); font-size:12.5px; display:block;"><i class="fas fa-envelope" style="font-size:11px;"></i> ${esc(m.email)}</a>`);
-                                    return `
-                                        <tr>
-                                            <td>${esc(num(mIdx + 1))}</td>
-                                            <td><strong>${esc(role)}</strong></td>
-                                            <td>
-                                                <strong>${esc(name)}</strong>
-                                                ${org && org !== name ? `<div style="font-size:12.5px; color:var(--text-light);">${esc(org)}</div>` : ''}
-                                            </td>
-                                            ${hasContact ? `<td>${contactBits.length ? contactBits.join('') : '-'}</td>` : ''}
-                                            <td>${esc(resp)}</td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
+                    </button>
+                    <div class="committee-accordion-panel" id="committee-panel-${esc(slug)}">
+                        <div class="committee-accordion-panel-inner">
+                            ${buildCommitteeTableHtml(c)}
+                        </div>
                     </div>
                 </div>
             `;
         }).join('');
+
+        container.innerHTML = `
+            <div class="committees-toolbar">
+                <div class="committees-toolbar-title">
+                    <i class="fas fa-layer-group"></i>
+                    <span>${esc(headingLabel)}</span>
+                </div>
+                <button type="button" class="committee-expand-all-btn" id="committeesExpandAllBtn"></button>
+            </div>
+            <div class="committees-accordion-list">
+                ${cardsHtml}
+            </div>
+        `;
+
+        updateExpandAllButton(list);
+
+        container.querySelectorAll('.committee-accordion-header').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const card = btn.closest('.committee-accordion');
+                if (!card) return;
+                const slug = card.dataset.committeeSlug;
+                const willOpen = !pageState.expandedCommittees.has(slug);
+                if (willOpen) {
+                    pageState.expandedCommittees.add(slug);
+                } else {
+                    pageState.expandedCommittees.delete(slug);
+                }
+                card.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                updateExpandAllButton(list);
+            });
+        });
+
+        const expandAllBtn = document.getElementById('committeesExpandAllBtn');
+        if (expandAllBtn) {
+            expandAllBtn.addEventListener('click', () => {
+                const allExpanded = list.every((c, idx) => pageState.expandedCommittees.has(getCommitteeSlug(c, idx)));
+                if (allExpanded) {
+                    pageState.expandedCommittees.clear();
+                } else {
+                    list.forEach((c, idx) => pageState.expandedCommittees.add(getCommitteeSlug(c, idx)));
+                }
+                container.querySelectorAll('.committee-accordion').forEach(card => {
+                    const isOpen = pageState.expandedCommittees.has(card.dataset.committeeSlug);
+                    card.classList.toggle('open', isOpen);
+                    const hdr = card.querySelector('.committee-accordion-header');
+                    if (hdr) hdr.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+                updateExpandAllButton(list);
+            });
+        }
     }
 
     function wireOrgChartClicks() {
-        document.querySelectorAll('[data-org-target]').forEach(node => {
-            node.addEventListener('click', () => {
-                const key = (node.getAttribute('data-org-target') || '').toLowerCase();
-                const cards = Array.from(document.querySelectorAll('.committee-roster-card'));
-                if (!cards.length) return;
+        const slugMap = {
+            tdc: 'vyas-tdc',
+            pmsc: 'project-management',
+            users: 'users-committee',
+            monitoring: 'monitoring-subcommittee',
+            dispute: 'dispute-subcommittee',
+            piu: 'piu-team'
+        };
 
-                // Match exact backend slugs ('vyas-tdc', 'project-management', 'users-committee', 'piu-team', 'monitoring-subcommittee', 'dispute-subcommittee')
-                const slugMap = {
-                    tdc: 'vyas-tdc',
-                    pmsc: 'project-management',
-                    users: 'users-committee',
-                    monitoring: 'monitoring-subcommittee',
-                    dispute: 'dispute-subcommittee',
-                    piu: 'piu-team'
-                };
-                const wantedSlug = slugMap[key] || key;
-                let target = cards.find(c => (c.dataset.committeeSlug || '').toLowerCase() === wantedSlug)
-                    || cards.find(c => (c.dataset.committeeSlug || '').toLowerCase().includes(key));
-                if (!target) target = cards[0];
-                if (target) {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    target.classList.remove('committee-card-highlight');
-                    void target.offsetWidth;
-                    target.classList.add('committee-card-highlight');
+        const handleOrgActivate = (node) => {
+            const list = pageState.committees || [];
+            if (!list.length) return;
+            const key = (node.getAttribute('data-org-target') || '').toLowerCase();
+            const wantedSlug = slugMap[key] || key;
+            const target = list.find((c, idx) => getCommitteeSlug(c, idx).toLowerCase() === wantedSlug)
+                || list.find((c, idx) => getCommitteeSlug(c, idx).toLowerCase().includes(key))
+                || list[0];
+            if (target) {
+                openCommitteeModal(target);
+            }
+        };
+
+        document.querySelectorAll('[data-org-target]').forEach(node => {
+            if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '0');
+            if (!node.hasAttribute('role')) node.setAttribute('role', 'button');
+            node.addEventListener('click', () => handleOrgActivate(node));
+            node.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleOrgActivate(node);
                 }
             });
         });
@@ -1147,6 +1324,10 @@
             window.I18N.onChange(() => {
                 renderAboutHighlights();
                 renderCommittees();
+                const modal = document.getElementById('committeeDetailModal');
+                if (modal && modal.classList.contains('open') && pageState.activeCommitteeModal) {
+                    openCommitteeModal(pageState.activeCommitteeModal);
+                }
             });
         }
 

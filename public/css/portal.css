@@ -264,7 +264,9 @@
 /* Tables */
 .p-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--p-radius-sm);
   border: 1px solid var(--p-border);
 }
@@ -497,6 +499,9 @@
   grid-template-columns: 270px 1fr;
   gap: 24px;
   align-items: start;
+}
+.portal-layout > * {
+  min-width: 0;
 }
 .portal-sidebar {
   background: #fff;
@@ -1242,13 +1247,37 @@ body.admin-body {
   .p-form-grid, .p-form-grid-3, .demo-box-content, .lalpurja-timeline {
     grid-template-columns: 1fr;
   }
-  .auth-form-panel {
-    padding: 24px 20px;
+  .p-form-grid > *, .p-form-grid-3 > * {
+    min-width: 0;
   }
-  .admin-content {
+  #portal-track-input, #grievance-status-filter {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .p-card-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .p-card-body {
     padding: 16px;
   }
+  .auth-form-panel {
+    padding: 24px 16px;
+  }
+  .admin-content {
+    padding: 14px;
+  }
   .admin-topbar {
-    padding: 10px 14px;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  .admin-topbar-left {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .admin-page-heading {
+    font-size: 1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
