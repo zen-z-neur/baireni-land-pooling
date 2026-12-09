@@ -50,7 +50,8 @@ body {
     font-family: 'Hind Siliguri', 'Noto Sans Devanagari', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--text-dark);
     background: var(--bg-white);
-    line-height: 1.7;
+    font-size: 16.5px;
+    line-height: 1.72;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
 }
@@ -75,7 +76,7 @@ ul {
 
 .container {
     width: 100%;
-    max-width: 1220px;
+    max-width: 1260px;
     margin: 0 auto;
     padding: 0 20px;
 }
@@ -98,8 +99,8 @@ ul {
 .top-bar {
     background: var(--primary-darker);
     color: rgba(255, 255, 255, 0.88);
-    font-size: 13px;
-    padding: 7px 0;
+    font-size: 13.5px;
+    padding: 8px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -304,8 +305,8 @@ ul {
 }
 
 .title-section .gov-title {
-    color: rgba(255, 255, 255, 0.88);
-    font-size: 13px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.25px;
     margin-bottom: 3px;
@@ -313,7 +314,7 @@ ul {
 
 .title-section .site-title {
     color: #ffffff;
-    font-size: 28px;
+    font-size: 31px;
     font-weight: 800;
     line-height: 1.2;
     letter-spacing: 0.2px;
@@ -321,8 +322,8 @@ ul {
 }
 
 .title-section .site-subtitle {
-    color: rgba(255, 255, 255, 0.78);
-    font-size: 13.5px;
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 14.5px;
     font-weight: 500;
     margin-top: 4px;
 }
@@ -360,9 +361,9 @@ ul {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 14px 13px;
+    padding: 14px 12px;
     color: var(--text-dark);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     transition: var(--transition);
     border-bottom: 3px solid transparent;
@@ -499,9 +500,9 @@ ul {
     gap: 8px;
     background: var(--secondary);
     color: #ffffff;
-    padding: 6px 16px;
+    padding: 7px 17px;
     border-radius: 24px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     margin-bottom: 14px;
     box-shadow: 0 4px 14px rgba(217, 119, 6, 0.28);
@@ -509,7 +510,7 @@ ul {
 
 .hero-content h2 {
     color: var(--primary-darker);
-    font-size: 40px;
+    font-size: 42px;
     font-weight: 800;
     line-height: 1.24;
     margin-bottom: 12px;
@@ -518,11 +519,11 @@ ul {
 
 .hero-content p {
     color: var(--text-dark);
-    font-size: 17px;
+    font-size: 18.5px;
     font-weight: 500;
     margin-bottom: 24px;
-    line-height: 1.65;
-    max-width: 680px;
+    line-height: 1.68;
+    max-width: 720px;
     text-shadow: 0 1px 10px rgba(255, 255, 255, 0.92);
 }
 
@@ -603,9 +604,9 @@ ul {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 11px 24px;
+    padding: 12px 24px;
     border-radius: 8px;
-    font-size: 14.5px;
+    font-size: 15.5px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
@@ -616,8 +617,8 @@ ul {
 }
 
 .btn-sm {
-    padding: 7px 14px;
-    font-size: 13px;
+    padding: 8px 15px;
+    font-size: 14px;
 }
 
 .btn-primary {
@@ -736,7 +737,7 @@ ul {
 }
 
 .section-header h2 {
-    font-size: 30px;
+    font-size: 33px;
     font-weight: 700;
     color: var(--primary-dark);
     margin-bottom: 10px;
@@ -745,9 +746,9 @@ ul {
 
 .section-header p {
     color: var(--text-medium);
-    max-width: 760px;
+    max-width: 780px;
     margin: 0 auto;
-    font-size: 15.5px;
+    font-size: 16.5px;
 }
 
 .section-header.text-left p {
@@ -760,9 +761,9 @@ ul {
     gap: 6px;
     background: rgba(26, 82, 118, 0.09);
     color: var(--primary);
-    padding: 5px 15px;
+    padding: 6px 16px;
     border-radius: 20px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 700;
     margin-bottom: 10px;
     letter-spacing: 0.4px;
@@ -822,25 +823,25 @@ ul {
 }
 
 .stat-number {
-    font-size: 40px;
+    font-size: 32px;
     font-weight: 800;
     color: var(--primary-dark);
-    line-height: 1.1;
+    line-height: 1.18;
     margin-bottom: 8px;
 }
 
 .stat-label {
-    font-size: 14.5px;
+    font-size: 16px;
     color: var(--text-dark);
     font-weight: 600;
 }
 
 .stat-sublabel {
     display: block;
-    font-size: 12px;
+    font-size: 13.5px;
     color: var(--text-light);
     font-weight: 400;
-    margin-top: 3px;
+    margin-top: 4px;
 }
 
 /* ============ MIT RESEARCH BANNER ============ */
@@ -894,15 +895,15 @@ ul {
 
 .mit-banner h3 {
     color: #ffffff;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
     line-height: 1.38;
 }
 
 .mit-banner p {
     color: #e2e8f0;
-    font-size: 14.5px;
-    line-height: 1.72;
+    font-size: 16px;
+    line-height: 1.75;
     max-width: 96%;
 }
 
@@ -924,7 +925,7 @@ ul {
 .about-text p {
     color: var(--text-medium);
     margin-bottom: 16px;
-    font-size: 15.5px;
+    font-size: 16.5px;
     line-height: 1.85;
 }
 
@@ -940,7 +941,7 @@ ul {
     align-items: flex-start;
     gap: 9px;
     color: var(--text-dark);
-    font-size: 14px;
+    font-size: 15.5px;
     font-weight: 500;
 }
 
@@ -1024,7 +1025,7 @@ ul {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     margin-bottom: 7px;
 }
@@ -1112,15 +1113,15 @@ ul {
 
 .benefit-card h3 {
     color: var(--primary-dark);
-    font-size: 18px;
+    font-size: 19.5px;
     font-weight: 700;
     margin-bottom: 9px;
 }
 
 .benefit-card p {
     color: var(--text-medium);
-    font-size: 14px;
-    line-height: 1.7;
+    font-size: 15.2px;
+    line-height: 1.72;
     margin-bottom: 16px;
     flex-grow: 1;
 }
@@ -1131,7 +1132,7 @@ ul {
     gap: 8px;
     padding-top: 12px;
     border-top: 1px solid #f1f5f9;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
     color: var(--text-dark);
 }
@@ -1225,16 +1226,16 @@ ul {
 }
 
 .step-title {
-    font-size: 16.5px;
+    font-size: 17.5px;
     font-weight: 700;
     color: var(--primary-dark);
     margin-bottom: 7px;
 }
 
 .step-desc {
-    font-size: 13.8px;
+    font-size: 15px;
     color: var(--text-medium);
-    line-height: 1.62;
+    line-height: 1.65;
 }
 
 /* ============ CARDS, TABLES, ALERTS ============ */
@@ -1262,7 +1263,7 @@ ul {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 14.5px;
+    font-size: 15.5px;
 }
 
 .gov-table th {
@@ -1503,17 +1504,17 @@ ul {
 }
 
 .news-content h3 {
-    font-size: 17px;
+    font-size: 18.5px;
     font-weight: 700;
     color: var(--primary-dark);
     margin-bottom: 9px;
-    line-height: 1.42;
+    line-height: 1.44;
 }
 
 .news-content p {
-    font-size: 14px;
+    font-size: 15.2px;
     color: var(--text-medium);
-    line-height: 1.65;
+    line-height: 1.68;
     margin-bottom: 16px;
     flex: 1;
 }
@@ -1579,16 +1580,16 @@ ul {
 }
 
 .doc-info h4 {
-    font-size: 15.5px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--primary-dark);
     margin-bottom: 4px;
 }
 
 .doc-info p {
-    font-size: 13px;
+    font-size: 14.5px;
     color: var(--text-medium);
-    line-height: 1.5;
+    line-height: 1.55;
 }
 
 .doc-actions {
@@ -2058,7 +2059,7 @@ textarea.form-control {
 }
 
 .footer-about p {
-    font-size: 13.8px;
+    font-size: 14.8px;
     line-height: 1.75;
     margin-bottom: 16px;
 }
@@ -2066,7 +2067,7 @@ textarea.form-control {
 .footer-links h4,
 .footer-contact h4 {
     color: #ffffff;
-    font-size: 15.5px;
+    font-size: 16.5px;
     font-weight: 700;
     margin-bottom: 16px;
     padding-bottom: 8px;
@@ -2081,8 +2082,8 @@ textarea.form-control {
 }
 
 .footer-links ul li a {
-    font-size: 13.8px;
-    color: rgba(255, 255, 255, 0.72);
+    font-size: 14.8px;
+    color: rgba(255, 255, 255, 0.78);
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -2098,8 +2099,8 @@ textarea.form-control {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    font-size: 13.8px;
-    color: rgba(255, 255, 255, 0.76);
+    font-size: 14.8px;
+    color: rgba(255, 255, 255, 0.8);
     margin-bottom: 12px;
 }
 
@@ -2116,8 +2117,8 @@ textarea.form-control {
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    font-size: 12.8px;
-    color: rgba(255, 255, 255, 0.55);
+    font-size: 13.8px;
+    color: rgba(255, 255, 255, 0.62);
 }
 
 /* ============ TOAST NOTIFICATIONS ============ */
@@ -2296,17 +2297,17 @@ textarea.form-control {
 }
 
 .highlight-item h3 {
-    font-size: 17px;
+    font-size: 18.5px;
     font-weight: 700;
     color: var(--primary-dark);
     margin-bottom: 8px;
-    line-height: 1.35;
+    line-height: 1.38;
 }
 
 .highlight-item p {
-    font-size: 13.8px;
+    font-size: 15.2px;
     color: var(--text-medium);
-    line-height: 1.65;
+    line-height: 1.68;
 }
 
 .municipality-chips {
@@ -2319,7 +2320,7 @@ textarea.form-control {
 .muni-chip {
     background: rgba(26, 82, 118, 0.08);
     color: var(--primary-dark);
-    font-size: 12.2px;
+    font-size: 13px;
     font-weight: 600;
     padding: 5px 12px;
     border-radius: 999px;
@@ -2349,12 +2350,13 @@ textarea.form-control {
     background: var(--primary-dark);
     color: #ffffff;
     font-weight: 700;
-    font-size: 13.5px;
+    font-size: 15px;
     letter-spacing: 0.3px;
 }
 
 .impact-metric-name {
     font-weight: 700;
+    font-size: 15.5px;
     color: var(--primary-dark);
     display: flex;
     align-items: center;
@@ -2368,13 +2370,13 @@ textarea.form-control {
 
 .impact-before {
     color: var(--text-light);
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .impact-after {
     color: var(--teal);
     font-weight: 700;
-    font-size: 14.5px;
+    font-size: 15.5px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2416,16 +2418,16 @@ textarea.form-control {
 }
 
 .pillar-item h4 {
-    font-size: 16.5px;
+    font-size: 18px;
     color: var(--primary-dark);
     margin-bottom: 7px;
     font-weight: 700;
 }
 
 .pillar-item p {
-    font-size: 13.8px;
+    font-size: 15px;
     color: var(--text-medium);
-    line-height: 1.65;
+    line-height: 1.68;
 }
 
 /* Challenges -> Practical Solutions Matrix */
@@ -2449,20 +2451,20 @@ textarea.form-control {
 .challenge-side strong {
     display: block;
     color: var(--accent-dark);
-    font-size: 15px;
-    margin-bottom: 2px;
+    font-size: 16.5px;
+    margin-bottom: 3px;
 }
 
 .solution-side strong {
     display: block;
     color: var(--teal);
-    font-size: 15px;
-    margin-bottom: 2px;
+    font-size: 16.5px;
+    margin-bottom: 3px;
 }
 
 .challenge-side span,
 .solution-side span {
-    font-size: 13.5px;
+    font-size: 15px;
     color: var(--text-medium);
 }
 
@@ -2522,15 +2524,15 @@ textarea.form-control {
 }
 
 .wayforward-card h3 {
-    font-size: 20px;
+    font-size: 22px;
     color: #ffffff;
     margin-bottom: 10px;
 }
 
 .wayforward-card p {
-    font-size: 14.2px;
-    color: rgba(255, 255, 255, 0.84);
-    line-height: 1.7;
+    font-size: 15.5px;
+    color: rgba(255, 255, 255, 0.88);
+    line-height: 1.72;
 }
 
 /* Progress Page Direct Outputs Strip & Road Width Bars */
@@ -2559,7 +2561,7 @@ textarea.form-control {
 .output-tile.accent-teal { border-top-color: var(--teal); }
 
 .output-value {
-    font-size: 28px;
+    font-size: 30px;
     font-weight: 800;
     color: var(--primary-dark);
     line-height: 1.2;
@@ -2567,13 +2569,13 @@ textarea.form-control {
 }
 
 .output-label {
-    font-size: 14.5px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--text-dark);
 }
 
 .output-sub {
-    font-size: 12.8px;
+    font-size: 14px;
     color: var(--text-light);
     margin-top: 4px;
 }
