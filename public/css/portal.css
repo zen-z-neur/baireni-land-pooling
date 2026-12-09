@@ -440,54 +440,6 @@
   box-shadow: 0 2px 8px rgba(21, 67, 96, 0.12);
 }
 
-/* Demo Credentials Helper Box */
-.demo-box {
-  margin-top: 22px;
-  border: 1px dashed #b8cce0;
-  border-radius: 10px;
-  background: #f8fbfe;
-  overflow: hidden;
-}
-.demo-box summary {
-  padding: 11px 15px;
-  cursor: pointer;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--p-primary);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  list-style: none;
-}
-.demo-box summary::-webkit-details-marker { display: none; }
-.demo-box-content {
-  padding: 0 15px 14px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.demo-cred-card {
-  background: #fff;
-  border: 1px solid var(--p-border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 0.82rem;
-}
-.demo-cred-card strong {
-  display: block;
-  color: var(--p-primary-dark);
-  margin-bottom: 4px;
-}
-.demo-cred-card code {
-  display: block;
-  background: #f1f5f9;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.78rem;
-  margin-bottom: 4px;
-  word-break: break-all;
-}
-
 /* ==================== CITIZEN PORTAL ==================== */
 .portal-page-bg {
   background: var(--p-bg);
@@ -1244,7 +1196,7 @@ body.admin-body {
 }
 
 @media (max-width: 640px) {
-  .p-form-grid, .p-form-grid-3, .demo-box-content, .lalpurja-timeline {
+  .p-form-grid, .p-form-grid-3, .lalpurja-timeline {
     grid-template-columns: 1fr;
   }
   .p-form-grid > *, .p-form-grid-3 > * {

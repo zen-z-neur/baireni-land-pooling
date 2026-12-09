@@ -27,10 +27,6 @@
       label_confirm_pwd: 'नयाँ पासवर्ड पुष्टि गर्नुहोस्',
       btn_login: 'पोर्टलमा प्रवेश गर्नुहोस्',
       btn_register: 'नागरिक खाता दर्ता गर्नुहोस्',
-      demo_creds_title: 'परीक्षण खाता विवरण (Demo Credentials)',
-      demo_admin_label: 'प्रशासक (Admin CMS)',
-      demo_citizen_label: 'नागरिक (Citizen Portal)',
-      btn_fill: 'प्रयोग गर्नुहोस्',
       ptab_overview: 'सारांश तथा सूचना',
       ptab_plot: 'कित्ता तथा लालपुर्जा विवरण',
       ptab_grievances: 'गुनासो तथा सुझाव',
@@ -113,10 +109,6 @@
       label_confirm_pwd: 'Confirm New Password',
       btn_login: 'Sign In to Portal',
       btn_register: 'Create Citizen Account',
-      demo_creds_title: 'Demo Credentials (For Evaluation)',
-      demo_admin_label: 'Administrator (Admin CMS)',
-      demo_citizen_label: 'Citizen (Citizen Portal)',
-      btn_fill: 'Use Account',
       ptab_overview: 'Overview & Notifications',
       ptab_plot: 'Plot & Lalpurja Lookup',
       ptab_grievances: 'Grievances & Suggestions',
@@ -296,23 +288,6 @@
 
     tabBtns.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.authTab)));
     if (params.get('tab') === 'register') switchTab('register');
-
-    // Demo credential fill buttons
-    document.querySelectorAll('[data-fill-demo]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        switchTab('login');
-        const emailEl = document.getElementById('login-email');
-        const pwdEl = document.getElementById('login-password');
-        if (btn.dataset.fillDemo === 'admin') {
-          emailEl.value = 'admin@baireni.gov.np';
-          pwdEl.value = 'Admin@Baireni2083';
-        } else {
-          emailEl.value = 'citizen@baireni.gov.np';
-          pwdEl.value = 'Citizen@2083';
-        }
-        emailEl.focus();
-      });
-    });
 
     // Login Submit
     loginForm.addEventListener('submit', async (e) => {
