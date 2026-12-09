@@ -38,7 +38,7 @@ fs.writeFileSync(
     assets: {
       htmlHandling: 'auto-trailing-slash',
       notFoundHandling: 'none',
-      runWorkerFirst: ['/api/*', '/Documents/*', '/uploads/*']
+      runWorkerFirst: ['/api/*', '/uploads/d1/*', '/Documents/Baireni*']
     },
     env: {
       DB: {

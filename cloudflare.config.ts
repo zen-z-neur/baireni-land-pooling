@@ -8,7 +8,7 @@ export default defineConfig({
     assets: {
       htmlHandling: "auto-trailing-slash",
       notFoundHandling: "none",
-      runWorkerFirst: ["/api/*", "/Documents/*", "/uploads/*"]
+      runWorkerFirst: ["/api/*", "/uploads/d1/*", "/Documents/Baireni*"]
     },
     bindings: {
       DB: bindings.d1({
