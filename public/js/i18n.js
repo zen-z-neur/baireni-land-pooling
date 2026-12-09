@@ -66,7 +66,7 @@
             'home.aboutTag': 'पृष्ठभूमि तथा परिचय',
             'home.aboutHeading': 'बैरेनी जग्गा एकीकरण आयोजना के हो?',
             'home.aboutLead': 'तनहुँको सदरमुकाम दमौलीस्थित भोर्लेटार चोकबाट उत्तरतर्फ करिब ४ कि.मी. व्यास मार्गमा अवस्थित व्यास नगरपालिका वडा नं. १०, बैरेनीमा योजनाबद्ध र दिगो शहरीकरणका लागि अघि बढाइएको एक ऐतिहासिक पहलकदमी हो।',
-            'home.aboutP2': 'वि.सं. २०२५ को साइट एण्ड सर्भिसेस (Site and Services) र २०७६ को रानीगाउँ आयोजनाको सिकाइलाई आत्मसात् गर्दै व्यास नगरपालिकाले आफ्नै नेतृत्वमा वडा नं. १० स्थित बैरेनी क्षेत्रमा जग्गा एकीकरण (Land Pooling) विधि मार्फत प्रथम चरणमा २६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.) क्षेत्रफलमा आयोजना अघि बढाएको हो।',
+            'home.aboutP2': 'वि.सं. २०२५ को साइट एण्ड सर्भिसेस (Site and Services) र २०७६ को रानीगाउँ आयोजनाको सिकाइलाई आत्मसात् गर्दै व्यास नगरपालिकाले नगर विकास ऐन, २०४५ ले दिएको अधिकार प्रयोग गरी आफ्नै नेतृत्वमा वडा नं. १० बैरेनी क्षेत्रमा प्रथम चरणमा २६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.) क्षेत्रफलमा जग्गा एकीकरण (Land Pooling) आयोजना अघि बढाएको हो।',
             'home.aboutP3': 'यो आयोजना शून्य विस्थापन (Zero Displacement) र Self-Financing Development Model को उत्कृष्ट उदाहरण हो, जहाँ जग्गाधनीहरूले समानुपातिक योगदान गर्दछन्, व्यास नगरपालिकाले ३०% बिँज पूँजी र नगर विकास कोष (TDF) ले ७०% ऋण सहयोग प्रदान गरेको छ।',
             'home.gazetteLabel': 'राजपत्र स्वीकृति',
             'home.gazetteDate': '२०७८ फागुन ०२',
@@ -95,6 +95,8 @@
 
             // About & Org Chart
             'about.heroTitle': 'आयोजना बारे विस्तृत विवरण',
+            'about.darpanDownload': 'व्यास नगर दर्पण आधिकारिक प्रतिवेदन डाउनलोड (PDF)',
+            'about.darpanView': 'प्रत्यक्ष हेर्नुहोस्',
             'about.orgTag': 'संस्थागत ढाँचा',
             'about.orgHeading': 'आयोजनाको संगठनात्मक संरचना तथा पदाधिकारीहरू',
             'about.orgSub': 'नगर विकास ऐन २०४५ बमोजिम गठित बहु-तह संरचना (समितिमा क्लिक गरी पदाधिकारी तालिका हेर्नुहोस्)',
@@ -256,7 +258,7 @@
             'home.aboutTag': 'Background & Overview',
             'home.aboutHeading': 'What is the Baireni Land Pooling Project?',
             'home.aboutLead': 'A landmark planned urbanization initiative spearheaded by Vyas Municipality in Ward No. 10, Baireni, located approximately 4 km north of Bhorletar Chowk, Damauli along Vyas Marga.',
-            'home.aboutP2': 'Building on lessons from the 2025 BS Site & Services program and the 2076 BS Ranigaun feasibility study, Vyas Municipality initiated Phase-I of the Baireni Land Pooling Project spanning 262-9-1-0 Ropani (133,582.21 sq.m.) under full local ownership.',
+            'home.aboutP2': 'Building on lessons from the 2025 BS Site & Services program and the 2076 BS Ranigaun study, Vyas Municipality exercised the legal authority granted under the Town Development Act, 2045 BS to initiate Phase-I of the Baireni Land Pooling Project across 262-9-1-0 Ropani (133,582.21 sq.m.) under full local ownership.',
             'home.aboutP3': 'As a Zero-Displacement Self-Financing Development model, landowners contribute proportional land shares while Vyas Municipality provides 30% seed capital and the Town Development Fund (TDF) provides 70% loan financing.',
             'home.gazetteLabel': 'Nepal Gazette Approval',
             'home.gazetteDate': '2078 Falgun 02 BS',
@@ -285,6 +287,8 @@
 
             // About & Org Chart
             'about.heroTitle': 'About the Project',
+            'about.darpanDownload': 'Download Vyas Nagar Darpan Official Paper (PDF)',
+            'about.darpanView': 'View PDF Online',
             'about.orgTag': 'Institutional Framework',
             'about.orgHeading': 'Organizational Structure & Committees',
             'about.orgSub': 'Multi-tier governance under Town Development Act 2045 (Click any committee node to view its member roster below)',
