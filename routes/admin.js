@@ -4,7 +4,7 @@ const express = require('express');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const { all, get, run } = require('../db/database');
-const { requireAdmin, sanitizeUser } = require('./auth');
+const { requireAdmin, sanitizeUser, normalizeUserCategory } = require('./auth');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -903,7 +903,21 @@ router.get('/users', (req, res) => {
 
 router.post('/users', (req, res) => {
   try {
-    const { name, email, password, phone = '', ward_no = '', kitta_no = '', role = 'user' } = req.body || {};
+    const {
+      name,
+      email,
+      password,
+      phone = '',
+      ward_no = '',
+      kitta_no = '',
+      user_category = 'sthaniya',
+      land_kitta_no = '',
+      land_area = '',
+      land_ward_tole = '',
+      lalpurja_no = '',
+      land_notes = '',
+      role = 'user'
+    } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ ok: false, error: 'name, email, and password are required' });
     }
@@ -912,11 +926,31 @@ router.post('/users', (req, res) => {
       return res.status(409).json({ ok: false, error: 'Email already registered' });
     }
     const validRole = role === 'admin' ? 'admin' : 'user';
+    const validCategory = normalizeUserCategory(user_category);
+    const cleanLandKitta = String(land_kitta_no || '').trim();
+    const cleanKitta = String(kitta_no || cleanLandKitta || '').trim();
     const hash = bcrypt.hashSync(String(password), 10);
     const resDb = run(
-      `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-      [String(name).trim(), normalizedEmail, hash, String(phone).trim(), String(ward_no).trim(), String(kitta_no).trim(), validRole]
+      `INSERT INTO users (
+        name, email, password_hash, phone, ward_no, kitta_no,
+        user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
+        role, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [
+        String(name).trim(),
+        normalizedEmail,
+        hash,
+        String(phone || '').trim(),
+        String(ward_no || '').trim(),
+        cleanKitta,
+        validCategory,
+        cleanLandKitta,
+        String(land_area || '').trim(),
+        String(land_ward_tole || '').trim(),
+        String(lalpurja_no || '').trim(),
+        String(land_notes || '').trim(),
+        validRole
+      ]
     );
     const user = get('SELECT * FROM users WHERE id = ?', [Number(resDb.lastInsertRowid)]);
     res.status(201).json({ ok: true, user: sanitizeUser(user) });
@@ -933,27 +967,47 @@ router.put('/users/:id', (req, res) => {
     const b = req.body || {};
     const role = b.role === 'admin' || b.role === 'user' ? b.role : existing.role;
     const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : existing.is_active;
+    const userCategory = b.user_category !== undefined
+      ? normalizeUserCategory(b.user_category)
+      : (existing.user_category || 'sthaniya');
+    const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (existing.land_kitta_no || '');
+    const landArea = b.land_area !== undefined ? String(b.land_area).trim() : (existing.land_area || '');
+    const landWardTole = b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (existing.land_ward_tole || '');
+    const lalpurjaNo = b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (existing.lalpurja_no || '');
+    const landNotes = b.land_notes !== undefined ? String(b.land_notes).trim() : (existing.land_notes || '');
 
     if (b.password && String(b.password).length >= 6) {
       const hash = bcrypt.hashSync(String(b.password), 10);
       run(
-        `UPDATE users SET name = ?, phone = ?, ward_no = ?, kitta_no = ?, role = ?, is_active = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?`,
+        `UPDATE users
+         SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+             user_category = ?, land_kitta_no = ?, land_area = ?,
+             land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
+             role = ?, is_active = ?, password_hash = ?, updated_at = datetime('now')
+         WHERE id = ?`,
         [
           b.name !== undefined ? b.name : existing.name,
           b.phone !== undefined ? b.phone : existing.phone,
           b.ward_no !== undefined ? b.ward_no : existing.ward_no,
           b.kitta_no !== undefined ? b.kitta_no : existing.kitta_no,
+          userCategory, landKittaNo, landArea, landWardTole, lalpurjaNo, landNotes,
           role, isActive, hash, id
         ]
       );
     } else {
       run(
-        `UPDATE users SET name = ?, phone = ?, ward_no = ?, kitta_no = ?, role = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
+        `UPDATE users
+         SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+             user_category = ?, land_kitta_no = ?, land_area = ?,
+             land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
+             role = ?, is_active = ?, updated_at = datetime('now')
+         WHERE id = ?`,
         [
           b.name !== undefined ? b.name : existing.name,
           b.phone !== undefined ? b.phone : existing.phone,
           b.ward_no !== undefined ? b.ward_no : existing.ward_no,
           b.kitta_no !== undefined ? b.kitta_no : existing.kitta_no,
+          userCategory, landKittaNo, landArea, landWardTole, lalpurjaNo, landNotes,
           role, isActive, id
         ]
       );

@@ -3,10 +3,12 @@ const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const { getDb } = require('./db/database');
+const { getDiscussionsDb } = require('./db/discussions');
 const { router: authRouter, attachUser } = require('./routes/auth');
 const publicRouter = require('./routes/public');
 const grievancesRouter = require('./routes/grievances');
 const bookmarksRouter = require('./routes/bookmarks');
+const discussionsRouter = require('./routes/discussions');
 const adminRouter = require('./routes/admin');
 
 const app = express();
@@ -17,8 +19,9 @@ const ROOT_DIR = __dirname;
 fs.mkdirSync(path.join(ROOT_DIR, 'uploads', 'documents'), { recursive: true });
 fs.mkdirSync(path.join(ROOT_DIR, 'uploads', 'gallery'), { recursive: true });
 
-// Initialize SQLite database on startup
+// Initialize SQLite databases on startup
 getDb();
+getDiscussionsDb();
 
 // Middleware
 app.use(express.json({ limit: '10mb' }));
@@ -50,6 +53,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/public', publicRouter);
 app.use('/api/grievances', grievancesRouter);
 app.use('/api/bookmarks', bookmarksRouter);
+app.use('/api/discussions', discussionsRouter);
 app.use('/api/admin', adminRouter);
 
 // Serve public/ frontend portal

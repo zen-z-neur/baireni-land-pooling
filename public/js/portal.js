@@ -84,7 +84,13 @@
       status_in_progress: 'प्रक्रियामा',
       status_resolved: 'समाधान भयो',
       status_closed: 'बन्द गरियो',
-      status_rejected: 'अस्वीकृत'
+      status_rejected: 'अस्वीकृत',
+      desig_landowner: 'जग्गाधनी',
+      desig_janapratinidhi: 'जनप्रतिनिधि',
+      desig_sthaniya: 'स्थानीय बासिन्दा',
+      desig_technical: 'प्राविधिक',
+      desig_other: 'अन्य',
+      land_empty_hint: 'जग्गा स्वामित्व विवरण हाल खाली छ (ऐच्छिक)। प्रोफाइल अद्यावधिकबाट विवरण थप्न सक्नुहुन्छ।'
     },
     en: {
       auth_brand_title: 'Baireni Land Pooling Project\nDigital Service Portal',
@@ -166,7 +172,13 @@
       status_in_progress: 'In Progress',
       status_resolved: 'Resolved',
       status_closed: 'Closed',
-      status_rejected: 'Rejected'
+      status_rejected: 'Rejected',
+      desig_landowner: 'Landowner',
+      desig_janapratinidhi: 'Elected Representative',
+      desig_sthaniya: 'Local Resident',
+      desig_technical: 'Technical Personnel',
+      desig_other: 'Other',
+      land_empty_hint: 'No land ownership details added yet (optional). You can add them anytime from Update Profile.'
     }
   };
 
@@ -210,6 +222,55 @@
         el.textContent = val;
       }
     });
+    if (window.I18N && window.I18N.applyDom) {
+      window.I18N.applyDom(document);
+    }
+  }
+
+  function designationLabel(cat) {
+    const code = cat || 'sthaniya';
+    const key = `auth.cat.${code}`;
+    if (window.I18N && window.I18N.t) {
+      const val = window.I18N.t(key, '');
+      if (val && val !== key) return val;
+    }
+    return pt(`desig_${code}`) || code;
+  }
+
+  function designationIcon(cat) {
+    const map = {
+      landowner: 'fa-map-marked-alt',
+      janapratinidhi: 'fa-landmark',
+      sthaniya: 'fa-house-user',
+      technical: 'fa-hard-hat',
+      other: 'fa-user-tag'
+    };
+    return map[cat] || 'fa-user-tag';
+  }
+
+  function i18nLabel(key, fallbackNe, fallbackEn) {
+    if (window.I18N && window.I18N.t) {
+      const val = window.I18N.t(key, '');
+      if (val && val !== key) return val;
+    }
+    return lang() === 'en' ? fallbackEn : fallbackNe;
+  }
+
+  function hasLandDetails(u) {
+    if (!u) return false;
+    return Boolean(
+      (u.land_kitta_no && String(u.land_kitta_no).trim()) ||
+      (u.land_area && String(u.land_area).trim()) ||
+      (u.land_ward_tole && String(u.land_ward_tole).trim()) ||
+      (u.lalpurja_no && String(u.lalpurja_no).trim()) ||
+      (u.land_notes && String(u.land_notes).trim())
+    );
+  }
+
+  function toggleLandownerSection(sectionEl, isOpen) {
+    if (!sectionEl) return;
+    sectionEl.classList.toggle('is-open', !!isOpen);
+    sectionEl.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
   }
 
   function statusBadge(status) {
@@ -320,17 +381,39 @@
       }
     });
 
+    // Toggle optional Land Ownership Details when 'landowner' is selected
+    const regCatEl = document.getElementById('reg-category');
+    const regLandSection = document.getElementById('reg-landowner-section');
+    if (regCatEl && regLandSection) {
+      const syncRegLand = () => toggleLandownerSection(regLandSection, regCatEl.value === 'landowner');
+      regCatEl.addEventListener('change', syncRegLand);
+      syncRegLand();
+    }
+
     // Register Submit
     regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       alertBox.classList.add('p-hidden');
+      const userCategory = (document.getElementById('reg-category')?.value || 'sthaniya').trim();
+      const landKittaNo = (document.getElementById('reg-land-kitta')?.value || '').trim();
+      const landArea = (document.getElementById('reg-land-area')?.value || '').trim();
+      const landWardTole = (document.getElementById('reg-land-ward-tole')?.value || '').trim();
+      const lalpurjaNo = (document.getElementById('reg-lalpurja-no')?.value || '').trim();
+      const landNotes = (document.getElementById('reg-land-notes')?.value || '').trim();
+
       const payload = {
         name: document.getElementById('reg-name').value.trim(),
         email: document.getElementById('reg-email').value.trim(),
         phone: document.getElementById('reg-phone').value.trim(),
         password: document.getElementById('reg-password').value,
-        ward_no: document.getElementById('reg-ward').value.trim(),
-        kitta_no: document.getElementById('reg-kitta').value.trim()
+        ward_no: (document.getElementById('reg-ward')?.value || '').trim(),
+        kitta_no: landKittaNo,
+        user_category: userCategory,
+        land_kitta_no: landKittaNo,
+        land_area: landArea,
+        land_ward_tole: landWardTole,
+        lalpurja_no: lalpurjaNo,
+        land_notes: landNotes
       };
       if (!payload.name || !payload.email || !payload.phone || payload.password.length < 6) {
         showAlert(lang() === 'ne' ? 'कृपया आवश्यक विवरण र कम्तिमा ६ अक्षरको पासवर्ड भर्नुहोस्।' : 'Please fill all required fields and a password of at least 6 characters.');
@@ -372,10 +455,45 @@
     document.getElementById('portal-user-email').textContent = currentUser.email || '';
     document.getElementById('welcome-name').textContent = currentUser.name || '';
 
+    const cat = currentUser.user_category || 'sthaniya';
+    const desigEl = document.getElementById('portal-user-designation');
+    if (desigEl) {
+      desigEl.innerHTML = `<span class="portal-designation-badge"><i class="fas ${esc(designationIcon(cat))}"></i> ${esc(designationLabel(cat))}</span>`;
+    }
+
+    const displayKitta = currentUser.land_kitta_no || currentUser.kitta_no || '';
     const metaParts = [];
     if (currentUser.ward_no) metaParts.push(`${pt('label_ward')}: ${currentUser.ward_no}`);
-    if (currentUser.kitta_no) metaParts.push(`${pt('label_kitta')}: ${currentUser.kitta_no}`);
+    if (displayKitta) metaParts.push(`${pt('label_kitta')}: ${displayKitta}`);
     document.getElementById('portal-user-ward-kitta').textContent = metaParts.join(' | ');
+
+    // Overview Land Ownership Summary Card (shown if landowner or any land field filled)
+    const landCard = document.getElementById('overview-landowner-card');
+    const landBody = document.getElementById('overview-landowner-body');
+    if (landCard && landBody) {
+      const showLandCard = cat === 'landowner' || hasLandDetails(currentUser);
+      landCard.classList.toggle('p-hidden', !showLandCard);
+      if (showLandCard) {
+        const items = [
+          { label: i18nLabel('auth.landKitta', 'कित्ता नं.', 'Parcel (Kitta) No.'), val: currentUser.land_kitta_no },
+          { label: i18nLabel('auth.landArea', 'जग्गाको क्षेत्रफल', 'Land Area'), val: currentUser.land_area },
+          { label: i18nLabel('auth.landWardTole', 'वडा / टोल', 'Ward / Tole'), val: currentUser.land_ward_tole },
+          { label: i18nLabel('auth.lalpurjaNo', 'लालपुर्जा नं.', 'Lalpurja No.'), val: currentUser.lalpurja_no },
+          { label: i18nLabel('auth.landNotes', 'थप जग्गा विवरण', 'Additional Land Details'), val: currentUser.land_notes }
+        ].filter(x => x.val && String(x.val).trim());
+
+        if (items.length) {
+          landBody.innerHTML = `<div class="landowner-summary-grid">${items.map(it => `
+            <div class="landowner-summary-item">
+              <div class="ls-label">${esc(it.label)}</div>
+              <div class="ls-val">${esc(it.val)}</div>
+            </div>
+          `).join('')}</div>`;
+        } else {
+          landBody.innerHTML = `<div class="p-text-muted p-text-sm">${esc(pt('land_empty_hint'))}</div>`;
+        }
+      }
+    }
 
     // Show admin link if admin
     const adminLink = document.getElementById('portal-admin-link');
@@ -386,13 +504,24 @@
     document.getElementById('g-phone').value = currentUser.phone || '';
     document.getElementById('g-email').value = currentUser.email || '';
     document.getElementById('g-ward').value = currentUser.ward_no || '';
-    document.getElementById('g-kitta').value = currentUser.kitta_no || '';
+    document.getElementById('g-kitta').value = displayKitta;
 
     // Pre-fill Profile Form
     document.getElementById('prof-name').value = currentUser.name || '';
+    const profCat = document.getElementById('prof-category');
+    if (profCat) profCat.value = cat;
     document.getElementById('prof-phone').value = currentUser.phone || '';
     document.getElementById('prof-ward').value = currentUser.ward_no || '';
     document.getElementById('prof-kitta').value = currentUser.kitta_no || '';
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+    setVal('prof-land-kitta', currentUser.land_kitta_no);
+    setVal('prof-land-area', currentUser.land_area);
+    setVal('prof-land-ward-tole', currentUser.land_ward_tole);
+    setVal('prof-lalpurja-no', currentUser.lalpurja_no);
+    setVal('prof-land-notes', currentUser.land_notes);
+
+    const profLandSection = document.getElementById('prof-landowner-section');
+    toggleLandownerSection(profLandSection, cat === 'landowner' || hasLandDetails(currentUser));
   }
 
   function renderOverview() {
@@ -580,20 +709,45 @@
       }
     });
 
+    // Toggle optional land details in Profile form when designation changes
+    const profCatEl = document.getElementById('prof-category');
+    const profLandSec = document.getElementById('prof-landowner-section');
+    if (profCatEl && profLandSec) {
+      profCatEl.addEventListener('change', () => {
+        const shouldOpen = profCatEl.value === 'landowner' || hasLandDetails({
+          land_kitta_no: document.getElementById('prof-land-kitta')?.value,
+          land_area: document.getElementById('prof-land-area')?.value,
+          land_ward_tole: document.getElementById('prof-land-ward-tole')?.value,
+          lalpurja_no: document.getElementById('prof-lalpurja-no')?.value,
+          land_notes: document.getElementById('prof-land-notes')?.value
+        });
+        toggleLandownerSection(profLandSec, shouldOpen);
+      });
+    }
+
     // Update Profile Form
     document.getElementById('profile-update-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
+        const landKitta = (document.getElementById('prof-land-kitta')?.value || '').trim();
+        const kittaVal = (document.getElementById('prof-kitta')?.value || '').trim() || landKitta;
         const res = await window.API.request('/api/auth/profile', {
           method: 'PUT',
           body: {
             name: document.getElementById('prof-name').value.trim(),
             phone: document.getElementById('prof-phone').value.trim(),
             ward_no: document.getElementById('prof-ward').value.trim(),
-            kitta_no: document.getElementById('prof-kitta').value.trim()
+            kitta_no: kittaVal,
+            user_category: (document.getElementById('prof-category')?.value || 'sthaniya').trim(),
+            land_kitta_no: landKitta,
+            land_area: (document.getElementById('prof-land-area')?.value || '').trim(),
+            land_ward_tole: (document.getElementById('prof-land-ward-tole')?.value || '').trim(),
+            lalpurja_no: (document.getElementById('prof-lalpurja-no')?.value || '').trim(),
+            land_notes: (document.getElementById('prof-land-notes')?.value || '').trim()
           }
         });
         currentUser = res.user;
+        if (window.API && window.API.setCachedUser) window.API.setCachedUser(currentUser);
         populateUserUI();
         notify(lang() === 'ne' ? 'प्रोफाइल अद्यावधिक भयो।' : 'Profile updated successfully.', 'success');
       } catch (err) {

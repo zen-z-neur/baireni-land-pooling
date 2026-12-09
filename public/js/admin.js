@@ -43,9 +43,15 @@
       col_subject: 'विषय',
       col_status: 'अवस्था',
       col_name: 'नाम',
+      col_designation: 'पहिचान / भूमिका',
       col_email: 'इमेल / फोन',
-      col_ward_kitta: 'वडा / कित्ता',
-      col_role: 'भूमिका',
+      col_ward_kitta: 'वडा / जग्गा विवरण',
+      col_role: 'खाता भूमिका',
+      cat_landowner: 'जग्गाधनी',
+      cat_janapratinidhi: 'जनप्रतिनिधि',
+      cat_sthaniya: 'स्थानीय बासिन्दा',
+      cat_technical: 'प्राविधिक',
+      cat_other: 'अन्य',
       proj_stats: 'प्रमुख तथ्याङ्क',
       proj_land_use: 'भू-उपयोग विवरण',
       proj_progress: 'निर्माण प्रगति',
@@ -102,9 +108,15 @@
       col_subject: 'Subject',
       col_status: 'Status',
       col_name: 'Name',
+      col_designation: 'Designation',
       col_email: 'Email / Phone',
-      col_ward_kitta: 'Ward / Kitta',
-      col_role: 'Role',
+      col_ward_kitta: 'Ward / Land Details',
+      col_role: 'Account Role',
+      cat_landowner: 'Landowner',
+      cat_janapratinidhi: 'Elected Representative',
+      cat_sthaniya: 'Local Resident',
+      cat_technical: 'Technical Personnel',
+      cat_other: 'Other',
       proj_stats: 'Core Statistics',
       proj_land_use: 'Land Use Breakdown',
       proj_progress: 'Construction Progress',
@@ -180,6 +192,31 @@
   function statusBadge(s) {
     const code = String(s || 'pending').toLowerCase();
     return `<span class="p-badge p-badge-${esc(code)}">${esc(at(`status_${code}`) || code)}</span>`;
+  }
+
+  function designationLabel(cat) {
+    const code = cat || 'sthaniya';
+    const key = `auth.cat.${code}`;
+    if (window.I18N && window.I18N.t) {
+      const val = window.I18N.t(key, '');
+      if (val && val !== key) return val;
+    }
+    return at(`cat_${code}`) || code;
+  }
+
+  function formatUserLandSummary(u) {
+    const parts = [];
+    const kitta = u.land_kitta_no || u.kitta_no;
+    if (u.ward_no) parts.push(`${lang() === 'ne' ? 'वडा' : 'Ward'}: ${esc(u.ward_no)}`);
+    if (kitta) parts.push(`${lang() === 'ne' ? 'कित्ता' : 'Kitta'}: ${esc(kitta)}`);
+    if (u.land_area) parts.push(`${lang() === 'ne' ? 'क्षेत्रफल' : 'Area'}: ${esc(u.land_area)}`);
+    if (u.land_ward_tole) parts.push(esc(u.land_ward_tole));
+    if (u.lalpurja_no) parts.push(`${lang() === 'ne' ? 'लालपुर्जा' : 'Lalpurja'}: ${esc(u.lalpurja_no)}`);
+    if (!parts.length) return '<span class="p-text-muted">-</span>';
+    const main = parts.slice(0, 2).join(' | ');
+    const extra = parts.slice(2).join(' · ');
+    const notes = u.land_notes ? `<div class="p-text-muted p-text-sm" title="${esc(u.land_notes)}">${esc(String(u.land_notes).slice(0, 60))}</div>` : '';
+    return `<div>${main}</div>${extra ? `<div class="p-text-muted p-text-sm">${extra}</div>` : ''}${notes}`;
   }
 
   /* ==================== MODAL HELPER ==================== */
@@ -1240,12 +1277,16 @@
 
   function renderUsers() {
     const tbody = document.getElementById('users-tbody');
-    tbody.innerHTML = state.users.map(u => `
+    tbody.innerHTML = state.users.map(u => {
+      const cat = u.user_category || 'sthaniya';
+      const catBadgeClass = cat === 'landowner' ? 'p-badge-gold' : 'p-badge-neutral';
+      return `
       <tr>
         <td>#${u.id}</td>
         <td><strong>${esc(u.name)}</strong></td>
+        <td><span class="p-badge ${catBadgeClass}">${esc(designationLabel(cat))}</span></td>
         <td>${esc(u.email)}<div class="p-text-muted p-text-sm">${esc(u.phone || '')}</div></td>
-        <td>${esc(u.ward_no || '-')} / ${esc(u.kitta_no || '-')}</td>
+        <td>${formatUserLandSummary(u)}</td>
         <td><span class="p-badge p-badge-${u.role === 'admin' ? 'admin' : 'user'}">${esc(u.role)}</span></td>
         <td><span class="p-badge p-badge-${u.is_active ? 'active' : 'inactive'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
         <td>
@@ -1259,7 +1300,8 @@
           </div>
         </td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     tbody.querySelectorAll('[data-toggle-role]').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -1287,11 +1329,21 @@
   }
 
   function openAddUserModal() {
+    const namePh = lang() === 'ne' ? 'आफ्नो पूरा नाम लेख्नुहोस्' : 'Enter full name';
     const body = `
       <div class="p-form-grid">
-        <div class="p-field"><label class="p-label">Full Name *</label><input class="p-input" id="u-name" required /></div>
+        <div class="p-field"><label class="p-label">Full Name *</label><input class="p-input" id="u-name" required placeholder="${esc(namePh)}" /></div>
         <div class="p-field"><label class="p-label">Email *</label><input type="email" class="p-input" id="u-email" required /></div>
         <div class="p-field"><label class="p-label">Password *</label><input type="password" class="p-input" id="u-pwd" minlength="6" required /></div>
+        <div class="p-field"><label class="p-label">${esc(at('col_designation'))}</label>
+          <select class="p-select" id="u-category">
+            <option value="sthaniya">${esc(designationLabel('sthaniya'))}</option>
+            <option value="landowner">${esc(designationLabel('landowner'))}</option>
+            <option value="janapratinidhi">${esc(designationLabel('janapratinidhi'))}</option>
+            <option value="technical">${esc(designationLabel('technical'))}</option>
+            <option value="other">${esc(designationLabel('other'))}</option>
+          </select>
+        </div>
         <div class="p-field"><label class="p-label">Role</label>
           <select class="p-select" id="u-role">
             <option value="user">Citizen (user)</option>
@@ -1316,6 +1368,7 @@
             name: document.getElementById('u-name').value.trim(),
             email: document.getElementById('u-email').value.trim(),
             password: document.getElementById('u-pwd').value,
+            user_category: document.getElementById('u-category').value,
             role: document.getElementById('u-role').value,
             phone: document.getElementById('u-phone').value.trim(),
             ward_no: document.getElementById('u-ward').value.trim()

@@ -25,6 +25,26 @@ function getDb() {
 function initSchema(db) {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
   db.exec(schemaSql);
+  migrateUsersTable(db);
+}
+
+function migrateUsersTable(db) {
+  const existingCols = new Set(
+    db.prepare('PRAGMA table_info(users)').all().map((col) => col.name)
+  );
+  const newColumns = [
+    { name: 'user_category', def: "TEXT DEFAULT 'sthaniya'" },
+    { name: 'land_kitta_no', def: "TEXT DEFAULT ''" },
+    { name: 'land_area', def: "TEXT DEFAULT ''" },
+    { name: 'land_ward_tole', def: "TEXT DEFAULT ''" },
+    { name: 'lalpurja_no', def: "TEXT DEFAULT ''" },
+    { name: 'land_notes', def: "TEXT DEFAULT ''" }
+  ];
+  for (const col of newColumns) {
+    if (!existingCols.has(col.name)) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${col.name} ${col.def}`);
+    }
+  }
 }
 
 function all(sql, params = []) {

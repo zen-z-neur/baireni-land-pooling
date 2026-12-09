@@ -11,6 +11,10 @@
         activeCommitteeModal: null,
         progressData: null,
         notices: [],
+        discussionSummary: {},
+        activeNoticeModal: null,
+        activeDiscussion: null,
+        openReplyParentId: null,
         documents: [],
         gallery: [],
         noticeFilter: 'all',
@@ -22,10 +26,287 @@
         filteredGallery: []
     };
 
+    const CLIENT_ID_KEY = 'baireni_client_id';
+    const GUEST_NAME_KEY = 'baireni_guest_name';
+    const GUEST_CAT_KEY = 'baireni_guest_category';
+    const ALLOWED_CATEGORIES = ['landowner', 'janapratinidhi', 'sthaniya', 'technical', 'other'];
+
     const esc = (s) => window.API.escapeHtml(s);
     const t = (k, fb) => window.I18N.t(k, fb);
     const field = (obj, base) => window.I18N.field(obj, base);
     const num = (v) => window.I18N.num(v);
+
+    function getClientId() {
+        try {
+            let cid = localStorage.getItem(CLIENT_ID_KEY);
+            if (!cid) {
+                cid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                    ? window.crypto.randomUUID()
+                    : `cid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+                localStorage.setItem(CLIENT_ID_KEY, cid);
+            }
+            return cid;
+        } catch (_) {
+            return 'guest-ephemeral';
+        }
+    }
+
+    function discussionRequest(url, options = {}) {
+        const headers = {
+            'x-client-id': getClientId(),
+            ...(options.headers || {})
+        };
+        return window.API.request(url, { ...options, headers });
+    }
+
+    function getNoticeSummary(noticeId) {
+        const s = pageState.discussionSummary[String(noticeId)];
+        return s ? {
+            likes: Number(s.likes) || 0,
+            comments: Number(s.comments) || 0,
+            shares: Number(s.shares) || 0,
+            likedByMe: Boolean(s.likedByMe)
+        } : { likes: 0, comments: 0, shares: 0, likedByMe: false };
+    }
+
+    function setNoticeSummary(noticeId, patch) {
+        const key = String(noticeId);
+        const cur = getNoticeSummary(key);
+        pageState.discussionSummary[key] = { ...cur, ...patch };
+    }
+
+    function designationLabel(cat) {
+        if (!cat) return '';
+        const c = String(cat).toLowerCase();
+        if (c === 'admin') return window.I18N.getLang() === 'en' ? 'Admin' : 'प्रशासक';
+        if (ALLOWED_CATEGORIES.includes(c)) return t(`auth.cat.${c}`, c);
+        return '';
+    }
+
+    function designationBadgeHtml(cat) {
+        const label = designationLabel(cat);
+        if (!label) return '';
+        const cls = String(cat).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        return `<span class="designation-badge cat-${esc(cls)}">${esc(label)}</span>`;
+    }
+
+    function categorySelectOptionsHtml(selectedVal = '') {
+        return `<option value="">${esc(t('news.guestCategoryOptional'))}</option>` +
+            ALLOWED_CATEGORIES.map(c =>
+                `<option value="${c}" ${selectedVal === c ? 'selected' : ''}>${esc(t(`auth.cat.${c}`))}</option>`
+            ).join('');
+    }
+
+    function formatCommentTime(raw) {
+        if (!raw) return '';
+        const normalized = String(raw).includes('T') ? String(raw) : String(raw).replace(' ', 'T') + 'Z';
+        const dt = new Date(normalized);
+        if (Number.isNaN(dt.getTime())) return num(raw);
+        const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+        if (diffSec < 60) return t('news.justNow');
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${num(diffMin)} ${t('news.minutesAgo')}`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${num(diffHr)} ${t('news.hoursAgo')}`;
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 14) return `${num(diffDay)} ${t('news.daysAgo')}`;
+        const locale = window.I18N.getLang() === 'en' ? 'en-US' : 'ne-NP';
+        try {
+            return num(dt.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' }));
+        } catch (_) {
+            return num(dt.toISOString().slice(0, 10));
+        }
+    }
+
+    function buildNoticeShareUrl(noticeId) {
+        return `${window.location.origin}/news.html?notice=${encodeURIComponent(noticeId)}`;
+    }
+
+    function buildShareMenuHtml(noticeId, openDown = false) {
+        const nativeItem = (typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+            ? `<button type="button" class="share-option-btn" data-share-platform="native" data-notice-id="${esc(noticeId)}">
+                   <i class="fas fa-share-nodes"></i> <span>${esc(t('news.shareNative'))}</span>
+               </button>`
+            : '';
+        return `
+            <div class="share-dropdown-menu ${openDown ? 'open-down' : ''}" role="menu">
+                <div class="share-dropdown-title">${esc(t('news.shareVia'))}</div>
+                <button type="button" class="share-option-btn" data-share-platform="link" data-notice-id="${esc(noticeId)}">
+                    <i class="fas fa-link"></i> <span>${esc(t('news.copyLink'))}</span>
+                </button>
+                <button type="button" class="share-option-btn" data-share-platform="whatsapp" data-notice-id="${esc(noticeId)}">
+                    <i class="fab fa-whatsapp"></i> <span>${esc(t('news.shareWhatsapp'))}</span>
+                </button>
+                <button type="button" class="share-option-btn" data-share-platform="facebook" data-notice-id="${esc(noticeId)}">
+                    <i class="fab fa-facebook"></i> <span>${esc(t('news.shareFacebook'))}</span>
+                </button>
+                <button type="button" class="share-option-btn" data-share-platform="twitter" data-notice-id="${esc(noticeId)}">
+                    <i class="fab fa-x-twitter"></i> <span>${esc(t('news.shareTwitter'))}</span>
+                </button>
+                ${nativeItem}
+            </div>
+        `;
+    }
+
+    function closeAllShareMenus(exceptEl = null) {
+        document.querySelectorAll('.share-dropdown-menu.open').forEach(menu => {
+            if (menu !== exceptEl) menu.classList.remove('open');
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.share-dropdown-wrap')) {
+            closeAllShareMenus();
+        }
+    });
+
+    async function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (_) {}
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        return ok;
+    }
+
+    function findNoticeById(noticeId) {
+        const idStr = String(noticeId);
+        const fromList = pageState.notices.find(x => String(x.id) === idStr);
+        if (fromList) return fromList;
+        if (pageState.activeNoticeModal && String(pageState.activeNoticeModal.id) === idStr) {
+            return pageState.activeNoticeModal;
+        }
+        const featured = (pageState.bootstrap && (pageState.bootstrap.featuredNotices || pageState.bootstrap.notices)) || [];
+        return featured.find(x => String(x.id) === idStr) || null;
+    }
+
+    function syncNoticeEngagementUi(noticeId) {
+        const idStr = String(noticeId);
+        const s = getNoticeSummary(idStr);
+
+        document.querySelectorAll(`.news-like-btn[data-notice-id="${CSS.escape(idStr)}"]`).forEach(btn => {
+            btn.classList.toggle('liked', s.likedByMe);
+            btn.innerHTML = `<i class="${s.likedByMe ? 'fas' : 'far'} fa-heart"></i> <span>${esc(s.likedByMe ? t('news.liked') : t('news.like'))}</span> <span class="engage-count">${esc(num(s.likes))}</span>`;
+        });
+        document.querySelectorAll(`.news-comment-btn[data-notice-id="${CSS.escape(idStr)}"] .engage-count`).forEach(el => {
+            el.textContent = num(s.comments);
+        });
+        document.querySelectorAll(`.news-share-toggle[data-notice-id="${CSS.escape(idStr)}"] .engage-count`).forEach(el => {
+            el.textContent = num(s.shares);
+        });
+        const modalCount = document.getElementById('modalDiscussionCount');
+        if (modalCount && pageState.activeNoticeModal && String(pageState.activeNoticeModal.id) === idStr) {
+            modalCount.textContent = num(s.comments);
+        }
+    }
+
+    async function handleToggleNoticeLike(noticeId) {
+        try {
+            const res = await discussionRequest(`/api/discussions/${encodeURIComponent(noticeId)}/like`, {
+                method: 'POST'
+            });
+            if (res && res.ok) {
+                setNoticeSummary(noticeId, { likes: res.likes, likedByMe: Boolean(res.liked) });
+                if (pageState.activeDiscussion && String(pageState.activeDiscussion.noticeId) === String(noticeId)) {
+                    pageState.activeDiscussion.likes = res.likes;
+                    pageState.activeDiscussion.likedByMe = Boolean(res.liked);
+                }
+                syncNoticeEngagementUi(noticeId);
+            }
+        } catch (err) {
+            window.API.toast(err.message || 'Failed to update like.', 'error');
+        }
+    }
+
+    async function handleShareNotice(noticeId, platform) {
+        closeAllShareMenus();
+        const notice = findNoticeById(noticeId);
+        const title = notice ? field(notice, 'title') : t('gov.siteTitle');
+        const url = buildNoticeShareUrl(noticeId);
+
+        if (platform === 'link') {
+            await copyTextToClipboard(url);
+            window.API.toast(t('news.copied'), 'success');
+        } else if (platform === 'whatsapp') {
+            window.open(`https://wa.me/?text=${encodeURIComponent(`${title} - ${url}`)}`, '_blank', 'noopener,noreferrer');
+        } else if (platform === 'facebook') {
+            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+        } else if (platform === 'twitter') {
+            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+        } else if (platform === 'native' && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title, url });
+            } catch (_) {
+                return;
+            }
+        }
+
+        try {
+            const res = await discussionRequest(`/api/discussions/${encodeURIComponent(noticeId)}/share`, {
+                method: 'POST',
+                body: { platform }
+            });
+            if (res && res.ok) {
+                setNoticeSummary(noticeId, { shares: res.shares });
+                if (pageState.activeDiscussion && String(pageState.activeDiscussion.noticeId) === String(noticeId)) {
+                    pageState.activeDiscussion.shares = res.shares;
+                }
+                syncNoticeEngagementUi(noticeId);
+            }
+        } catch (err) {
+            console.warn('Share tracking failed:', err.message);
+        }
+    }
+
+    function wireShareAndEngageHandlers(container) {
+        if (!container) return;
+        container.querySelectorAll('.news-like-btn').forEach(btn => {
+            btn.addEventListener('click', () => handleToggleNoticeLike(btn.dataset.noticeId));
+        });
+        container.querySelectorAll('.news-share-toggle').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const menu = btn.parentElement.querySelector('.share-dropdown-menu');
+                if (!menu) return;
+                const willOpen = !menu.classList.contains('open');
+                closeAllShareMenus(willOpen ? menu : null);
+                menu.classList.toggle('open', willOpen);
+            });
+        });
+        container.querySelectorAll('.share-option-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                handleShareNotice(btn.dataset.noticeId, btn.dataset.sharePlatform);
+            });
+        });
+    }
+
+    async function loadDiscussionSummary(notices) {
+        if (!Array.isArray(notices) || !notices.length) return;
+        const ids = notices.map(n => n.id).filter(id => id !== undefined && id !== null);
+        if (!ids.length) return;
+        try {
+            const res = await discussionRequest(`/api/discussions/summary?ids=${encodeURIComponent(ids.join(','))}`);
+            if (res && res.ok && res.summary) {
+                Object.entries(res.summary).forEach(([id, info]) => {
+                    setNoticeSummary(id, info);
+                    syncNoticeEngagementUi(id);
+                });
+            }
+        } catch (err) {
+            console.warn('Failed to load discussion summary:', err.message);
+        }
+    }
 
     function statusBadgeHtml(status) {
         const s = String(status || 'pending').toLowerCase();
@@ -44,14 +325,431 @@
         return `<span class="${cfg.cls}">${esc(t(cfg.key, status))}</span>`;
     }
 
-    function openNoticeModal(notice) {
+    function closeNoticeModal() {
+        const modal = document.getElementById('noticeReaderModal');
+        if (modal) modal.classList.remove('open');
+        closeAllShareMenus();
+        pageState.activeNoticeModal = null;
+        pageState.activeDiscussion = null;
+        pageState.openReplyParentId = null;
+        try {
+            const urlObj = new URL(window.location.href);
+            if (urlObj.searchParams.has('notice')) {
+                urlObj.searchParams.delete('notice');
+                const cleanUrl = urlObj.pathname + (urlObj.searchParams.toString() ? `?${urlObj.searchParams.toString()}` : '') + urlObj.hash;
+                history.replaceState(history.state, '', cleanUrl);
+                currentRenderedSearch = urlObj.search;
+            }
+        } catch (_) {}
+    }
+
+    function renderModalCommentsList() {
+        const listEl = document.getElementById('modalCommentList');
+        const countEl = document.getElementById('modalDiscussionCount');
+        if (!listEl) return;
+
+        const data = pageState.activeDiscussion;
+        if (!data) {
+            listEl.innerHTML = `<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> ${esc(t('news.loadingComments'))}</div>`;
+            return;
+        }
+
+        const comments = Array.isArray(data.comments) ? data.comments : [];
+        if (countEl) countEl.textContent = num(data.totalComments !== undefined ? data.totalComments : comments.length);
+
+        if (!comments.length) {
+            listEl.innerHTML = `
+                <div class="discussion-empty">
+                    <i class="far fa-comment-dots"></i>
+                    <div>${esc(t('news.noComments'))}</div>
+                </div>
+            `;
+            return;
+        }
+
+        const user = window.API.getCachedUser ? window.API.getCachedUser() : null;
+        let savedGuestName = '';
+        let savedGuestCat = '';
+        try {
+            savedGuestName = localStorage.getItem(GUEST_NAME_KEY) || '';
+            savedGuestCat = localStorage.getItem(GUEST_CAT_KEY) || '';
+        } catch (_) {}
+
+        const renderReplyItem = (r) => {
+            const initial = (r.author_name || '?').trim().charAt(0).toUpperCase() || '?';
+            return `
+                <div class="reply-item" data-comment-id="${esc(r.id)}">
+                    <div class="comment-avatar">${esc(initial)}</div>
+                    <div class="comment-main">
+                        <div class="comment-meta">
+                            <span class="comment-author">${esc(r.author_name)}</span>
+                            ${designationBadgeHtml(r.author_category)}
+                            <span class="comment-time">${esc(formatCommentTime(r.created_at))}</span>
+                        </div>
+                        <div class="comment-body">${esc(r.body)}</div>
+                        <div class="comment-actions">
+                            <button type="button" class="comment-action-btn comment-like-btn ${r.likedByMe ? 'liked' : ''}" data-comment-id="${esc(r.id)}">
+                                <i class="${r.likedByMe ? 'fas' : 'far'} fa-heart"></i>
+                                <span>${esc(r.likedByMe ? t('news.liked') : t('news.like'))}</span>
+                                <span class="engage-count">${esc(num(r.likes || 0))}</span>
+                            </button>
+                            ${r.canDelete ? `
+                                <button type="button" class="comment-action-btn delete-btn comment-delete-btn" data-comment-id="${esc(r.id)}">
+                                    <i class="far fa-trash-alt"></i> <span>${esc(t('news.delete'))}</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        listEl.innerHTML = comments.map(c => {
+            const initial = (c.author_name || '?').trim().charAt(0).toUpperCase() || '?';
+            const replies = Array.isArray(c.replies) ? c.replies : [];
+            const isReplying = String(pageState.openReplyParentId) === String(c.id);
+            return `
+                <div class="comment-item" data-comment-id="${esc(c.id)}">
+                    <div class="comment-avatar">${esc(initial)}</div>
+                    <div class="comment-main">
+                        <div class="comment-meta">
+                            <span class="comment-author">${esc(c.author_name)}</span>
+                            ${designationBadgeHtml(c.author_category)}
+                            <span class="comment-time">${esc(formatCommentTime(c.created_at))}</span>
+                        </div>
+                        <div class="comment-body">${esc(c.body)}</div>
+                        <div class="comment-actions">
+                            <button type="button" class="comment-action-btn comment-like-btn ${c.likedByMe ? 'liked' : ''}" data-comment-id="${esc(c.id)}">
+                                <i class="${c.likedByMe ? 'fas' : 'far'} fa-heart"></i>
+                                <span>${esc(c.likedByMe ? t('news.liked') : t('news.like'))}</span>
+                                <span class="engage-count">${esc(num(c.likes || 0))}</span>
+                            </button>
+                            <button type="button" class="comment-action-btn comment-reply-toggle" data-comment-id="${esc(c.id)}">
+                                <i class="fas fa-reply"></i> <span>${esc(t('news.reply'))}</span>
+                            </button>
+                            ${c.canDelete ? `
+                                <button type="button" class="comment-action-btn delete-btn comment-delete-btn" data-comment-id="${esc(c.id)}">
+                                    <i class="far fa-trash-alt"></i> <span>${esc(t('news.delete'))}</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                        ${isReplying ? `
+                            <form class="inline-reply-form" data-parent-id="${esc(c.id)}">
+                                ${user ? `
+                                    <div class="composer-user-strip">
+                                        <span>${esc(t('news.postingAs'))}</span>
+                                        <strong>${esc(user.full_name || user.name || '')}</strong>
+                                        ${designationBadgeHtml(user.user_category)}
+                                    </div>
+                                ` : `
+                                    <div class="composer-guest-row">
+                                        <input type="text" class="form-control reply-author-name" value="${esc(savedGuestName)}" placeholder="${esc(t('form.namePlaceholder'))}" required minlength="2" maxlength="80">
+                                        <select class="form-control reply-author-category">
+                                            ${categorySelectOptionsHtml(savedGuestCat)}
+                                        </select>
+                                    </div>
+                                `}
+                                <textarea class="form-control reply-body-input" placeholder="${esc(t('news.writeReply'))}" required maxlength="2000"></textarea>
+                                <div class="composer-actions">
+                                    <button type="button" class="btn btn-outline-primary btn-sm reply-cancel-btn">${esc(t('news.cancel'))}</button>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="fas fa-paper-plane"></i> ${esc(t('news.postReply'))}
+                                    </button>
+                                </div>
+                            </form>
+                        ` : ''}
+                        ${replies.length ? `
+                            <div class="comment-replies">
+                                ${replies.map(renderReplyItem).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Bind comment like buttons
+        listEl.querySelectorAll('.comment-like-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const cid = btn.dataset.commentId;
+                try {
+                    const res = await discussionRequest(`/api/discussions/comments/${encodeURIComponent(cid)}/like`, {
+                        method: 'POST'
+                    });
+                    if (res && res.ok) {
+                        const patchItem = (item) => {
+                            if (String(item.id) === String(cid)) {
+                                item.likes = res.likes;
+                                item.likedByMe = Boolean(res.liked);
+                            }
+                            if (Array.isArray(item.replies)) item.replies.forEach(patchItem);
+                        };
+                        (pageState.activeDiscussion.comments || []).forEach(patchItem);
+                        renderModalCommentsList();
+                    }
+                } catch (err) {
+                    window.API.toast(err.message || 'Failed to like comment.', 'error');
+                }
+            });
+        });
+
+        // Bind reply toggles
+        listEl.querySelectorAll('.comment-reply-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cid = btn.dataset.commentId;
+                pageState.openReplyParentId = String(pageState.openReplyParentId) === String(cid) ? null : cid;
+                renderModalCommentsList();
+                const ta = listEl.querySelector(`.inline-reply-form[data-parent-id="${CSS.escape(cid)}"] textarea`);
+                if (ta) ta.focus();
+            });
+        });
+
+        // Bind cancel reply
+        listEl.querySelectorAll('.reply-cancel-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                pageState.openReplyParentId = null;
+                renderModalCommentsList();
+            });
+        });
+
+        // Bind inline reply submission
+        listEl.querySelectorAll('.inline-reply-form').forEach(form => {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const parentId = Number(form.dataset.parentId);
+                const noticeId = pageState.activeNoticeModal && pageState.activeNoticeModal.id;
+                if (!noticeId) return;
+                const bodyInput = form.querySelector('.reply-body-input');
+                const body = (bodyInput ? bodyInput.value : '').trim();
+                if (!body) {
+                    window.API.toast(t('news.commentRequired'), 'error');
+                    return;
+                }
+                const payload = { body, parent_id: parentId };
+                if (!user) {
+                    const nameInput = form.querySelector('.reply-author-name');
+                    const catInput = form.querySelector('.reply-author-category');
+                    const authorName = (nameInput ? nameInput.value : '').trim();
+                    if (authorName.length < 2) {
+                        window.API.toast(t('news.nameRequired'), 'error');
+                        return;
+                    }
+                    payload.author_name = authorName;
+                    payload.author_category = catInput ? catInput.value : '';
+                    try {
+                        localStorage.setItem(GUEST_NAME_KEY, authorName);
+                        localStorage.setItem(GUEST_CAT_KEY, payload.author_category);
+                    } catch (_) {}
+                }
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) submitBtn.disabled = true;
+                try {
+                    const res = await discussionRequest(`/api/discussions/${encodeURIComponent(noticeId)}/comments`, {
+                        method: 'POST',
+                        body: payload
+                    });
+                    if (res && res.ok) {
+                        pageState.openReplyParentId = null;
+                        window.API.toast(t('news.replyPosted'), 'success');
+                        await fetchAndRenderModalDiscussion(noticeId);
+                    }
+                } catch (err) {
+                    window.API.toast(err.message || 'Failed to post reply.', 'error');
+                    if (submitBtn) submitBtn.disabled = false;
+                }
+            });
+        });
+
+        // Bind delete buttons
+        listEl.querySelectorAll('.comment-delete-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!window.confirm(t('news.deleteConfirm'))) return;
+                const cid = btn.dataset.commentId;
+                const noticeId = pageState.activeNoticeModal && pageState.activeNoticeModal.id;
+                try {
+                    const res = await discussionRequest(`/api/discussions/comments/${encodeURIComponent(cid)}`, {
+                        method: 'DELETE'
+                    });
+                    if (res && res.ok) {
+                        window.API.toast(t('news.deleted'), 'info');
+                        if (noticeId) await fetchAndRenderModalDiscussion(noticeId);
+                    }
+                } catch (err) {
+                    window.API.toast(err.message || 'Failed to delete comment.', 'error');
+                }
+            });
+        });
+    }
+
+    async function fetchAndRenderModalDiscussion(noticeId) {
+        try {
+            const res = await discussionRequest(`/api/discussions/${encodeURIComponent(noticeId)}`);
+            if (!pageState.activeNoticeModal || String(pageState.activeNoticeModal.id) !== String(noticeId)) return;
+            if (res && res.ok) {
+                pageState.activeDiscussion = res;
+                setNoticeSummary(noticeId, {
+                    likes: res.likes,
+                    comments: res.totalComments,
+                    shares: res.shares,
+                    likedByMe: Boolean(res.likedByMe)
+                });
+                syncNoticeEngagementUi(noticeId);
+                renderModalCommentsList();
+            }
+        } catch (err) {
+            const listEl = document.getElementById('modalCommentList');
+            if (listEl) {
+                listEl.innerHTML = `<div class="discussion-empty">${esc(err.message || t('common.noData'))}</div>`;
+            }
+        }
+    }
+
+    function renderNoticeModalContent(notice) {
+        const dateStr = window.I18N.getLang() === 'en'
+            ? (notice.date_ad || notice.date_bs || notice.published_date || '')
+            : (notice.date_bs || notice.date_ad || notice.published_date || '');
+        const catStr = field(notice, 'tag') || field(notice, 'category') || notice.category || '';
+        document.getElementById('noticeModalMeta').innerHTML =
+            `<span class="badge-ongoing" style="margin-right:8px;">${esc(catStr)}</span> <i class="far fa-calendar-alt"></i> ${esc(num(dateStr))}`;
+        document.getElementById('noticeModalTitle').textContent = field(notice, 'title');
+
+        const bodyText = field(notice, 'content') || field(notice, 'summary') || '';
+        const s = getNoticeSummary(notice.id);
+        const user = window.API.getCachedUser ? window.API.getCachedUser() : null;
+        let savedGuestName = '';
+        let savedGuestCat = '';
+        try {
+            savedGuestName = localStorage.getItem(GUEST_NAME_KEY) || '';
+            savedGuestCat = localStorage.getItem(GUEST_CAT_KEY) || '';
+        } catch (_) {}
+
+        const modalBody = document.getElementById('noticeModalBody');
+        modalBody.innerHTML = `
+            <div class="notice-modal-article">${esc(bodyText)}</div>
+
+            <div class="notice-modal-engage-bar" id="noticeModalEngageBar">
+                <div class="notice-modal-engage-left">
+                    <button type="button" class="engage-btn news-like-btn ${s.likedByMe ? 'liked' : ''}" data-notice-id="${esc(notice.id)}">
+                        <i class="${s.likedByMe ? 'fas' : 'far'} fa-heart"></i>
+                        <span>${esc(s.likedByMe ? t('news.liked') : t('news.like'))}</span>
+                        <span class="engage-count">${esc(num(s.likes))}</span>
+                    </button>
+                    <button type="button" class="engage-btn news-comment-btn" id="modalScrollCommentsBtn" data-notice-id="${esc(notice.id)}">
+                        <i class="far fa-comment-dots"></i>
+                        <span>${esc(t('news.comments'))}</span>
+                        <span class="engage-count">${esc(num(s.comments))}</span>
+                    </button>
+                </div>
+                <div class="share-dropdown-wrap">
+                    <button type="button" class="engage-btn news-share-toggle" data-notice-id="${esc(notice.id)}">
+                        <i class="fas fa-share-nodes"></i>
+                        <span>${esc(t('news.share'))}</span>
+                        <span class="engage-count">${esc(num(s.shares))}</span>
+                    </button>
+                    ${buildShareMenuHtml(notice.id, true)}
+                </div>
+            </div>
+
+            <section class="discussion-section" id="noticeDiscussionSection">
+                <div class="discussion-header">
+                    <h4>
+                        <i class="far fa-comments"></i>
+                        <span>${esc(t('news.discussionTitle'))}</span>
+                        <span class="discussion-count-pill" id="modalDiscussionCount">${esc(num(s.comments))}</span>
+                    </h4>
+                </div>
+
+                <form class="discussion-composer" id="modalCommentForm">
+                    ${user ? `
+                        <div class="composer-user-strip">
+                            <span>${esc(t('news.postingAs'))}</span>
+                            <strong>${esc(user.full_name || user.name || '')}</strong>
+                            ${designationBadgeHtml(user.user_category)}
+                        </div>
+                    ` : `
+                        <div class="composer-guest-row">
+                            <input type="text" id="commentGuestName" class="form-control" value="${esc(savedGuestName)}" placeholder="${esc(t('form.namePlaceholder'))}" required minlength="2" maxlength="80">
+                            <select id="commentGuestCategory" class="form-control">
+                                ${categorySelectOptionsHtml(savedGuestCat)}
+                            </select>
+                        </div>
+                    `}
+                    <textarea id="commentBodyInput" class="form-control" placeholder="${esc(t('news.writeComment'))}" required maxlength="2000"></textarea>
+                    <div class="composer-actions">
+                        <button type="submit" class="btn btn-primary btn-sm" id="commentSubmitBtn">
+                            <i class="fas fa-paper-plane"></i> ${esc(t('news.postComment'))}
+                        </button>
+                    </div>
+                </form>
+
+                <div class="comment-list" id="modalCommentList">
+                    <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> ${esc(t('news.loadingComments'))}</div>
+                </div>
+            </section>
+        `;
+
+        wireShareAndEngageHandlers(document.getElementById('noticeModalEngageBar'));
+
+        document.getElementById('modalScrollCommentsBtn')?.addEventListener('click', () => {
+            document.getElementById('noticeDiscussionSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        const commentForm = document.getElementById('modalCommentForm');
+        if (commentForm) {
+            commentForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const bodyEl = document.getElementById('commentBodyInput');
+                const body = (bodyEl ? bodyEl.value : '').trim();
+                if (!body) {
+                    window.API.toast(t('news.commentRequired'), 'error');
+                    return;
+                }
+                const payload = { body };
+                if (!user) {
+                    const nameEl = document.getElementById('commentGuestName');
+                    const catEl = document.getElementById('commentGuestCategory');
+                    const authorName = (nameEl ? nameEl.value : '').trim();
+                    if (authorName.length < 2) {
+                        window.API.toast(t('news.nameRequired'), 'error');
+                        return;
+                    }
+                    payload.author_name = authorName;
+                    payload.author_category = catEl ? catEl.value : '';
+                    try {
+                        localStorage.setItem(GUEST_NAME_KEY, authorName);
+                        localStorage.setItem(GUEST_CAT_KEY, payload.author_category);
+                    } catch (_) {}
+                }
+                const btn = document.getElementById('commentSubmitBtn');
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await discussionRequest(`/api/discussions/${encodeURIComponent(notice.id)}/comments`, {
+                        method: 'POST',
+                        body: payload
+                    });
+                    if (res && res.ok) {
+                        if (bodyEl) bodyEl.value = '';
+                        window.API.toast(t('news.commentPosted'), 'success');
+                        await fetchAndRenderModalDiscussion(notice.id);
+                    }
+                } catch (err) {
+                    window.API.toast(err.message || 'Failed to post comment.', 'error');
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            });
+        }
+    }
+
+    function openNoticeModal(notice, options = {}) {
+        if (!notice) return;
         let modal = document.getElementById('noticeReaderModal');
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'noticeReaderModal';
             modal.className = 'modal-backdrop';
             modal.innerHTML = `
-                <div class="modal-card" role="dialog" aria-modal="true">
+                <div class="modal-card notice-modal-card" role="dialog" aria-modal="true" aria-labelledby="noticeModalTitle">
                     <div class="modal-header">
                         <div>
                             <div id="noticeModalMeta" style="font-size:12.5px; color:var(--text-light); margin-bottom:4px;"></div>
@@ -66,23 +764,39 @@
             `;
             document.body.appendChild(modal);
             modal.addEventListener('click', (e) => {
-                if (e.target === modal) modal.classList.remove('open');
+                if (e.target === modal) closeNoticeModal();
             });
-            document.getElementById('noticeModalClose').addEventListener('click', () => {
-                modal.classList.remove('open');
+            document.getElementById('noticeModalClose').addEventListener('click', closeNoticeModal);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.classList.contains('open')) {
+                    closeNoticeModal();
+                }
             });
         }
-        const dateStr = window.I18N.getLang() === 'en'
-            ? (notice.date_ad || notice.date_bs || notice.published_date || '')
-            : (notice.date_bs || notice.date_ad || notice.published_date || '');
-        const catStr = field(notice, 'tag') || field(notice, 'category') || notice.category || '';
-        document.getElementById('noticeModalMeta').innerHTML =
-            `<span class="badge-ongoing" style="margin-right:8px;">${esc(catStr)}</span> <i class="far fa-calendar-alt"></i> ${esc(num(dateStr))}`;
-        document.getElementById('noticeModalTitle').textContent = field(notice, 'title');
-        const bodyText = field(notice, 'content') || field(notice, 'summary') || '';
-        document.getElementById('noticeModalBody').innerHTML =
-            `<p style="white-space:pre-line;">${esc(bodyText)}</p>`;
+
+        pageState.activeNoticeModal = notice;
+        pageState.activeDiscussion = null;
+        pageState.openReplyParentId = null;
+
+        renderNoticeModalContent(notice);
         modal.classList.add('open');
+
+        fetchAndRenderModalDiscussion(notice.id).then(() => {
+            if (options.scrollToDiscussion) {
+                setTimeout(() => {
+                    document.getElementById('noticeDiscussionSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+            }
+        });
+    }
+
+    function refreshOpenNoticeModalLang() {
+        const modal = document.getElementById('noticeReaderModal');
+        if (!modal || !modal.classList.contains('open') || !pageState.activeNoticeModal) return;
+        const savedDiscussion = pageState.activeDiscussion;
+        renderNoticeModalContent(pageState.activeNoticeModal);
+        pageState.activeDiscussion = savedDiscussion;
+        renderModalCommentsList();
     }
 
     /* ========================================================================
@@ -978,6 +1692,7 @@
 
         grid.innerHTML = filtered.map(n => {
             const saved = window.API.isBookmarked('notice', n.id);
+            const s = getNoticeSummary(n.id);
             const dStr = window.I18N.getLang() === 'en'
                 ? (n.date_ad || n.date_bs || n.published_date || '')
                 : (n.date_bs || n.date_ad || n.published_date || '');
@@ -990,6 +1705,26 @@
                     <div class="news-content">
                         <h3>${esc(field(n, 'title'))}</h3>
                         <p>${esc(field(n, 'summary') || (field(n, 'content') || '').slice(0, 170))}</p>
+                        <div class="news-engagement-bar">
+                            <button type="button" class="engage-btn news-like-btn ${s.likedByMe ? 'liked' : ''}" data-notice-id="${esc(n.id)}">
+                                <i class="${s.likedByMe ? 'fas' : 'far'} fa-heart"></i>
+                                <span>${esc(s.likedByMe ? t('news.liked') : t('news.like'))}</span>
+                                <span class="engage-count">${esc(num(s.likes))}</span>
+                            </button>
+                            <button type="button" class="engage-btn news-comment-btn" data-notice-id="${esc(n.id)}">
+                                <i class="far fa-comment-dots"></i>
+                                <span>${esc(t('news.comments'))}</span>
+                                <span class="engage-count">${esc(num(s.comments))}</span>
+                            </button>
+                            <div class="share-dropdown-wrap">
+                                <button type="button" class="engage-btn news-share-toggle" data-notice-id="${esc(n.id)}">
+                                    <i class="fas fa-share-nodes"></i>
+                                    <span>${esc(t('news.share'))}</span>
+                                    <span class="engage-count">${esc(num(s.shares))}</span>
+                                </button>
+                                ${buildShareMenuHtml(n.id, false)}
+                            </div>
+                        </div>
                         <div class="news-card-footer">
                             <button type="button" class="btn btn-outline-primary btn-sm notice-read-btn" data-id="${esc(n.id)}">
                                 <i class="fas fa-book-open"></i> ${esc(t('common.readMore'))}
@@ -1009,6 +1744,15 @@
                 if (item) openNoticeModal(item);
             });
         });
+
+        grid.querySelectorAll('.news-comment-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const item = pageState.notices.find(x => String(x.id) === btn.dataset.noticeId);
+                if (item) openNoticeModal(item, { scrollToDiscussion: true });
+            });
+        });
+
+        wireShareAndEngageHandlers(grid);
 
         grid.querySelectorAll('[data-bm-type="notice"]').forEach(btn => {
             btn.addEventListener('click', () => window.API.toggleBookmark('notice', btn.dataset.bmId, btn));
@@ -1354,6 +2098,7 @@
     if (window.I18N) {
         window.I18N.onChange(() => {
             if (activePageLangHandler) activePageLangHandler();
+            refreshOpenNoticeModalLang();
         });
     }
 
@@ -1617,6 +2362,16 @@
                 if (token !== navToken) return;
                 pageState.notices = Array.isArray(res) ? res : (res.notices || []);
                 renderNotices();
+                loadDiscussionSummary(pageState.notices);
+
+                // Support direct deep-linking via ?notice=<id>
+                const deepNoticeId = new URLSearchParams(window.location.search).get('notice');
+                if (deepNoticeId) {
+                    const targetNotice = pageState.notices.find(x => String(x.id) === String(deepNoticeId));
+                    if (targetNotice) {
+                        openNoticeModal(targetNotice);
+                    }
+                }
             } catch (err) {
                 console.error(err);
             }

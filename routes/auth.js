@@ -6,6 +6,12 @@ const { get, run } = require('../db/database');
 const router = express.Router();
 const COOKIE_NAME = 'baireni_session';
 const SESSION_DAYS = 7;
+const VALID_USER_CATEGORIES = ['landowner', 'janapratinidhi', 'sthaniya', 'technical', 'other'];
+
+function normalizeUserCategory(val) {
+  const normalized = String(val || '').trim().toLowerCase();
+  return VALID_USER_CATEGORIES.includes(normalized) ? normalized : 'sthaniya';
+}
 
 function sanitizeUser(row) {
   if (!row) return null;
@@ -16,6 +22,12 @@ function sanitizeUser(row) {
     phone: row.phone || '',
     ward_no: row.ward_no || '',
     kitta_no: row.kitta_no || '',
+    user_category: row.user_category || 'sthaniya',
+    land_kitta_no: row.land_kitta_no || '',
+    land_area: row.land_area || '',
+    land_ward_tole: row.land_ward_tole || '',
+    lalpurja_no: row.lalpurja_no || '',
+    land_notes: row.land_notes || '',
     role: row.role,
     is_active: Boolean(row.is_active),
     created_at: row.created_at
@@ -85,7 +97,20 @@ function requireAdmin(req, res, next) {
 // POST /api/auth/register
 router.post('/register', (req, res) => {
   try {
-    const { name, email, password, phone = '', ward_no = '', kitta_no = '' } = req.body || {};
+    const {
+      name,
+      email,
+      password,
+      phone = '',
+      ward_no = '',
+      kitta_no = '',
+      user_category = 'sthaniya',
+      land_kitta_no = '',
+      land_area = '',
+      land_ward_tole = '',
+      lalpurja_no = '',
+      land_notes = ''
+    } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ ok: false, error: 'Name, email, and password are required' });
     }
@@ -97,11 +122,30 @@ router.post('/register', (req, res) => {
     if (existing) {
       return res.status(409).json({ ok: false, error: 'An account with this email already exists' });
     }
+    const validCategory = normalizeUserCategory(user_category);
+    const cleanLandKitta = String(land_kitta_no || '').trim();
+    const cleanKitta = String(kitta_no || cleanLandKitta || '').trim();
     const hash = bcrypt.hashSync(String(password), 10);
     const result = run(
-      `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 'user', 1)`,
-      [String(name).trim(), normalizedEmail, hash, String(phone).trim(), String(ward_no).trim(), String(kitta_no).trim()]
+      `INSERT INTO users (
+        name, email, password_hash, phone, ward_no, kitta_no,
+        user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
+        role, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'user', 1)`,
+      [
+        String(name).trim(),
+        normalizedEmail,
+        hash,
+        String(phone || '').trim(),
+        String(ward_no || '').trim(),
+        cleanKitta,
+        validCategory,
+        cleanLandKitta,
+        String(land_area || '').trim(),
+        String(land_ward_tole || '').trim(),
+        String(lalpurja_no || '').trim(),
+        String(land_notes || '').trim()
+      ]
     );
     const userId = Number(result.lastInsertRowid);
     createSession(res, userId);
@@ -156,15 +200,40 @@ router.get('/me', (req, res) => {
 // PUT /api/auth/profile
 router.put('/profile', requireAuth, (req, res) => {
   try {
-    const { name, phone = '', ward_no = '', kitta_no = '' } = req.body || {};
-    if (!name || !String(name).trim()) {
+    const existing = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'User not found' });
+    }
+    const b = req.body || {};
+    const name = b.name !== undefined ? String(b.name).trim() : existing.name;
+    if (!name) {
       return res.status(400).json({ ok: false, error: 'Name is required' });
     }
+    const phone = b.phone !== undefined ? String(b.phone).trim() : (existing.phone || '');
+    const wardNo = b.ward_no !== undefined ? String(b.ward_no).trim() : (existing.ward_no || '');
+    const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (existing.land_kitta_no || '');
+    const kittaNo = b.kitta_no !== undefined ? String(b.kitta_no).trim() : (existing.kitta_no || landKittaNo);
+    const userCategory = b.user_category !== undefined
+      ? normalizeUserCategory(b.user_category)
+      : (existing.user_category || 'sthaniya');
+    const landArea = b.land_area !== undefined ? String(b.land_area).trim() : (existing.land_area || '');
+    const landWardTole = b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (existing.land_ward_tole || '');
+    const lalpurjaNo = b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (existing.lalpurja_no || '');
+    const landNotes = b.land_notes !== undefined ? String(b.land_notes).trim() : (existing.land_notes || '');
+
     run(
       `UPDATE users
-       SET name = ?, phone = ?, ward_no = ?, kitta_no = ?, updated_at = datetime('now')
+       SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+           user_category = ?, land_kitta_no = ?, land_area = ?,
+           land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
+           updated_at = datetime('now')
        WHERE id = ?`,
-      [String(name).trim(), String(phone).trim(), String(ward_no).trim(), String(kitta_no).trim(), req.user.id]
+      [
+        name, phone, wardNo, kittaNo,
+        userCategory, landKittaNo, landArea,
+        landWardTole, lalpurjaNo, landNotes,
+        req.user.id
+      ]
     );
     const updated = get('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ ok: true, user: sanitizeUser(updated) });
@@ -200,5 +269,7 @@ module.exports = {
   attachUser,
   requireAuth,
   requireAdmin,
-  sanitizeUser
+  sanitizeUser,
+  VALID_USER_CATEGORIES,
+  normalizeUserCategory
 };

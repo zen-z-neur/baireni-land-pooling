@@ -8,12 +8,87 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="/css/main.css?v=4" />
-  <link rel="stylesheet" href="/css/portal.css?v=3" />
+  <link rel="stylesheet" href="/css/main.css?v=5" />
+  <link rel="stylesheet" href="/css/portal.css?v=4" />
   <link rel="preload" as="image" href="/images/nepal-emblem.svg" />
   <link rel="preload" as="image" href="/images/vyas-municipality-logo.jpg" />
-  <script src="/js/i18n.js?v=3"></script>
-  <script src="/js/api.js?v=3"></script>
+  <script src="/js/i18n.js?v=5"></script>
+  <script src="/js/api.js?v=4"></script>
+  <style>
+    .portal-designation-wrap {
+      margin: 6px 0 4px;
+    }
+    .portal-designation-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: rgba(217, 119, 6, 0.22);
+      color: #fde68a;
+      border: 1px solid rgba(253, 230, 138, 0.45);
+    }
+    .landowner-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .landowner-summary-item {
+      background: #f6f9fc;
+      border: 1px solid var(--p-border, #dce4ee);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .landowner-summary-item .ls-label {
+      font-size: 0.76rem;
+      color: var(--p-muted, #5c6b7a);
+      margin-bottom: 3px;
+    }
+    .landowner-summary-item .ls-val {
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: var(--p-primary-dark, #154360);
+      word-break: break-word;
+    }
+    .landowner-details-wrap {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.28s ease, margin 0.28s ease, padding 0.28s ease;
+      margin: 0;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: #f6f9fc;
+      border: 1.5px solid transparent;
+    }
+    .landowner-details-wrap.is-open {
+      max-height: 760px;
+      opacity: 1;
+      margin: 12px 0 14px;
+      padding: 14px;
+      border-color: #c5d9ea;
+      border-left: 4px solid var(--p-secondary, #d97706);
+    }
+    .landowner-section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--p-primary-dark, #154360);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 0 4px 0;
+    }
+    .landowner-section-title i {
+      color: var(--p-secondary, #d97706);
+    }
+    .landowner-section-hint {
+      font-size: 0.8rem;
+      color: var(--p-muted, #5c6b7a);
+      margin: 0 0 10px 0;
+    }
+  </style>
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/index.html","/about.html","/progress.html","/map.html","/news.html","/documents.html","/gallery.html","/contact.html","/login.html","/portal.html"]},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="portal">
@@ -28,6 +103,7 @@
           <div class="portal-user-card">
             <div class="portal-avatar" id="portal-avatar">ना</div>
             <div class="portal-user-name" id="portal-user-name">...</div>
+            <div class="portal-designation-wrap" id="portal-user-designation"></div>
             <div class="portal-user-meta" id="portal-user-email">...</div>
             <div class="portal-user-meta p-mt-1" id="portal-user-ward-kitta"></div>
           </div>
@@ -97,6 +173,16 @@
                   <div class="kpi-label" data-p-i18n="kpi_saved_items">सुरक्षित सूचना/दस्तावेज</div>
                 </div>
               </div>
+            </div>
+
+            <div class="p-card p-mb-3 p-hidden" id="overview-landowner-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-map-marked-alt"></i> <span data-i18n="auth.landSectionTitle">जग्गा स्वामित्व विवरण (ऐच्छिक)</span></h3>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" data-portal-jump="bookmarks">
+                  <i class="fas fa-edit"></i> <span data-p-i18n="profile_update_title">प्रोफाइल अद्यावधिक</span>
+                </button>
+              </div>
+              <div class="p-card-body" id="overview-landowner-body"></div>
             </div>
 
             <div class="p-card">
@@ -207,7 +293,7 @@
                   <div class="p-form-grid">
                     <div class="p-field">
                       <label class="p-label" for="g-full-name"><span data-p-i18n="label_full_name">पूरा नाम</span> <span class="req">*</span></label>
-                      <input type="text" id="g-full-name" class="p-input" required />
+                      <input type="text" id="g-full-name" class="p-input" required data-i18n-placeholder="form.namePlaceholder" placeholder="आफ्नो पूरा नाम लेख्नुहोस्" />
                     </div>
                     <div class="p-field">
                       <label class="p-label" for="g-phone"><span data-p-i18n="label_phone">मोबाइल / फोन नं.</span> <span class="req">*</span></label>
@@ -288,20 +374,60 @@
                   <form id="profile-update-form">
                     <div class="p-field">
                       <label class="p-label" for="prof-name" data-p-i18n="label_full_name">पूरा नाम</label>
-                      <input type="text" id="prof-name" class="p-input" required />
+                      <input type="text" id="prof-name" class="p-input" required data-i18n-placeholder="form.namePlaceholder" placeholder="आफ्नो पूरा नाम लेख्नुहोस्" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="prof-category" data-i18n="auth.designationLabel">पहिचान / भूमिका</label>
+                      <select id="prof-category" name="user_category" class="p-select">
+                        <option value="sthaniya" data-i18n="auth.cat.sthaniya">स्थानीय बासिन्दा</option>
+                        <option value="landowner" data-i18n="auth.cat.landowner">जग्गाधनी</option>
+                        <option value="janapratinidhi" data-i18n="auth.cat.janapratinidhi">जनप्रतिनिधि</option>
+                        <option value="technical" data-i18n="auth.cat.technical">प्राविधिक</option>
+                        <option value="other" data-i18n="auth.cat.other">अन्य</option>
+                      </select>
                     </div>
                     <div class="p-field">
                       <label class="p-label" for="prof-phone" data-p-i18n="label_phone">मोबाइल / फोन नं.</label>
-                      <input type="tel" id="prof-phone" class="p-input" />
+                      <input type="tel" id="prof-phone" class="p-input" placeholder="98XXXXXXXX" />
                     </div>
                     <div class="p-field">
                       <label class="p-label" for="prof-ward" data-p-i18n="label_ward">वडा नं.</label>
-                      <input type="text" id="prof-ward" class="p-input" />
+                      <input type="text" id="prof-ward" class="p-input" placeholder="व्यास-१०" />
                     </div>
                     <div class="p-field">
                       <label class="p-label" for="prof-kitta" data-p-i18n="label_kitta">साविक कित्ता नं.</label>
-                      <input type="text" id="prof-kitta" class="p-input" />
+                      <input type="text" id="prof-kitta" class="p-input" data-i18n-placeholder="auth.landKittaPh" placeholder="उदा. ३४७ वा १२-क" />
                     </div>
+
+                    <!-- Optional Land Ownership Details -->
+                    <div class="landowner-details-wrap" id="prof-landowner-section" aria-hidden="true">
+                      <h4 class="landowner-section-title">
+                        <i class="fas fa-map-marked-alt"></i>
+                        <span data-i18n="auth.landSectionTitle">जग्गा स्वामित्व विवरण (ऐच्छिक)</span>
+                      </h4>
+                      <p class="landowner-section-hint" data-i18n="auth.landSectionHint">जग्गाधनी हुनुहुन्छ भने आफ्नो जग्गाको विवरण राख्न सक्नुहुन्छ (अनिवार्य छैन)।</p>
+                      <div class="p-field">
+                        <label class="p-label" for="prof-land-kitta" data-i18n="auth.landKitta">कित्ता नं.</label>
+                        <input type="text" id="prof-land-kitta" name="land_kitta_no" class="p-input" data-i18n-placeholder="auth.landKittaPh" placeholder="उदा. ३४७ वा १२-क" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="prof-land-area" data-i18n="auth.landArea">जग्गाको क्षेत्रफल</label>
+                        <input type="text" id="prof-land-area" name="land_area" class="p-input" data-i18n-placeholder="auth.landAreaPh" placeholder="उदा. ०-४-२-० (रोपनी-आना-पैसा-दाम)" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="prof-land-ward-tole" data-i18n="auth.landWardTole">वडा / टोल</label>
+                        <input type="text" id="prof-land-ward-tole" name="land_ward_tole" class="p-input" data-i18n-placeholder="auth.landWardTolePh" placeholder="उदा. व्यास-१०, बैरेनी" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="prof-lalpurja-no" data-i18n="auth.lalpurjaNo">लालपुर्जा नं.</label>
+                        <input type="text" id="prof-lalpurja-no" name="lalpurja_no" class="p-input" data-i18n-placeholder="auth.lalpurjaNoPh" placeholder="ऐच्छिक" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="prof-land-notes" data-i18n="auth.landNotes">थप जग्गा विवरण</label>
+                        <textarea id="prof-land-notes" name="land_notes" class="p-textarea" style="min-height:68px;" data-i18n-placeholder="auth.landNotesPh" placeholder="चारकिल्ला वा अन्य जानकारी (ऐच्छिक)"></textarea>
+                      </div>
+                    </div>
+
                     <button type="submit" class="p-btn p-btn-primary p-mt-1">
                       <i class="fas fa-save"></i> <span data-p-i18n="btn_save_profile">प्रोफाइल सुरक्षित गर्नुहोस्</span>
                     </button>
@@ -344,6 +470,6 @@
   <div id="site-footer"></div>
   <div id="p-toast-container"></div>
 
-  <script src="/js/portal.js?v=3"></script>
+  <script src="/js/portal.js?v=4"></script>
 </body>
 </html>
