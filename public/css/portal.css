@@ -9,9 +9,9 @@
   --p-primary: #1a5276;
   --p-primary-dark: #154360;
   --p-primary-light: #2980b9;
-  --p-secondary: #d4ac0d;
-  --p-secondary-dark: #b7950b;
-  --p-accent: #e74c3c;
+  --p-secondary: #d97706;
+  --p-secondary-dark: #b45309;
+  --p-accent: #c83e37;
   --p-success: #1e8449;
   --p-success-bg: #eafaf1;
   --p-warning: #b7791f;
@@ -25,8 +25,8 @@
   --p-border: #dce4ee;
   --p-text: #1a1a2e;
   --p-muted: #5c6b7a;
-  --p-shadow: 0 4px 20px rgba(21, 67, 96, 0.08);
-  --p-shadow-lg: 0 12px 36px rgba(21, 67, 96, 0.14);
+  --p-shadow: 0 4px 20px rgba(21, 67, 96, 0.06);
+  --p-shadow-lg: 0 12px 36px rgba(21, 67, 96, 0.13);
   --p-radius: 12px;
   --p-radius-sm: 8px;
 }
@@ -139,7 +139,6 @@
 /* Cards */
 .p-card {
   background: var(--p-white);
-  border: 1px solid var(--p-border);
   border-radius: var(--p-radius);
   box-shadow: var(--p-shadow);
   overflow: hidden;

@@ -8,3 +8,10 @@ $RECYCLE.BIN/
 *.log
 *.tmp
 .cache/
+
+# Node & Cloudflare build artifacts
+node_modules/
+.cloudflare/
+cf/assets/
+cf/d1-seed.sql
+cf/d1-seed.json

@@ -1,0 +1,1171 @@
+/**
+ * Cloudflare Worker entrypoint for Baireni Land Pooling Project.
+ * Mirrors the Express + SQLite API contract using Cloudflare D1 (env.DB)
+ * and serves static assets via Workers Static Assets (env.ASSETS).
+ * Large PDFs (e.g. 71.25 MB MIT Final Report) redirect to Google Drive.
+ */
+
+const COOKIE_NAME = 'baireni_session';
+const SESSION_DAYS = 7;
+const MIT_PDF_DRIVE_URL = 'https://drive.google.com/uc?export=download&id=1tL3GJF7IovAsMk1fvU0R1vSDa1dOyY0_';
+const MAX_D1_UPLOAD_BYTES = 1500 * 1024; // 1.5 MB limit for D1-stored uploads
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers }
+  });
+}
+
+function parseCookies(cookieHeader) {
+  const map = {};
+  if (!cookieHeader) return map;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      map[k] = decodeURIComponent(v);
+    }
+  }
+  return map;
+}
+
+function makeCookie(token, maxAgeSec, isHttps) {
+  const parts = [
+    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function sanitizeUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone || '',
+    ward_no: row.ward_no || '',
+    kitta_no: row.kitta_no || '',
+    role: row.role,
+    is_active: Boolean(row.is_active),
+    created_at: row.created_at
+  };
+}
+
+function toHex(buf) {
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex) {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iterations = 100000;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(password)),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    key,
+    256
+  );
+  return `pbkdf2$${iterations}$${toHex(salt)}$${toHex(bits)}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored || !stored.startsWith('pbkdf2$')) return false;
+  const [, iterStr, saltHex, hashHex] = stored.split('$');
+  const iterations = Number(iterStr);
+  if (!iterations || !saltHex || !hashHex) return false;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(password)),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: fromHex(saltHex), iterations, hash: 'SHA-256' },
+    key,
+    256
+  );
+  return toHex(bits) === hashHex;
+}
+
+async function dbAll(db, sql, params = []) {
+  const res = await db.prepare(sql).bind(...params).all();
+  return res.results || [];
+}
+
+async function dbGet(db, sql, params = []) {
+  const res = await db.prepare(sql).bind(...params).first();
+  return res || null;
+}
+
+async function dbRun(db, sql, params = []) {
+  const res = await db.prepare(sql).bind(...params).run();
+  return {
+    lastInsertRowid: res.meta?.last_row_id,
+    changes: res.meta?.changes ?? 0
+  };
+}
+
+async function createSession(db, userId, isHttps) {
+  const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await dbRun(db, 'INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', [token, userId, expiresAt]);
+  return makeCookie(token, SESSION_DAYS * 24 * 60 * 60, isHttps);
+}
+
+async function getSessionUser(request, db) {
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const token = cookies[COOKIE_NAME];
+  if (!token) return { user: null, token: null, expired: false };
+  const row = await dbGet(
+    db,
+    `SELECT u.*, s.expires_at
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token = ?`,
+    [token]
+  );
+  if (!row || !row.is_active || new Date(row.expires_at).getTime() < Date.now()) {
+    await dbRun(db, 'DELETE FROM sessions WHERE token = ?', [token]);
+    return { user: null, token: null, expired: true };
+  }
+  return { user: sanitizeUser(row), token, expired: false };
+}
+
+async function readBody(request) {
+  const ct = request.headers.get('Content-Type') || '';
+  if (ct.includes('multipart/form-data')) {
+    const fd = await request.formData();
+    const fields = {};
+    let file = null;
+    for (const [k, v] of fd.entries()) {
+      if (v && typeof v === 'object' && typeof v.arrayBuffer === 'function') {
+        if (!file && v.size > 0) file = v;
+      } else {
+        fields[k] = v;
+      }
+    }
+    return { isMultipart: true, fields, file };
+  }
+  try {
+    const text = await request.text();
+    return { isMultipart: false, fields: text ? JSON.parse(text) : {}, file: null };
+  } catch {
+    return { isMultipart: false, fields: {}, file: null };
+  }
+}
+
+function formatFileSize(bytes) {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function toBase64(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function fromBase64(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function getSettingsMap(db) {
+  const rows = await dbAll(db, 'SELECT key, value_ne, value_en FROM site_settings');
+  const map = {};
+  for (const r of rows) map[r.key] = { ne: r.value_ne, en: r.value_en };
+  return map;
+}
+
+async function getCommitteesWithMembers(db) {
+  const committees = await dbAll(db, 'SELECT * FROM committees ORDER BY sort_order ASC, id ASC');
+  const members = await dbAll(db, 'SELECT * FROM committee_members ORDER BY sort_order ASC, id ASC');
+  const byCommittee = {};
+  for (const m of members) {
+    if (!byCommittee[m.committee_id]) byCommittee[m.committee_id] = [];
+    byCommittee[m.committee_id].push(m);
+  }
+  return committees.map(c => ({ ...c, members: byCommittee[c.id] || [] }));
+}
+
+async function handleApi(request, env, url) {
+  const db = env.DB;
+  const method = request.method.toUpperCase();
+  const path = url.pathname;
+  const isHttps = url.protocol === 'https:';
+
+  if (path === '/api/health' && method === 'GET') {
+    return json({ ok: true, service: 'baireni-land-pooling', status: 'healthy', runtime: 'cloudflare-workers' });
+  }
+
+  const session = await getSessionUser(request, db);
+  const user = session.user;
+
+  // ---------------- AUTH ----------------
+  if (path === '/api/auth/me' && method === 'GET') {
+    const headers = session.expired ? { 'Set-Cookie': makeCookie('', 0, isHttps) } : {};
+    return json({ ok: true, user: user || null }, 200, headers);
+  }
+
+  if (path === '/api/auth/register' && method === 'POST') {
+    const { fields: b } = await readBody(request);
+    if (!b.name || !b.email || !b.password) {
+      return json({ ok: false, error: 'Name, email, and password are required' }, 400);
+    }
+    const email = String(b.email).trim().toLowerCase();
+    if (String(b.password).length < 6) {
+      return json({ ok: false, error: 'Password must be at least 6 characters' }, 400);
+    }
+    const existing = await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ?', [email]);
+    if (existing) return json({ ok: false, error: 'An account with this email already exists' }, 409);
+    const hash = await hashPassword(b.password);
+    const res = await dbRun(
+      db,
+      `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 'user', 1)`,
+      [String(b.name).trim(), email, hash, String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim()]
+    );
+    const newUser = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [res.lastInsertRowid]);
+    const cookie = await createSession(db, res.lastInsertRowid, isHttps);
+    return json({ ok: true, user: sanitizeUser(newUser) }, 201, { 'Set-Cookie': cookie });
+  }
+
+  if (path === '/api/auth/login' && method === 'POST') {
+    const { fields: b } = await readBody(request);
+    if (!b.email || !b.password) {
+      return json({ ok: false, error: 'Email and password are required' }, 400);
+    }
+    const email = String(b.email).trim().toLowerCase();
+    const row = await dbGet(db, 'SELECT * FROM users WHERE lower(email) = ?', [email]);
+    if (!row || !(await verifyPassword(b.password, row.password_hash))) {
+      return json({ ok: false, error: 'Invalid email or password' }, 401);
+    }
+    if (!row.is_active) return json({ ok: false, error: 'Account is disabled' }, 403);
+    const cookie = await createSession(db, row.id, isHttps);
+    return json({ ok: true, user: sanitizeUser(row) }, 200, { 'Set-Cookie': cookie });
+  }
+
+  if (path === '/api/auth/logout' && method === 'POST') {
+    if (session.token) {
+      await dbRun(db, 'DELETE FROM sessions WHERE token = ?', [session.token]);
+    }
+    return json({ ok: true }, 200, { 'Set-Cookie': makeCookie('', 0, isHttps) });
+  }
+
+  if (path === '/api/auth/profile' && method === 'PUT') {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const { fields: b } = await readBody(request);
+    if (!b.name || !String(b.name).trim()) {
+      return json({ ok: false, error: 'Name is required' }, 400);
+    }
+    await dbRun(
+      db,
+      `UPDATE users SET name = ?, phone = ?, ward_no = ?, kitta_no = ?, updated_at = datetime('now') WHERE id = ?`,
+      [String(b.name).trim(), String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim(), user.id]
+    );
+    const updated = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [user.id]);
+    return json({ ok: true, user: sanitizeUser(updated) });
+  }
+
+  if (path === '/api/auth/password' && method === 'PUT') {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const { fields: b } = await readBody(request);
+    if (!b.current_password || !b.new_password) {
+      return json({ ok: false, error: 'Current and new passwords are required' }, 400);
+    }
+    if (String(b.new_password).length < 6) {
+      return json({ ok: false, error: 'New password must be at least 6 characters' }, 400);
+    }
+    const row = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [user.id]);
+    if (!row || !(await verifyPassword(b.current_password, row.password_hash))) {
+      return json({ ok: false, error: 'Current password is incorrect' }, 401);
+    }
+    const hash = await hashPassword(b.new_password);
+    await dbRun(db, `UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, [hash, user.id]);
+    return json({ ok: true });
+  }
+
+  // ---------------- PUBLIC ----------------
+  if (path === '/api/public/bootstrap' && method === 'GET') {
+    const [
+      settings, stats, landUse, infrastructure, workflow, progressSummary,
+      featuredNotices, tickerNotices, featuredDocuments, featuredGallery, committees, keyContacts
+    ] = await Promise.all([
+      getSettingsMap(db),
+      dbAll(db, 'SELECT * FROM core_stats ORDER BY sort_order ASC, id ASC'),
+      dbAll(db, 'SELECT * FROM land_use ORDER BY sort_order ASC, id ASC'),
+      dbAll(db, 'SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC'),
+      dbAll(db, 'SELECT * FROM workflow_steps ORDER BY step_no ASC'),
+      dbAll(db, `SELECT * FROM progress_items WHERE item_type = 'summary' ORDER BY sort_order ASC, id ASC`),
+      dbAll(db, `SELECT * FROM notices WHERE is_published = 1 ORDER BY is_featured DESC, id ASC LIMIT 6`),
+      dbAll(db, `SELECT id, title_ne, title_en, date_bs, tag_ne, tag_en FROM notices WHERE is_published = 1 AND is_ticker = 1 ORDER BY id ASC`),
+      dbAll(db, `SELECT * FROM documents WHERE category IN ('report', 'publication', 'map') ORDER BY is_featured DESC, sort_order ASC, id ASC LIMIT 6`),
+      dbAll(db, `SELECT * FROM gallery_photos ORDER BY is_featured DESC, sort_order ASC, id ASC LIMIT 8`),
+      getCommitteesWithMembers(db),
+      dbAll(db, `SELECT * FROM committee_members WHERE is_key_contact = 1 ORDER BY committee_id DESC, sort_order ASC`)
+    ]);
+    return json({
+      ok: true, settings, stats, landUse, infrastructure, workflow,
+      progressSummary, featuredNotices, tickerNotices, featuredDocuments,
+      featuredGallery, committees, keyContacts
+    });
+  }
+
+  if (path === '/api/public/notices' && method === 'GET') {
+    const category = url.searchParams.get('category');
+    const q = url.searchParams.get('q');
+    const limit = Number(url.searchParams.get('limit'));
+    let sql = 'SELECT * FROM notices WHERE is_published = 1';
+    const params = [];
+    if (category && category !== 'all') {
+      sql += ' AND category = ?';
+      params.push(category);
+    }
+    if (q && q.trim()) {
+      const like = `%${q.trim()}%`;
+      sql += ' AND (title_ne LIKE ? OR title_en LIKE ? OR content_ne LIKE ? OR content_en LIKE ?)';
+      params.push(like, like, like, like);
+    }
+    sql += ' ORDER BY is_featured DESC, id DESC';
+    if (limit > 0) {
+      sql += ' LIMIT ?';
+      params.push(limit);
+    }
+    const notices = await dbAll(db, sql, params);
+    return json({ ok: true, notices });
+  }
+
+  if (path === '/api/public/documents' && method === 'GET') {
+    const category = url.searchParams.get('category');
+    const q = url.searchParams.get('q');
+    let sql = 'SELECT * FROM documents WHERE 1=1';
+    const params = [];
+    if (category && category !== 'all') {
+      sql += ' AND category = ?';
+      params.push(category);
+    }
+    if (q && q.trim()) {
+      const like = `%${q.trim()}%`;
+      sql += ' AND (title_ne LIKE ? OR title_en LIKE ? OR description_ne LIKE ? OR description_en LIKE ?)';
+      params.push(like, like, like, like);
+    }
+    sql += ' ORDER BY is_featured DESC, sort_order ASC, id DESC';
+    const documents = await dbAll(db, sql, params);
+    return json({ ok: true, documents });
+  }
+
+  const docDownloadMatch = path.match(/^\/api\/public\/documents\/(\d+)\/download$/);
+  if (docDownloadMatch && method === 'POST') {
+    const id = Number(docDownloadMatch[1]);
+    const doc = await dbGet(db, 'SELECT id, download_count FROM documents WHERE id = ?', [id]);
+    if (!doc) return json({ ok: false, error: 'Document not found' }, 404);
+    await dbRun(db, 'UPDATE documents SET download_count = download_count + 1 WHERE id = ?', [id]);
+    return json({ ok: true, download_count: doc.download_count + 1 });
+  }
+
+  if (path === '/api/public/gallery' && method === 'GET') {
+    const category = url.searchParams.get('category');
+    const limit = Number(url.searchParams.get('limit'));
+    let sql = 'SELECT * FROM gallery_photos WHERE 1=1';
+    const params = [];
+    if (category && category !== 'all') {
+      sql += ' AND category = ?';
+      params.push(category);
+    }
+    sql += ' ORDER BY is_featured DESC, sort_order ASC, id DESC';
+    if (limit > 0) {
+      sql += ' LIMIT ?';
+      params.push(limit);
+    }
+    const photos = await dbAll(db, sql, params);
+    return json({ ok: true, photos });
+  }
+
+  if (path === '/api/public/committees' && method === 'GET') {
+    const committees = await getCommitteesWithMembers(db);
+    const keyContacts = await dbAll(db, `SELECT * FROM committee_members WHERE is_key_contact = 1 ORDER BY committee_id DESC, sort_order ASC`);
+    return json({ ok: true, committees, keyContacts });
+  }
+
+  if (path === '/api/public/progress' && method === 'GET') {
+    const items = await dbAll(db, 'SELECT * FROM progress_items ORDER BY sort_order ASC, id ASC');
+    return json({
+      ok: true,
+      summary: items.filter(i => i.item_type === 'summary'),
+      indicators: items.filter(i => i.item_type === 'indicator'),
+      specs: items.filter(i => i.item_type === 'spec'),
+      contracts: items.filter(i => i.item_type === 'contract'),
+      milestones: items.filter(i => i.item_type === 'milestone'),
+      items
+    });
+  }
+
+  // ---------------- GRIEVANCES ----------------
+  if (path === '/api/grievances' && method === 'POST') {
+    const { fields: b } = await readBody(request);
+    if (!b.full_name || !b.phone || !b.category || !b.subject || !b.message) {
+      return json({ ok: false, error: 'full_name, phone, category, subject, and message are required' }, 400);
+    }
+    const prefix = 'BLP-2083-';
+    const last = await dbGet(db, `SELECT ticket_no FROM grievances WHERE ticket_no LIKE ? ORDER BY id DESC LIMIT 1`, [`${prefix}%`]);
+    let nextSeq = 1;
+    if (last && last.ticket_no) {
+      const parts = last.ticket_no.split('-');
+      const n = parseInt(parts[parts.length - 1], 10);
+      if (!Number.isNaN(n)) nextSeq = n + 1;
+    }
+    const ticketNo = `${prefix}${String(nextSeq).padStart(4, '0')}`;
+    const finalEmail = String(b.email || (user ? user.email : '')).trim();
+    const res = await dbRun(
+      db,
+      `INSERT INTO grievances (ticket_no, user_id, full_name, phone, email, ward_no, kitta_no, category, subject, message, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      [
+        ticketNo, user ? user.id : null, String(b.full_name).trim(), String(b.phone).trim(),
+        finalEmail, String(b.ward_no || '').trim(), String(b.kitta_no || '').trim(),
+        String(b.category).trim(), String(b.subject).trim(), String(b.message).trim()
+      ]
+    );
+    const grievance = await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [res.lastInsertRowid]);
+    return json({ ok: true, grievance }, 201);
+  }
+
+  const trackMatch = path.match(/^\/api\/grievances\/track\/([^/]+)$/);
+  if (trackMatch && method === 'GET') {
+    const ticketNo = decodeURIComponent(trackMatch[1]).trim().toUpperCase();
+    const row = await dbGet(db, 'SELECT * FROM grievances WHERE upper(ticket_no) = ?', [ticketNo]);
+    if (!row) return json({ ok: false, error: 'Ticket not found' }, 404);
+    return json({
+      ok: true,
+      grievance: {
+        id: row.id, ticket_no: row.ticket_no, full_name: row.full_name,
+        ward_no: row.ward_no, kitta_no: row.kitta_no, category: row.category,
+        subject: row.subject, message: row.message, status: row.status,
+        admin_reply: row.admin_reply, replied_at: row.replied_at,
+        created_at: row.created_at, updated_at: row.updated_at
+      }
+    });
+  }
+
+  if (path === '/api/grievances/mine' && method === 'GET') {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const grievances = await dbAll(
+      db,
+      `SELECT * FROM grievances WHERE user_id = ? OR (email != '' AND lower(email) = lower(?)) ORDER BY id DESC`,
+      [user.id, user.email]
+    );
+    return json({ ok: true, grievances });
+  }
+
+  // ---------------- BOOKMARKS ----------------
+  if (path.startsWith('/api/bookmarks')) {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const VALID = new Set(['notice', 'document', 'gallery']);
+
+    if (path === '/api/bookmarks' && method === 'GET') {
+      const rows = await dbAll(db, 'SELECT * FROM bookmarks WHERE user_id = ? ORDER BY created_at DESC, id DESC', [user.id]);
+      const bookmarks = await Promise.all(rows.map(async b => {
+        let item = null;
+        if (b.item_type === 'notice') {
+          item = await dbGet(db, 'SELECT id, title_ne, title_en, summary_ne, summary_en, category, tag_ne, tag_en, date_bs FROM notices WHERE id = ?', [b.item_id]);
+        } else if (b.item_type === 'document') {
+          item = await dbGet(db, 'SELECT id, title_ne, title_en, description_ne, description_en, category, file_url, file_size, icon FROM documents WHERE id = ?', [b.item_id]);
+        } else if (b.item_type === 'gallery') {
+          item = await dbGet(db, 'SELECT id, title_ne, title_en, image_url, category FROM gallery_photos WHERE id = ?', [b.item_id]);
+        }
+        return { id: b.id, item_type: b.item_type, item_id: b.item_id, created_at: b.created_at, item: item || null };
+      }));
+      return json({ ok: true, bookmarks });
+    }
+
+    if (path === '/api/bookmarks' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      if (!VALID.has(b.item_type) || !Number(b.item_id)) {
+        return json({ ok: false, error: 'Valid item_type and item_id are required' }, 400);
+      }
+      const idNum = Number(b.item_id);
+      await dbRun(db, 'INSERT OR IGNORE INTO bookmarks (user_id, item_type, item_id) VALUES (?, ?, ?)', [user.id, b.item_type, idNum]);
+      const bookmark = await dbGet(db, 'SELECT * FROM bookmarks WHERE user_id = ? AND item_type = ? AND item_id = ?', [user.id, b.item_type, idNum]);
+      return json({ ok: true, bookmark }, 201);
+    }
+
+    const delBm = path.match(/^\/api\/bookmarks\/([^/]+)\/(\d+)$/);
+    if (delBm && method === 'DELETE') {
+      if (!VALID.has(delBm[1])) return json({ ok: false, error: 'Invalid bookmark parameters' }, 400);
+      await dbRun(db, 'DELETE FROM bookmarks WHERE user_id = ? AND item_type = ? AND item_id = ?', [user.id, delBm[1], Number(delBm[2])]);
+      return json({ ok: true });
+    }
+  }
+
+  // ---------------- ADMIN ----------------
+  if (path.startsWith('/api/admin')) {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    if (user.role !== 'admin') return json({ ok: false, error: 'Admin access required' }, 403);
+
+    if (path === '/api/admin/overview' && method === 'GET') {
+      const [notices, docs, gallery, gTot, gPen, gRev, gRes, users, comm, mem, prog, recentGrievances, recentNotices] = await Promise.all([
+        dbGet(db, 'SELECT COUNT(*) AS c FROM notices'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM documents'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM gallery_photos'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM grievances'),
+        dbGet(db, `SELECT COUNT(*) AS c FROM grievances WHERE status = 'pending'`),
+        dbGet(db, `SELECT COUNT(*) AS c FROM grievances WHERE status = 'in_review'`),
+        dbGet(db, `SELECT COUNT(*) AS c FROM grievances WHERE status IN ('resolved', 'closed')`),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM users'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM committees'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM committee_members'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM progress_items'),
+        dbAll(db, 'SELECT * FROM grievances ORDER BY id DESC LIMIT 5'),
+        dbAll(db, 'SELECT * FROM notices ORDER BY id DESC LIMIT 5')
+      ]);
+      return json({
+        ok: true,
+        counts: {
+          notices: notices.c, documents: docs.c, gallery: gallery.c,
+          grievances_total: gTot.c, grievances_pending: gPen.c, grievances_in_review: gRev.c, grievances_resolved: gRes.c,
+          users: users.c, committees: comm.c, committee_members: mem.c, progress_items: prog.c
+        },
+        recentGrievances,
+        recentNotices
+      });
+    }
+
+    // Notices
+    if (path === '/api/admin/notices' && method === 'GET') {
+      return json({ ok: true, notices: await dbAll(db, 'SELECT * FROM notices ORDER BY id DESC') });
+    }
+    if (path === '/api/admin/notices' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      if (!b.title_ne && !b.title_en) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      const titleNe = String(b.title_ne || b.title_en).trim();
+      const titleEn = String(b.title_en || b.title_ne).trim();
+      const contentNe = String(b.content_ne || b.content_en || '').trim();
+      const contentEn = String(b.content_en || b.content_ne || '').trim();
+      const res = await dbRun(
+        db,
+        `INSERT INTO notices (title_ne, title_en, summary_ne, summary_en, content_ne, content_en, note_ne, note_en, category, tag_ne, tag_en, date_bs, date_ad, location_ne, location_en, image_url, is_featured, is_ticker, is_published)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          titleNe, titleEn, String(b.summary_ne || contentNe.slice(0, 180)), String(b.summary_en || contentEn.slice(0, 180)),
+          contentNe, contentEn, String(b.note_ne || ''), String(b.note_en || ''), String(b.category || 'notice'),
+          String(b.tag_ne || 'सार्वजनिक सूचना'), String(b.tag_en || 'Public Notice'),
+          String(b.date_bs || b.published_date || ''), String(b.date_ad || new Date().toISOString().slice(0, 10)),
+          String(b.location_ne || 'बैरेनी, व्यास-१०'), String(b.location_en || 'Baireni, Vyas-10'),
+          String(b.image_url || ''), b.is_featured ? 1 : 0, b.is_ticker ? 1 : 0, b.is_published === undefined ? 1 : (b.is_published ? 1 : 0)
+        ]
+      );
+      return json({ ok: true, notice: await dbGet(db, 'SELECT * FROM notices WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const noticeIdMatch = path.match(/^\/api\/admin\/notices\/(\d+)$/);
+    if (noticeIdMatch) {
+      const id = Number(noticeIdMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM notices WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Notice not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE notices SET title_ne=?, title_en=?, summary_ne=?, summary_en=?, content_ne=?, content_en=?, note_ne=?, note_en=?, category=?, tag_ne=?, tag_en=?, date_bs=?, date_ad=?, location_ne=?, location_en=?, image_url=?, is_featured=?, is_ticker=?, is_published=?, updated_at=datetime('now') WHERE id=?`,
+          [
+            b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.summary_ne ?? ex.summary_ne, b.summary_en ?? ex.summary_en,
+            b.content_ne ?? ex.content_ne, b.content_en ?? ex.content_en, b.note_ne ?? ex.note_ne, b.note_en ?? ex.note_en,
+            b.category ?? ex.category, b.tag_ne ?? ex.tag_ne, b.tag_en ?? ex.tag_en,
+            b.date_bs ?? (b.published_date ?? ex.date_bs), b.date_ad ?? ex.date_ad,
+            b.location_ne ?? ex.location_ne, b.location_en ?? ex.location_en, b.image_url ?? ex.image_url,
+            b.is_featured !== undefined ? (b.is_featured ? 1 : 0) : ex.is_featured,
+            b.is_ticker !== undefined ? (b.is_ticker ? 1 : 0) : ex.is_ticker,
+            b.is_published !== undefined ? (b.is_published ? 1 : 0) : ex.is_published, id
+          ]
+        );
+        return json({ ok: true, notice: await dbGet(db, 'SELECT * FROM notices WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM notices WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Notice not found' }, 404);
+        await dbRun(db, `DELETE FROM bookmarks WHERE item_type = 'notice' AND item_id = ?`, [id]);
+        return json({ ok: true });
+      }
+    }
+
+    // Documents
+    if (path === '/api/admin/documents' && method === 'GET') {
+      return json({ ok: true, documents: await dbAll(db, 'SELECT * FROM documents ORDER BY sort_order ASC, id DESC') });
+    }
+    if (path === '/api/admin/documents' && method === 'POST') {
+      const { fields: b, file } = await readBody(request);
+      if (!b.title_ne && !b.title_en) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      let fileUrl = String(b.file_url || '');
+      let fileName = String(b.file_name || '');
+      let fileSize = String(b.file_size || '');
+      let mimeType = String(b.mime_type || 'application/pdf');
+      if (file) {
+        if (file.size > MAX_D1_UPLOAD_BYTES) {
+          return json({ ok: false, error: 'Files over 1.5 MB should be uploaded to Google Drive and linked via URL.' }, 400);
+        }
+        const buf = await file.arrayBuffer();
+        const up = await dbRun(
+          db,
+          'INSERT INTO uploaded_files (filename, mime_type, size_bytes, data_base64) VALUES (?, ?, ?, ?)',
+          [file.name || 'document', file.type || 'application/octet-stream', file.size, toBase64(buf)]
+        );
+        fileUrl = `/uploads/d1/${up.lastInsertRowid}`;
+        fileName = file.name || 'document';
+        fileSize = formatFileSize(file.size);
+        mimeType = file.type || 'application/pdf';
+      }
+      const cat = ['publication', 'legal', 'form', 'report', 'map'].includes(b.category) ? b.category : 'publication';
+      const res = await dbRun(
+        db,
+        `INSERT INTO documents (title_ne, title_en, description_ne, description_en, category, category_label_ne, category_label_en, file_url, file_name, file_size, mime_type, icon, is_featured, published_date_bs, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(b.title_ne || b.title_en).trim(), String(b.title_en || b.title_ne).trim(),
+          String(b.description_ne || b.description_en || ''), String(b.description_en || b.description_ne || ''),
+          cat, String(b.category_label_ne || ''), String(b.category_label_en || ''),
+          fileUrl, fileName, fileSize, mimeType, String(b.icon || 'fas fa-file-pdf'),
+          (b.is_featured === '1' || b.is_featured === true) ? 1 : 0,
+          String(b.published_date_bs || b.published_date || ''), Number(b.sort_order || 0)
+        ]
+      );
+      return json({ ok: true, document: await dbGet(db, 'SELECT * FROM documents WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const docIdMatch = path.match(/^\/api\/admin\/documents\/(\d+)$/);
+    if (docIdMatch) {
+      const id = Number(docIdMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM documents WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Document not found' }, 404);
+        const { fields: b, file } = await readBody(request);
+        let fileUrl = b.file_url ?? ex.file_url;
+        let fileName = b.file_name ?? ex.file_name;
+        let fileSize = b.file_size ?? ex.file_size;
+        let mimeType = b.mime_type ?? ex.mime_type;
+        if (file) {
+          if (file.size > MAX_D1_UPLOAD_BYTES) {
+            return json({ ok: false, error: 'Files over 1.5 MB should be uploaded to Google Drive and linked via URL.' }, 400);
+          }
+          const buf = await file.arrayBuffer();
+          const up = await dbRun(
+            db,
+            'INSERT INTO uploaded_files (filename, mime_type, size_bytes, data_base64) VALUES (?, ?, ?, ?)',
+            [file.name || 'document', file.type || 'application/octet-stream', file.size, toBase64(buf)]
+          );
+          fileUrl = `/uploads/d1/${up.lastInsertRowid}`;
+          fileName = file.name || 'document';
+          fileSize = formatFileSize(file.size);
+          mimeType = file.type || ex.mime_type;
+        }
+        await dbRun(
+          db,
+          `UPDATE documents SET title_ne=?, title_en=?, description_ne=?, description_en=?, category=?, category_label_ne=?, category_label_en=?, file_url=?, file_name=?, file_size=?, mime_type=?, icon=?, is_featured=?, published_date_bs=?, sort_order=? WHERE id=?`,
+          [
+            b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.category ?? ex.category, b.category_label_ne ?? ex.category_label_ne, b.category_label_en ?? ex.category_label_en,
+            fileUrl, fileName, fileSize, mimeType, b.icon ?? ex.icon,
+            b.is_featured !== undefined ? ((b.is_featured === '1' || b.is_featured === true) ? 1 : 0) : ex.is_featured,
+            b.published_date_bs ?? (b.published_date ?? ex.published_date_bs),
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, document: await dbGet(db, 'SELECT * FROM documents WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM documents WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Document not found' }, 404);
+        await dbRun(db, `DELETE FROM bookmarks WHERE item_type = 'document' AND item_id = ?`, [id]);
+        return json({ ok: true });
+      }
+    }
+
+    // Gallery
+    if (path === '/api/admin/gallery' && method === 'GET') {
+      return json({ ok: true, photos: await dbAll(db, 'SELECT * FROM gallery_photos ORDER BY sort_order ASC, id DESC') });
+    }
+    if (path === '/api/admin/gallery' && method === 'POST') {
+      const { fields: b, file } = await readBody(request);
+      let imageUrl = String(b.image_url || '');
+      let filename = String(b.filename || 'photo.jpg');
+      if (file) {
+        if (file.size > MAX_D1_UPLOAD_BYTES) {
+          return json({ ok: false, error: 'Images over 1.5 MB should be compressed or linked via URL.' }, 400);
+        }
+        const buf = await file.arrayBuffer();
+        const up = await dbRun(
+          db,
+          'INSERT INTO uploaded_files (filename, mime_type, size_bytes, data_base64) VALUES (?, ?, ?, ?)',
+          [file.name || 'photo.jpg', file.type || 'image/jpeg', file.size, toBase64(buf)]
+        );
+        imageUrl = `/uploads/d1/${up.lastInsertRowid}`;
+        filename = file.name || 'photo.jpg';
+      }
+      if (!imageUrl) return json({ ok: false, error: 'Image file or image_url is required' }, 400);
+      const res = await dbRun(
+        db,
+        `INSERT INTO gallery_photos (title_ne, title_en, caption_ne, caption_en, category, image_url, filename, is_featured, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(b.title_ne || b.title_en || ''), String(b.title_en || b.title_ne || ''),
+          String(b.caption_ne || b.caption_en || ''), String(b.caption_en || b.caption_ne || ''),
+          String(b.category || 'site'), imageUrl, filename,
+          (b.is_featured === '1' || b.is_featured === true) ? 1 : 0, Number(b.sort_order || 0)
+        ]
+      );
+      return json({ ok: true, photo: await dbGet(db, 'SELECT * FROM gallery_photos WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const galIdMatch = path.match(/^\/api\/admin\/gallery\/(\d+)$/);
+    if (galIdMatch) {
+      const id = Number(galIdMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM gallery_photos WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Photo not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE gallery_photos SET title_ne=?, title_en=?, caption_ne=?, caption_en=?, category=?, is_featured=?, sort_order=? WHERE id=?`,
+          [
+            b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.caption_ne ?? ex.caption_ne, b.caption_en ?? ex.caption_en,
+            b.category ?? ex.category,
+            b.is_featured !== undefined ? (b.is_featured ? 1 : 0) : ex.is_featured,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, photo: await dbGet(db, 'SELECT * FROM gallery_photos WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM gallery_photos WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Photo not found' }, 404);
+        await dbRun(db, `DELETE FROM bookmarks WHERE item_type = 'gallery' AND item_id = ?`, [id]);
+        return json({ ok: true });
+      }
+    }
+
+    // Core Stats
+    if (path === '/api/admin/stats' && method === 'GET') {
+      return json({ ok: true, stats: await dbAll(db, 'SELECT * FROM core_stats ORDER BY sort_order ASC, id ASC') });
+    }
+    if (path === '/api/admin/stats' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      if (!b.stat_key || !b.label_ne) return json({ ok: false, error: 'stat_key and label_ne are required' }, 400);
+      const res = await dbRun(
+        db,
+        `INSERT INTO core_stats (stat_key, value_num, value_display_ne, value_display_en, label_ne, label_en, sublabel_ne, sublabel_en, icon, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(b.stat_key).trim(), Number(b.value_num || 0),
+          String(b.value_display_ne || b.value_num || ''), String(b.value_display_en || b.value_num || ''),
+          String(b.label_ne).trim(), String(b.label_en || b.label_ne).trim(),
+          String(b.sublabel_ne || ''), String(b.sublabel_en || ''),
+          String(b.icon || 'fas fa-chart-area'), Number(b.sort_order || 0)
+        ]
+      );
+      return json({ ok: true, stat: await dbGet(db, 'SELECT * FROM core_stats WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const statIdMatch = path.match(/^\/api\/admin\/stats\/(\d+)$/);
+    if (statIdMatch) {
+      const id = Number(statIdMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM core_stats WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Stat not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE core_stats SET value_num=?, value_display_ne=?, value_display_en=?, label_ne=?, label_en=?, sublabel_ne=?, sublabel_en=?, icon=?, sort_order=? WHERE id=?`,
+          [
+            b.value_num !== undefined ? Number(b.value_num) : ex.value_num,
+            b.value_display_ne ?? ex.value_display_ne, b.value_display_en ?? ex.value_display_en,
+            b.label_ne ?? ex.label_ne, b.label_en ?? ex.label_en,
+            b.sublabel_ne ?? ex.sublabel_ne, b.sublabel_en ?? ex.sublabel_en,
+            b.icon ?? ex.icon, b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, stat: await dbGet(db, 'SELECT * FROM core_stats WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM core_stats WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Stat not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Land Use
+    if (path === '/api/admin/land-use' && method === 'GET') {
+      return json({ ok: true, landUse: await dbAll(db, 'SELECT * FROM land_use ORDER BY sort_order ASC, id ASC') });
+    }
+    if (path === '/api/admin/land-use' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const catNe = String(b.category_ne || b.category_en || '').trim();
+      const catEn = String(b.category_en || b.category_ne || '').trim();
+      if (!catNe && !catEn) return json({ ok: false, error: 'Category name is required' }, 400);
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM land_use');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
+        db,
+        `INSERT INTO land_use (category_ne, category_en, percentage, area_sqm, area_ropani_ne, area_ropani_en, description_ne, description_en, color, icon, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          catNe, catEn, Number(b.percentage || 0), String(b.area_sqm || '0').trim(),
+          String(b.area_ropani_ne || b.area_ropani_en || '').trim(),
+          String(b.area_ropani_en || b.area_ropani_ne || '').trim(),
+          String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
+          String(b.color || '#1a5276').trim(), String(b.icon || 'fas fa-layer-group').trim(),
+          sortOrder
+        ]
+      );
+      return json({ ok: true, landUse: await dbGet(db, 'SELECT * FROM land_use WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const luMatch = path.match(/^\/api\/admin\/land-use\/(\d+)$/);
+    if (luMatch) {
+      const id = Number(luMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM land_use WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Land use item not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE land_use SET category_ne=?, category_en=?, percentage=?, area_sqm=?, area_ropani_ne=?, area_ropani_en=?, description_ne=?, description_en=?, color=?, icon=?, sort_order=? WHERE id=?`,
+          [
+            b.category_ne ?? ex.category_ne, b.category_en ?? ex.category_en,
+            b.percentage !== undefined ? Number(b.percentage) : ex.percentage,
+            b.area_sqm ?? ex.area_sqm, b.area_ropani_ne ?? ex.area_ropani_ne, b.area_ropani_en ?? ex.area_ropani_en,
+            b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.color ?? ex.color, b.icon ?? ex.icon, b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, landUse: await dbGet(db, 'SELECT * FROM land_use WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM land_use WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Land use item not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Infrastructure
+    if (path === '/api/admin/infrastructure' && method === 'GET') {
+      return json({ ok: true, infrastructure: await dbAll(db, 'SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC') });
+    }
+    const infraMatch = path.match(/^\/api\/admin\/infrastructure\/(\d+)$/);
+    if (infraMatch && method === 'PUT') {
+      const id = Number(infraMatch[1]);
+      const ex = await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]);
+      if (!ex) return json({ ok: false, error: 'Infrastructure item not found' }, 404);
+      const { fields: b } = await readBody(request);
+      await dbRun(
+        db,
+        `UPDATE infrastructure SET title_ne=?, title_en=?, badge_ne=?, badge_en=?, description_ne=?, description_en=?, footer_ne=?, footer_en=?, specs_ne=?, specs_en=?, quantity_ne=?, quantity_en=?, status_ne=?, status_en=?, icon=?, accent_color=?, sort_order=? WHERE id=?`,
+        [
+          b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.badge_ne ?? ex.badge_ne, b.badge_en ?? ex.badge_en,
+          b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, b.footer_ne ?? ex.footer_ne, b.footer_en ?? ex.footer_en,
+          b.specs_ne ?? ex.specs_ne, b.specs_en ?? ex.specs_en, b.quantity_ne ?? ex.quantity_ne, b.quantity_en ?? ex.quantity_en,
+          b.status_ne ?? ex.status_ne, b.status_en ?? ex.status_en, b.icon ?? ex.icon, b.accent_color ?? ex.accent_color,
+          b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+        ]
+      );
+      return json({ ok: true, item: await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]) });
+    }
+
+    // Workflow
+    if (path === '/api/admin/workflow' && method === 'GET') {
+      return json({ ok: true, workflow: await dbAll(db, 'SELECT * FROM workflow_steps ORDER BY step_no ASC') });
+    }
+    const wfMatch = path.match(/^\/api\/admin\/workflow\/(\d+)$/);
+    if (wfMatch && method === 'PUT') {
+      const id = Number(wfMatch[1]);
+      const ex = await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]);
+      if (!ex) return json({ ok: false, error: 'Workflow step not found' }, 404);
+      const { fields: b } = await readBody(request);
+      const status = ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : ex.status;
+      await dbRun(
+        db,
+        `UPDATE workflow_steps SET title_ne=?, title_en=?, description_ne=?, description_en=?, status=? WHERE id=?`,
+        [b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, status, id]
+      );
+      return json({ ok: true, step: await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]) });
+    }
+
+    // Progress
+    if (path === '/api/admin/progress' && method === 'GET') {
+      return json({ ok: true, items: await dbAll(db, 'SELECT * FROM progress_items ORDER BY sort_order ASC, id ASC') });
+    }
+    if (path === '/api/admin/progress' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      if (!b.title_ne && !b.title_en) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      const type = ['summary', 'indicator', 'spec', 'contract', 'milestone'].includes(b.item_type) ? b.item_type : 'indicator';
+      const res = await dbRun(
+        db,
+        `INSERT INTO progress_items (item_type, title_ne, title_en, subtitle_ne, subtitle_en, description_ne, description_en, percentage, status_ne, status_en, status_code, contractor_ne, contractor_en, address_ne, address_en, tender_date_bs, contract_date_bs, date_bs, date_ad, quantity_ne, quantity_en, color, icon, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          type, String(b.title_ne || b.title_en).trim(), String(b.title_en || b.title_ne).trim(),
+          String(b.subtitle_ne || ''), String(b.subtitle_en || ''), String(b.description_ne || ''), String(b.description_en || ''),
+          Number(b.percentage || 0), String(b.status_ne || ''), String(b.status_en || ''), String(b.status_code || 'ongoing'),
+          String(b.contractor_ne || ''), String(b.contractor_en || ''), String(b.address_ne || ''), String(b.address_en || ''),
+          String(b.tender_date_bs || ''), String(b.contract_date_bs || ''), String(b.date_bs || ''), String(b.date_ad || ''),
+          String(b.quantity_ne || ''), String(b.quantity_en || ''), String(b.color || '#3498db'), String(b.icon || 'fas fa-tasks'), Number(b.sort_order || 0)
+        ]
+      );
+      return json({ ok: true, item: await dbGet(db, 'SELECT * FROM progress_items WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const progMatch = path.match(/^\/api\/admin\/progress\/(\d+)$/);
+    if (progMatch) {
+      const id = Number(progMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM progress_items WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Progress item not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE progress_items SET item_type=?, title_ne=?, title_en=?, subtitle_ne=?, subtitle_en=?, description_ne=?, description_en=?, percentage=?, status_ne=?, status_en=?, status_code=?, contractor_ne=?, contractor_en=?, address_ne=?, address_en=?, tender_date_bs=?, contract_date_bs=?, date_bs=?, date_ad=?, quantity_ne=?, quantity_en=?, color=?, icon=?, sort_order=? WHERE id=?`,
+          [
+            b.item_type ?? ex.item_type, b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en,
+            b.subtitle_ne ?? ex.subtitle_ne, b.subtitle_en ?? ex.subtitle_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.percentage !== undefined ? Number(b.percentage) : ex.percentage,
+            b.status_ne ?? ex.status_ne, b.status_en ?? ex.status_en, b.status_code ?? ex.status_code,
+            b.contractor_ne ?? ex.contractor_ne, b.contractor_en ?? ex.contractor_en, b.address_ne ?? ex.address_ne, b.address_en ?? ex.address_en,
+            b.tender_date_bs ?? ex.tender_date_bs, b.contract_date_bs ?? ex.contract_date_bs, b.date_bs ?? ex.date_bs, b.date_ad ?? ex.date_ad,
+            b.quantity_ne ?? ex.quantity_ne, b.quantity_en ?? ex.quantity_en, b.color ?? ex.color, b.icon ?? ex.icon,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, item: await dbGet(db, 'SELECT * FROM progress_items WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM progress_items WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Progress item not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Committees
+    if (path === '/api/admin/committees' && method === 'GET') {
+      return json({ ok: true, committees: await getCommitteesWithMembers(db) });
+    }
+    const commMatch = path.match(/^\/api\/admin\/committees\/(\d+)$/);
+    if (commMatch && method === 'PUT') {
+      const id = Number(commMatch[1]);
+      const ex = await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]);
+      if (!ex) return json({ ok: false, error: 'Committee not found' }, 404);
+      const { fields: b } = await readBody(request);
+      await dbRun(
+        db,
+        `UPDATE committees SET name_ne=?, name_en=?, description_ne=?, description_en=?, summary_role_ne=?, summary_role_en=?, note_ne=?, note_en=? WHERE id=?`,
+        [
+          b.name_ne ?? ex.name_ne, b.name_en ?? ex.name_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+          b.summary_role_ne ?? ex.summary_role_ne, b.summary_role_en ?? ex.summary_role_en, b.note_ne ?? ex.note_ne, b.note_en ?? ex.note_en, id
+        ]
+      );
+      return json({ ok: true, committee: await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]) });
+    }
+    const commMemAddMatch = path.match(/^\/api\/admin\/committees\/(\d+)\/members$/);
+    if (commMemAddMatch && method === 'POST') {
+      const committeeId = Number(commMemAddMatch[1]);
+      const ex = await dbGet(db, 'SELECT id FROM committees WHERE id = ?', [committeeId]);
+      if (!ex) return json({ ok: false, error: 'Committee not found' }, 404);
+      const { fields: b } = await readBody(request);
+      if (!b.name_ne && !b.name_en) return json({ ok: false, error: 'Member name is required' }, 400);
+      const res = await dbRun(
+        db,
+        `INSERT INTO committee_members (committee_id, name_ne, name_en, role_ne, role_en, organization_ne, organization_en, responsibility_ne, responsibility_en, phone, email, remarks_ne, remarks_en, is_key_contact, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          committeeId, String(b.name_ne || b.name_en).trim(), String(b.name_en || b.name_ne).trim(),
+          String(b.role_ne || b.role_en || ''), String(b.role_en || b.role_ne || ''),
+          String(b.organization_ne || ''), String(b.organization_en || ''),
+          String(b.responsibility_ne || ''), String(b.responsibility_en || ''),
+          String(b.phone || ''), String(b.email || ''),
+          String(b.remarks_ne || ''), String(b.remarks_en || ''),
+          b.is_key_contact ? 1 : 0, Number(b.sort_order || 0)
+        ]
+      );
+      return json({ ok: true, member: await dbGet(db, 'SELECT * FROM committee_members WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const commMemEditMatch = path.match(/^\/api\/admin\/committees\/(\d+)\/members\/(\d+)$/);
+    if (commMemEditMatch) {
+      const committeeId = Number(commMemEditMatch[1]);
+      const memberId = Number(commMemEditMatch[2]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM committee_members WHERE id = ? AND committee_id = ?', [memberId, committeeId]);
+        if (!ex) return json({ ok: false, error: 'Member not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE committee_members SET name_ne=?, name_en=?, role_ne=?, role_en=?, organization_ne=?, organization_en=?, responsibility_ne=?, responsibility_en=?, phone=?, email=?, remarks_ne=?, remarks_en=?, is_key_contact=?, sort_order=? WHERE id=?`,
+          [
+            b.name_ne ?? ex.name_ne, b.name_en ?? ex.name_en, b.role_ne ?? ex.role_ne, b.role_en ?? ex.role_en,
+            b.organization_ne ?? ex.organization_ne, b.organization_en ?? ex.organization_en,
+            b.responsibility_ne ?? ex.responsibility_ne, b.responsibility_en ?? ex.responsibility_en,
+            b.phone ?? ex.phone, b.email ?? ex.email, b.remarks_ne ?? ex.remarks_ne, b.remarks_en ?? ex.remarks_en,
+            b.is_key_contact !== undefined ? (b.is_key_contact ? 1 : 0) : ex.is_key_contact,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, memberId
+          ]
+        );
+        return json({ ok: true, member: await dbGet(db, 'SELECT * FROM committee_members WHERE id = ?', [memberId]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM committee_members WHERE id = ? AND committee_id = ?', [memberId, committeeId]);
+        if (!r.changes) return json({ ok: false, error: 'Member not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Grievances
+    if (path === '/api/admin/grievances' && method === 'GET') {
+      const status = url.searchParams.get('status');
+      let sql = 'SELECT * FROM grievances';
+      const params = [];
+      if (status && status !== 'all') {
+        sql += ' WHERE status = ?';
+        params.push(status);
+      }
+      sql += ' ORDER BY id DESC';
+      return json({ ok: true, grievances: await dbAll(db, sql, params) });
+    }
+    const grvMatch = path.match(/^\/api\/admin\/grievances\/(\d+)$/);
+    if (grvMatch && method === 'PUT') {
+      const id = Number(grvMatch[1]);
+      const ex = await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]);
+      if (!ex) return json({ ok: false, error: 'Grievance not found' }, 404);
+      const { fields: b } = await readBody(request);
+      const status = ['pending', 'in_review', 'in_progress', 'resolved', 'closed', 'rejected'].includes(b.status) ? b.status : ex.status;
+      const reply = b.admin_reply !== undefined ? String(b.admin_reply) : ex.admin_reply;
+      const repliedAt = b.admin_reply !== undefined && String(b.admin_reply).trim() ? new Date().toISOString() : ex.replied_at;
+      await dbRun(
+        db,
+        `UPDATE grievances SET status=?, admin_reply=?, replied_at=?, updated_at=datetime('now') WHERE id=?`,
+        [status, reply, repliedAt, id]
+      );
+      return json({ ok: true, grievance: await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]) });
+    }
+
+    // Users
+    if (path === '/api/admin/users' && method === 'GET') {
+      const rows = await dbAll(db, 'SELECT * FROM users ORDER BY id DESC');
+      return json({ ok: true, users: rows.map(sanitizeUser) });
+    }
+    if (path === '/api/admin/users' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      if (!b.name || !b.email || !b.password) return json({ ok: false, error: 'Name, email, and password are required' }, 400);
+      const email = String(b.email).trim().toLowerCase();
+      const ex = await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ?', [email]);
+      if (ex) return json({ ok: false, error: 'Email already exists' }, 409);
+      const role = b.role === 'admin' ? 'admin' : 'user';
+      const hash = await hashPassword(b.password);
+      const res = await dbRun(
+        db,
+        `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        [String(b.name).trim(), email, hash, String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim(), role]
+      );
+      return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [res.lastInsertRowid])) }, 201);
+    }
+    const usrMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (usrMatch && method === 'PUT') {
+      const id = Number(usrMatch[1]);
+      const ex = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id]);
+      if (!ex) return json({ ok: false, error: 'User not found' }, 404);
+      const { fields: b } = await readBody(request);
+      const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : ex.role;
+      const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : ex.is_active;
+      await dbRun(
+        db,
+        `UPDATE users SET name=?, phone=?, ward_no=?, kitta_no=?, role=?, is_active=?, updated_at=datetime('now') WHERE id=?`,
+        [b.name ?? ex.name, b.phone ?? ex.phone, b.ward_no ?? ex.ward_no, b.kitta_no ?? ex.kitta_no, role, isActive, id]
+      );
+      return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id])) });
+    }
+
+    // Settings
+    if (path === '/api/admin/settings' && method === 'GET') {
+      return json({ ok: true, settings: await getSettingsMap(db) });
+    }
+    if (path === '/api/admin/settings' && method === 'PUT') {
+      const { fields: b } = await readBody(request);
+      if (b.settings && typeof b.settings === 'object') {
+        for (const [k, val] of Object.entries(b.settings)) {
+          await dbRun(
+            db,
+            `INSERT INTO site_settings (key, value_ne, value_en, updated_at) VALUES (?, ?, ?, datetime('now'))
+             ON CONFLICT(key) DO UPDATE SET value_ne=excluded.value_ne, value_en=excluded.value_en, updated_at=datetime('now')`,
+            [k, String(val.ne ?? ''), String(val.en ?? '')]
+          );
+        }
+      } else if (b.key) {
+        await dbRun(
+          db,
+          `INSERT INTO site_settings (key, value_ne, value_en, updated_at) VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(key) DO UPDATE SET value_ne=excluded.value_ne, value_en=excluded.value_en, updated_at=datetime('now')`,
+          [String(b.key), String(b.value_ne ?? ''), String(b.value_en ?? '')]
+        );
+      } else {
+        return json({ ok: false, error: 'Provide { key, value_ne, value_en } or { settings: {...} }' }, 400);
+      }
+      return json({ ok: true, settings: await getSettingsMap(db) });
+    }
+  }
+
+  return json({ ok: false, error: 'API endpoint not found' }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const decodedPath = decodeURIComponent(url.pathname);
+
+    // Redirect large 71.25 MB MIT Final Report PDF to Google Drive
+    if (decodedPath.includes('Baireni Land Pooling Project - Final Report')) {
+      return Response.redirect(MIT_PDF_DRIVE_URL, 302);
+    }
+
+    // Serve small D1-backed admin uploads
+    const d1UploadMatch = url.pathname.match(/^\/uploads\/d1\/(\d+)$/);
+    if (d1UploadMatch) {
+      const row = await dbGet(env.DB, 'SELECT filename, mime_type, data_base64 FROM uploaded_files WHERE id = ?', [Number(d1UploadMatch[1])]);
+      if (!row) return new Response('Not found', { status: 404 });
+      return new Response(fromBase64(row.data_base64), {
+        headers: {
+          'Content-Type': row.mime_type || 'application/octet-stream',
+          'Content-Disposition': `inline; filename="${row.filename}"`,
+          'Cache-Control': 'public, max-age=86400'
+        }
+      });
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return await handleApi(request, env, url);
+      } catch (err) {
+        return json({ ok: false, error: err?.message || 'Internal Server Error' }, 500);
+      }
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};

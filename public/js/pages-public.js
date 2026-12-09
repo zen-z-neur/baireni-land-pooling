@@ -116,8 +116,8 @@
         // Land Use Bars
         const luEl = document.getElementById('homeLandUseBars');
         const landUse = b.land_use || b.landUse || [];
-        const luColors = ['#27ae60', '#2980b9', '#16a085', '#e67e22'];
-        const luIcons = ['fa-home', 'fa-road', 'fa-tree', 'fa-hand-holding-usd'];
+        const luColors = ['#1a5276', '#2980b9', '#0f766e', '#d97706', '#64748b'];
+        const luIcons = ['fa-home', 'fa-road', 'fa-tree', 'fa-hand-holding-usd', 'fa-building'];
         if (luEl && landUse.length) {
             luEl.innerHTML = landUse.map((item, idx) => {
                 const color = item.color || luColors[idx % luColors.length];
@@ -242,6 +242,132 @@
         if (mitSec && b.settings && b.settings.show_mit_highlight === 'false') {
             mitSec.style.display = 'none';
         }
+
+        renderHomeHighlights();
+    }
+
+    function renderHomeHighlights() {
+        const isEn = window.I18N.getLang() === 'en';
+
+        // 1. Key Standout Highlights (Borderless Strip)
+        const hlEl = document.getElementById('homeHighlightsContainer');
+        if (hlEl) {
+            const munis = isEn
+                ? ['Bhanu (Tanahun)', 'Shuklagandaki', 'Sundarbazar (Lamjung)', 'Narpa Bhumi (Manang)', 'Kawasoti (Nawalpur)', 'Roshi (Kavre)', 'Khumbu Pasang Lhamu', 'Birendranagar (Surkhet)']
+                : ['भानु (तनहुँ)', 'शुक्लागण्डकी', 'सुन्दरबजार (लमजुङ)', 'नार्पा भूमि (मनाङ)', 'कावासोती (नवलपुर)', 'रोशी', 'खुम्बु पासाङल्हामु', 'वीरेन्द्रनगर (सुर्खेत)'];
+            hlEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-star"></i> ${isEn ? 'Key Project Highlights' : 'आयोजनाका प्रमुख आकर्षणहरू'}</span>
+                    <h2>${isEn ? 'Why Baireni Is a National Benchmark Model' : 'बैरेनी आयोजना किन अनुकरणीय नमुना बनेको छ?'}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="highlights-strip">
+                    <div class="highlight-item">
+                        <div class="highlight-kicker"><i class="fas fa-landmark"></i> ${isEn ? 'Historic First' : 'ऐतिहासिक पहल'}</div>
+                        <h3>${isEn ? '1st Local-Gov-Led Model Outside Valley' : 'उपत्यका बाहिर पहिलो स्थानीय सरकार नेतृत्व'}</h3>
+                        <p>${isEn
+                            ? 'First land pooling project outside Kathmandu Valley and in Gandaki Province planned & executed directly by a municipality.'
+                            : 'काठमाडौँ उपत्यका बाहिर र गण्डकी प्रदेशमै स्थानीय तहद्वारा आफ्नै एकल नेतृत्व र स्थायी PIU मार्फत सञ्चालित पहिलो आयोजना।'}</p>
+                    </div>
+                    <div class="highlight-item accent-teal">
+                        <div class="highlight-kicker"><i class="fas fa-people-arrows"></i> ${isEn ? 'Zero Displacement' : 'शून्य विस्थापन'}</div>
+                        <h3>${isEn ? 'Inclusive Darai, Bote & Women Governance' : 'दरै, बोटे तथा महिला समावेशी सहभागिता'}</h3>
+                        <p>${isEn
+                            ? 'Autonomous Users’ Committee led by local residents—returning serviced plots at original locations without displacing indigenous families.'
+                            : 'आदिवासी दरै, बोटे र महिलाको निर्णायक प्रतिनिधित्वसहित कसैलाई नहटाई साबिक स्थानमै विकसित घडेरी फिर्ता।'}</p>
+                    </div>
+                    <div class="highlight-item accent-amber">
+                        <div class="highlight-kicker"><i class="fas fa-coins"></i> ${isEn ? 'Self-Financing & Co-Investment' : 'स्व-वित्तीय र सह-लगानी'}</div>
+                        <h3>${isEn ? '30% Vyas + 70% TDF + NPR 3 Cr DUDBC Park' : '३०% पालिका + ७०% TDF + रु. ३ करोड पार्क'}</h3>
+                        <p>${isEn
+                            ? 'Zero acquisition compensation burden: 4.65% sales plots repay TDF loan, plus approx. NPR 3 Crore Federal DUDBC park tender.'
+                            : 'मुआब्जा भारबिना ४.६५% जग्गा बिक्रीबाट ऋण चुक्ता र संघीय DUDBC कास्कीबाट करिब रु. ३ करोडको पार्क निर्माण प्रक्रिया।'}</p>
+                    </div>
+                    <div class="highlight-item accent-light">
+                        <div class="highlight-kicker"><i class="fas fa-graduation-cap"></i> ${isEn ? 'Learning Hub' : 'अध्ययन केन्द्र'}</div>
+                        <h3>${isEn ? '8+ Visiting Municipalities & MIT Study' : '८+ पालिका र MIT अमेरिकाको अध्ययन केन्द्र'}</h3>
+                        <p>${isEn
+                            ? 'Studied by urban planners from MIT (USA) and delegations from 8+ local governments across Nepal:'
+                            : 'MIT (अमेरिका) को प्राज्ञिक शोध र नेपालका ८ भन्दा बढी पालिकाहरूको स्थलगत अवलोकन केन्द्र:'}</p>
+                        <div class="municipality-chips">
+                            ${munis.map(m => `<span class="muni-chip">${esc(m)}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 2. Before vs After Transformation Matrix (PPT Slide 10)
+        const cmpEl = document.getElementById('homeComparisonContainer');
+        if (cmpEl) {
+            const rows = isEn ? [
+                ['fa-layer-group', 'Parcels & Plots', '347 fragmented, irregular parcels', '231 serviced residential plots (67.86%)'],
+                ['fa-road', 'Roads & Drainage', 'Unpaved dirt trails & missing drains', '4,191m blacktopped roads & RCC tick-drains'],
+                ['fa-faucet-drip', 'Drinking Water', 'Inadequate supply', '7,428m Closed-Loop HDPE pipeline network'],
+                ['fa-tree', 'Public Open Space', 'Only 2% public land', '8.05% green park & open space (21-2-0-4 Ropani)'],
+                ['fa-bolt', 'Power & Office', 'Limited wooden poles', 'PSC electric poles + 1,270 sq.ft Pre-Fab PIU'],
+                ['fa-map-marked-alt', 'Maps & Land Records', 'Unclear, disputed parcel boundaries', 'Clear grid sheet cadastral map & verified records']
+            ] : [
+                ['fa-layer-group', 'कित्ता र घडेरी', '३४७ विखण्डित कित्ता', '२३१ जग्गाधनीको विकसित घडेरी (६७.८६%)'],
+                ['fa-road', 'सडक र ढल', 'कच्ची गोरेटो बाटो', '४,१९१ मि. कालोपत्रे र उचित ढल निकास'],
+                ['fa-faucet-drip', 'खानेपानी प्रसारण लाइन', 'अपर्याप्त वितरण', '७,४२८ मि. Closed-Loop HDPE पाइप'],
+                ['fa-tree', 'खुला क्षेत्र', '२% सार्वजनिक जग्गा', '८.०५% सार्वजनिक खुला क्षेत्र (२१-२-०-४ रोपनी)'],
+                ['fa-bolt', 'विद्युत् र भवन', 'सीमित काठको पोल, प्रसारण लाइन', 'PSC विद्युत् पोल, प्रसारण लाइन र १,२७० व.फिट Pre-Fab भवन'],
+                ['fa-map-marked-alt', 'नक्सा र स्रेस्ता', 'अव्यवस्थित, अस्पष्ट साँध-सीमाना', 'स्पष्ट ग्रिड शीट नक्सा तथा स्रेस्ता विवरण']
+            ];
+            cmpEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-exchange-alt"></i> ${isEn ? 'Outcome Indicators' : 'प्रतिफल सूचक'}</span>
+                    <h2>${isEn ? 'Before vs. After Transformation' : 'साविक अवस्था र विकसित उपलब्धि तुलना'}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="impact-comparison">
+                    <div class="impact-row impact-head">
+                        <div>${isEn ? 'Indicator' : 'सूचकहरू'}</div>
+                        <div>${isEn ? 'Baseline (Before)' : 'साविक अवस्था'}</div>
+                        <div>${isEn ? 'Developed Outcome (After)' : 'हाल / विकसित उपलब्धि'}</div>
+                    </div>
+                    ${rows.map(([ic, name, before, after]) => `
+                        <div class="impact-row">
+                            <div class="impact-metric-name"><i class="fas ${ic}"></i> ${esc(name)}</div>
+                            <div class="impact-before">${esc(before)}</div>
+                            <div class="impact-after"><i class="fas fa-check-circle"></i> ${esc(after)}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // 3. Way Forward Mega-Projects Band (PPT Slide 14)
+        const wfBandEl = document.getElementById('homeWayForwardContainer');
+        if (wfBandEl) {
+            wfBandEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-compass"></i> ${isEn ? 'Way Forward' : 'भावी योजना (Way Forward)'}</span>
+                    <h2>${isEn ? 'Scaling Baireni’s Success Across Vyas Municipality' : 'आगामी बृहत् जग्गा एकीकरण आयोजनाहरू'}</h2>
+                    <p>${isEn
+                        ? 'Institutionalizing the PIU into Vyas Municipality’s permanent urban planning system for upcoming large-scale projects.'
+                        : 'पहिलो चरणको सफलता र जनविश्वासलाई आधार मान्दै PIU लाई नगरपालिकाको नियमित प्रणालीमा रूपान्तरण गरी आगामी बृहत् आयोजनाहरू अघि बढाइएको छ।'}</p>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="wayforward-grid">
+                    <div class="wayforward-card">
+                        <span class="wayforward-stat">${isEn ? '1,536 Ropani • Ward 10' : '१,५३६ रोपनी • वडा नं. १०'}</span>
+                        <h3>${isEn ? 'Greater Baireni Land Pooling Project (Phase II)' : 'बृहत् बैरेनी जग्गा एकीकरण आयोजना (दोस्रो चरण)'}</h3>
+                        <p>${isEn
+                            ? 'Expanding planned urban infrastructure across ~1,536 Ropani of fragmented parcels in Vyas Ward-10, with Detailed Project Report (DPR) preparation progressing via DUDBC.'
+                            : 'पहिलो चरणको सकारात्मक सहभागितालाई आधार मानी वडा नं. १० को करिब १,५३६ रोपनी क्षेत्रफल समेट्ने गरी दोस्रो चरण अघि बढाइएको र शहरी विकास तथा भवन निर्माण विभाग (DUDBC) मार्फत DPR तयारी प्रक्रियामा रहेको।'}</p>
+                    </div>
+                    <div class="wayforward-card">
+                        <span class="wayforward-stat">${isEn ? '700 Ropani • Ward 5' : '७०० रोपनी • वडा नं. ५'}</span>
+                        <h3>${isEn ? 'Manhungkot Tourist Village Land Pooling' : 'मानहुँकोट पर्यटकीय ग्राम — जग्गा एकीकरण आयोजना'}</h3>
+                        <p>${isEn
+                            ? 'Developing approx. 700 Ropani at scenic Manhungkot near Damauli into a sustainable, infrastructure-equipped Tourist Village managed directly through the municipal PIU.'
+                            : 'दमौली बजार नजिकको आकर्षक पर्यटकीय गन्तव्य मानहुँकोट (व्यास-५) मा करिब ७०० रोपनी क्षेत्रफलमा योजनाबद्ध पूर्वाधारसहितको पर्यटकीय ग्राम विकास गर्न संस्थागत तयारी जारी।'}</p>
+                    </div>
+                </div>
+            `;
+        }
     }
 
     /* ========================================================================
@@ -323,13 +449,13 @@
                 const cards = Array.from(document.querySelectorAll('.committee-roster-card'));
                 if (!cards.length) return;
 
-                // Match exact backend slugs ('vyas-tdc', 'project-management', 'users-committee', 'piu-team')
+                // Match exact backend slugs ('vyas-tdc', 'project-management', 'users-committee', 'piu-team', 'monitoring-subcommittee', 'dispute-subcommittee')
                 const slugMap = {
                     tdc: 'vyas-tdc',
                     pmsc: 'project-management',
                     users: 'users-committee',
-                    monitoring: 'users-committee',
-                    dispute: 'users-committee',
+                    monitoring: 'monitoring-subcommittee',
+                    dispute: 'dispute-subcommittee',
                     piu: 'piu-team'
                 };
                 const wantedSlug = slugMap[key] || key;
@@ -346,36 +472,232 @@
         });
     }
 
+    function renderAboutHighlights() {
+        const isEn = window.I18N.getLang() === 'en';
+        const pillarsEl = document.getElementById('aboutPillarsContainer');
+        if (pillarsEl) {
+            const pillars = isEn ? [
+                ['१', '1', 'Autonomous & Inclusive Governance', 'Local residents lead an independent Users’ Committee with Ward Chair as facilitator and a stable municipal PIU from start to finish.'],
+                ['२', '2', 'Social Feasibility & Trust Building', 'Visual learning exposure visits to successful projects (e.g., Bhaktapur) paired with all-party & indigenous community consensus.'],
+                ['३', '3', 'Legal & Technical Readiness', 'Pre-verifying Land Revenue & Survey records before planning and resolving Guthi land provisions early at DPR stage.'],
+                ['४', '4', 'Construction Accountability', 'Prioritizing local contractors where feasible, enforcing strict timelines, and active monitoring to prevent loan interest burden.'],
+                ['५', '5', 'Social Sensitivity & Flexible Policy', 'Flexible land-freeze waivers for urgent sales or banking collateral during emergencies to maintain community goodwill.'],
+                ['६', '6', 'Municipal Procedures & Ownership', 'Clear municipal bylaws and institutional responsibility frameworks turning one-off projects into permanent city capability.']
+            ] : [
+                ['१', '१', 'स्वायत्त र समावेशी संस्थागत संरचना', 'जनप्रतिनिधिभन्दा स्थानीय बासिन्दाले नेतृत्व गर्ने स्वतन्त्र उपभोक्ता समिति, वडा अध्यक्ष सहजकर्ता र सुरुदेखि अन्त्यसम्म स्थिर PIU।'],
+                ['२', '२', 'सामाजिक सम्भाव्यता र विश्वासको वातावरण', 'सफल आयोजना (भक्तपुर) को प्रत्यक्ष अवलोकन भ्रमण तथा सर्वदलीय एवं आदिवासी (दरै, बोटे) र महिलाको अर्थपूर्ण सहमति।'],
+                ['३', '३', 'पूर्व-तयारी: कानुनी र प्राविधिक गांठो फुकाउने', 'योजना निर्माण अघि नै मालपोत–नापी अभिलेख र फिल्ड जग्गा जुधाएर प्रमाणिकरण तथा गुठी जग्गाको DPR चरणमै समाधान।'],
+                ['४', '४', 'निर्माण व्यवस्थापन र ठेकेदार उत्तरदायित्व', 'स्थानीय निर्माण व्यवसायीलाई प्राथमिकता, समय सीमा पालना र ऋणको ब्याज भार बढ्न नदिन कडा अनुगमन प्रणाली।'],
+                ['५', '५', 'सामाजिक संवेदनशीलता र लचिलो नीति', 'जग्गा रोक्का अवधिमा पनि आपतकालीन बिक्री, हक हस्तान्तरण वा धितो प्रयोजनमा लचिलो नीति र राहत व्यवस्था।'],
+                ['६', '६', 'कार्यविधि निर्माण र संस्थागत स्वामित्व', 'पालिका स्तरमा स्पष्ट कार्यविधि र जिम्मेवारी निर्धारण गरी अस्थायी आयोजनाबाट स्थायी नगर प्रणालीको विकास।']
+            ];
+            pillarsEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-columns"></i> ${isEn ? 'Replication Blueprint' : 'अनुकरणयोग्य नमुना'}</span>
+                    <h2>${isEn ? '6-Pillar Replication Model for Nepalese Municipalities' : 'अन्य स्थानीय तहका लागि अनुकरणयोग्य ६ आधारस्तम्भ'}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="pillar-grid">
+                    ${pillars.map(([, n, title, desc]) => `
+                        <div class="pillar-item">
+                            <span class="pillar-num">${esc(n)}</span>
+                            <h4>${esc(title)}</h4>
+                            <p>${esc(desc)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        const chEl = document.getElementById('aboutChallengesContainer');
+        if (chEl) {
+            const rows = isEn ? [
+                ['Construction Delays & Land Freeze', '1.5-year construction delay impacted farming and transactions', 'Strict Monitoring & Flexible Policy', 'Permanent PIU supervision + emergency sale/banking waivers'],
+                ['Survey–Land Revenue Record Mismatch', 'Discrepancies across paper Lalpurja, Shresta, and field areas', 'Continuous Record Verification', 'Proactive cadastral matching & Shresta reconciliation'],
+                ['Staff Transfers & Coordination Friction', 'Frequent official transfers slowed multi-agency alignment', 'Institutional Coordination & Permanent PIU', 'Active Project Management Sub-Committee + stable local PIU'],
+                ['Guthi Land Legal Ambiguity', 'Legal complexity around compensation and plot return', 'Addressed via Ordinance', 'Resolved through updated legal ordinance provisions'],
+                ['Limited Budget vs. Contribution Load', 'Keeping landowner contribution low constrained broader upgrades', '30% Municipal Seed + Pilot Scale', '30% Vyas co-investment across manageable 262-Ropani pilot'],
+                ['Past Failures & Initial Distrust', 'Skepticism stemming from earlier stalled Ranigaun attempt', 'Autonomous Committee & Transparency', 'Inclusive committee, exposure visits & continuous public hearings']
+            ] : [
+                ['निर्माण ढिलाइ र जग्गा रोक्का', '१.५ वर्ष ढिलाइले खेतीपाती र बेचबिखन प्रभावित', 'अनुगमन र लचिलो नीति', 'स्थायी PIU सुपरिवेक्षण; संकटमा बिक्री/बैंकिङ प्रयोजन छुट'],
+                ['नापी–मालपोत अभिलेख असङ्गति', 'पुर्जा, स्रेस्ता र क्षेत्रफलमा कागजी तथा फिल्ड फरकपन', 'निरन्तर अभिलेख जाँच र स्रेस्ता मिलान', 'तथ्याङ्क जुधाएर समयमै स्रेस्ता मिलान कार्य'],
+                ['सरुवा र समन्वय जटिलता', 'अधिकारीहरूको बारम्बार सरुवाले काममा सुस्तता', 'संस्थागत समन्वय र स्थायी PIU', 'सक्रिय आयोजना व्यवस्थापन समिति र स्थिर प्राविधिक इकाई'],
+                ['गुठी जग्गाको कानुनी अन्योल', 'मुआब्जा र घडेरी फिर्ता प्रक्रियामा कानुनी कठिनाइ', 'अध्यादेशबाट सम्बोधन', 'हाल कानुनी अध्यादेशमार्फत सम्बोधन गरिएको'],
+                ['पूर्वाधार र योगदान सीमितता', 'योगदान घटाउन पूर्वाधार साँघुरिनुपरेको अवस्था', '३०% लगानी र पाइलट चरण', 'पालिकाको ३०% बीज पूँजी; २६१–२६२ रोपनी पाइलट कार्यान्वयन'],
+                ['विगतका असफलता र अविश्वास', 'पुराना असफलताले दोस्रो चरणमा शङ्का र विरोध', 'स्वायत्त समिति र पारदर्शिता', 'समावेशी समिति, अवलोकन भ्रमण र निरन्तर सार्वजनिक सुनुवाइ']
+            ];
+            chEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-tools"></i> ${isEn ? 'Challenges & Solutions' : 'चुनौती र समाधान'}</span>
+                    <h2>${isEn ? 'Turning Field Challenges into Practical Solutions' : 'सामना गरिएका चुनौतीलाई व्यावहारिक समाधानमा बदल्दै'}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="challenge-grid">
+                    ${rows.map(([cT, cD, sT, sD]) => `
+                        <div class="challenge-row">
+                            <div class="challenge-side">
+                                <strong>${esc(cT)}</strong>
+                                <span>${esc(cD)}</span>
+                            </div>
+                            <div class="challenge-arrow"><i class="fas fa-arrow-right"></i></div>
+                            <div class="solution-side">
+                                <strong>${esc(sT)}</strong>
+                                <span>${esc(sD)}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+    }
+
     /* ========================================================================
-       3. PROGRESS PAGE (progress.html)
+       3. PROGRESS PAGE (progress.html) — Outputs, Road Bars, Specs, Contracts & Milestones
+       (Legacy summary banner & 4 percentage KPI cards intentionally removed)
        ======================================================================== */
     function renderProgress() {
         const data = pageState.progressData;
+        const isEn = window.I18N.getLang() === 'en';
+
+        // 1. Direct Outputs Strip (PPT Slide 9)
+        const outEl = document.getElementById('progressOutputsSection');
+        if (outEl) {
+            const tiles = isEn ? [
+                ['347 → 231', 'Original Parcels to Beneficiaries', 'Serviced residential plots returned to 231 families', ''],
+                ['67.86%', 'Developed Residential Plots', '178-2-3-3 Ropani (90,647.49 sq.m.)', 'accent-teal'],
+                ['8.05%', 'Public Open Space & Park', '21-2-0-4 Ropani (10,754.28 sq.m.)', 'accent-teal'],
+                ['4,191 m', 'Blacktopped Road Network', '8m, 7m, 6m & 4m widths with RCC tick-drains', ''],
+                ['7,428 m', 'Closed-Loop Water Network', 'HDPE 75mm (610m) & 63mm (6,818m)', 'accent-amber'],
+                ['NPR 3 Cr', 'Federal DUDBC Park Tender', 'Open space park & amenities via DUDBC Kaski', 'accent-amber']
+            ] : [
+                ['३४७ → २३१', 'साबिक कित्ता र लाभग्राही संख्या', '२३१ प्रत्यक्ष लाभग्राही परिवारलाई विकसित घडेरी फिर्ता', ''],
+                ['६७.८६%', 'विकसित निजी घडेरी क्षेत्रफल', '१७८-२-३-३ रोपनी (९०,६४७.४९ व.मि.)', 'accent-teal'],
+                ['८.०५%', 'खुल्ला सार्वजनिक क्षेत्र', '२१-२-०-४ रोपनी (१०,७५४.२८ व.मि.)', 'accent-teal'],
+                ['४,१९१ मि.', 'सडक तथा ढल सञ्जाल', '८, ७, ६ र ४ मि. चौडाइका कालोपत्रे सडक', ''],
+                ['७,४२८ मि.', 'खानेपानी पाइप सञ्जाल', 'HDPE 75mm (६१० मि.) र 63mm (६,८१८ मि.)', 'accent-amber'],
+                ['रु. ३ करोड', 'DUDBC खुल्ला क्षेत्र पार्क टेन्डर', 'संघीय शहरी विकास कार्यालय कास्कीमार्फत', 'accent-amber']
+            ];
+            outEl.innerHTML = `
+                <div class="section-header text-left" style="margin-bottom:22px;">
+                    <span class="section-tag"><i class="fas fa-cubes"></i> ${isEn ? 'Direct Project Outputs' : 'प्रत्यक्ष प्रतिफल (Outputs)'}</span>
+                    <h2>${isEn ? 'Key Physical Outputs & Infrastructure Footprint' : 'आयोजनाका प्रत्यक्ष प्रतिफल तथा भौतिक उपलब्धि'}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                <div class="outputs-strip">
+                    ${tiles.map(([val, label, sub, cls]) => `
+                        <div class="output-tile ${cls}">
+                            <div class="output-value">${esc(val)}</div>
+                            <div class="output-label">${esc(label)}</div>
+                            <div class="output-sub">${esc(sub)}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // 2. Road Network Width Breakdown (PPT Slide 9)
+        const roadEl = document.getElementById('progressRoadSection');
+        if (roadEl) {
+            const roads = [
+                { label: isEn ? '6m Internal Road' : '६ मिटर आन्तरिक सडक', meters: 2220, pct: 100 },
+                { label: isEn ? '7m Collector Road' : '७ मिटर सडक', meters: 1215, pct: 54.7 },
+                { label: isEn ? '8m Main Road' : '८ मिटर मुख्य सडक', meters: 422, pct: 19.0 },
+                { label: isEn ? '4m Branch Road' : '४ मिटर शाखा सडक', meters: 334, pct: 15.0 }
+            ];
+            roadEl.innerHTML = `
+                <div class="road-bars">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <h3 style="color:var(--primary-dark); font-size:18.5px; margin:0;">
+                            <i class="fas fa-road" style="color:var(--secondary); margin-right:8px;"></i>
+                            ${isEn ? 'Road Network Breakdown (Total: 4,191 m)' : 'सडक सञ्जाल वर्गीकरण (कुल ४,१९१ मि.)'}
+                        </h3>
+                        <span class="badge-ongoing">${isEn ? '1,270 sq.ft Pre-Fab PIU Office Operational' : '१,२७० व.फिट Pre-Fab कार्यालय सञ्चालनमा'}</span>
+                    </div>
+                    ${roads.map(r => `
+                        <div class="road-bar-row">
+                            <div class="road-bar-label">${esc(r.label)}</div>
+                            <div class="road-bar-track"><div class="road-bar-fill" style="width:${r.pct}%;"></div></div>
+                            <div class="road-bar-val">${esc(num(r.meters))} ${isEn ? 'm' : 'मि.'}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
         if (!data) return;
 
-        const items = data.indicators && data.indicators.length
-            ? data.indicators
-            : (Array.isArray(data) ? data : (data.items || []));
-        const barsEl = document.getElementById('progressBarsGrid');
-        if (barsEl && items.length) {
-            barsEl.innerHTML = items.map(item => {
-                const pct = Number(item.percentage !== undefined ? item.percentage : 0);
-                const color = item.color || (pct >= 95 ? '#2ecc71' : pct >= 75 ? '#2980b9' : pct >= 50 ? '#f39c12' : '#8e44ad');
-                const title = field(item, 'title');
-                const subtitle = field(item, 'subtitle') || field(item, 'contractor') || '';
-                const statusText = field(item, 'status') || `${num(pct)}%`;
+        // 3. Dynamic Specs Table
+        const specsBody = document.getElementById('progressSpecsBody');
+        const specs = data.specs || [];
+        if (specsBody) {
+            specsBody.innerHTML = specs.length ? specs.map((sp, i) => `
+                <tr>
+                    <td>${esc(num(i + 1))}</td>
+                    <td><strong>${esc(field(sp, 'title'))}</strong></td>
+                    <td>${esc(field(sp, 'description'))}</td>
+                    <td><strong>${esc(num(field(sp, 'quantity') || '-'))}</strong></td>
+                    <td>${statusBadgeHtml(sp.status_code || 'ongoing')} <small style="color:var(--text-light); display:block;">${esc(num(field(sp, 'status')))}</small></td>
+                </tr>
+            `).join('') : `<tr><td colspan="5" class="text-center">${esc(t('common.noData'))}</td></tr>`;
+        }
+
+        // 4. Dynamic Contracts Table
+        const contractsBody = document.getElementById('progressContractsBody');
+        const contracts = data.contracts || [];
+        if (contractsBody) {
+            contractsBody.innerHTML = contracts.length ? contracts.map(c => `
+                <tr>
+                    <td><strong>${esc(field(c, 'title'))}</strong></td>
+                    <td><strong>${esc(field(c, 'contractor'))}</strong></td>
+                    <td>${esc(field(c, 'address'))}</td>
+                    <td>${esc(num(c.tender_date_bs || '-'))}</td>
+                    <td>${esc(num(c.contract_date_bs || '-'))}</td>
+                    <td>${esc(field(c, 'description'))} ${c.quantity_ne || c.quantity_en ? `<span class="badge-ongoing" style="margin-left:6px;">${esc(num(field(c, 'quantity')))}</span>` : ''}</td>
+                </tr>
+            `).join('') : `<tr><td colspan="6" class="text-center">${esc(t('common.noData'))}</td></tr>`;
+        }
+
+        // 5. Dynamic Milestones Timeline
+        const msEl = document.getElementById('progressMilestonesList');
+        const milestones = data.milestones || [];
+        if (msEl) {
+            msEl.innerHTML = milestones.length ? milestones.map(m => {
+                const cls = String(m.status_code || 'completed').toLowerCase() === 'active' ? 'active' : 'completed';
+                const dStr = isEn ? (m.date_ad || m.date_bs) : (m.date_bs || m.date_ad);
                 return `
-                    <div class="progress-item">
-                        <div class="progress-label">
-                            <span><strong>${esc(title)}</strong> ${subtitle ? `<small style="color:var(--text-light);">(${esc(subtitle)})</small>` : ''}</span>
-                            <span style="color:${esc(color)}; font-weight:700; white-space:nowrap;">${esc(num(statusText))}</span>
-                        </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill" style="width:${Math.min(100, pct)}%; background:${esc(color)};"></div>
-                        </div>
+                    <div class="timeline-item ${cls}">
+                        <div class="timeline-dot"></div>
+                        <span class="timeline-date">${esc(num(dStr || ''))}</span>
+                        <h4 class="timeline-title">${esc(field(m, 'title'))}</h4>
+                        <p style="font-size:14px; color:var(--text-medium);">${esc(field(m, 'description'))}</p>
                     </div>
                 `;
-            }).join('');
+            }).join('') : `<p>${esc(t('common.noData'))}</p>`;
+        }
+
+        // 6. Way Forward Roadmap Card
+        const wfEl = document.getElementById('progressWayForward');
+        if (wfEl) {
+            wfEl.innerHTML = `
+                <div class="wayforward-band" style="border-radius:var(--radius); padding:34px 28px;">
+                    <div class="section-header text-left" style="margin-bottom:22px;">
+                        <span class="section-tag"><i class="fas fa-forward"></i> ${isEn ? 'Next Horizon' : 'आगामी विस्तार योजना'}</span>
+                        <h2>${isEn ? 'Institutional Strengthening & Phase II Expansion' : 'संस्थागत सुदृढीकरण तथा भावी बृहत् आयोजना'}</h2>
+                    </div>
+                    <div class="wayforward-grid">
+                        <div class="wayforward-card">
+                            <span class="wayforward-stat">${isEn ? '1,536 Ropani • Ward 10' : '१,५३६ रोपनी • वडा नं. १०'}</span>
+                            <h3>${isEn ? 'Greater Baireni Phase II' : 'बृहत् बैरेनी जग्गा एकीकरण (दोस्रो चरण)'}</h3>
+                            <p>${isEn ? 'Detailed Project Report (DPR) advancing via DUDBC across ~1,536 Ropani.' : 'DUDBC मार्फत DPR तयारी प्रक्रिया अघि बढेको करिब १,५३६ रोपनी क्षेत्रफल।'}</p>
+                        </div>
+                        <div class="wayforward-card">
+                            <span class="wayforward-stat">${isEn ? '700 Ropani • Ward 5' : '७०० रोपनी • वडा नं. ५'}</span>
+                            <h3>${isEn ? 'Manhungkot Tourist Village' : 'मानहुँकोट पर्यटकीय ग्राम (वडा ५)'}</h3>
+                            <p>${isEn ? 'Planned ~700 Ropani eco-tourism settlement led by Vyas Municipality PIU.' : 'व्यास नगरपालिकाको आफ्नै PIU मार्फत करिब ७०० रोपनीमा पर्यटकीय ग्राम विकास तयारी।'}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
         }
     }
 
@@ -401,23 +723,55 @@
         const b = pageState.bootstrap;
         if (!tbody || !b) return;
         const rows = b.land_use || b.landUse || [];
-        if (!rows.length) return;
-        const colors = ['#27ae60', '#2980b9', '#16a085', '#e67e22'];
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${window.I18N.getLang() === 'ne' ? 'कुनै डेटा उपलब्ध छैन' : 'No data available'}</td></tr>`;
+            return;
+        }
+        const colors = ['#27ae60', '#2980b9', '#16a085', '#e67e22', '#64748b'];
+        const totalSqm = rows.reduce((acc, item) => {
+            const v = parseFloat(String(item.area_sqm || item.sqm || '0').replace(/,/g, ''));
+            return acc + (Number.isFinite(v) ? v : 0);
+        }, 0);
+        const totalPct = rows.reduce((acc, item) => {
+            const v = Number(item.percentage !== undefined ? item.percentage : (item.percent || 0));
+            return acc + (Number.isFinite(v) ? v : 0);
+        }, 0);
+        const totalSqmFormatted = totalSqm.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        let totalRopani = '262-9-0-4';
+        if (Math.abs(totalSqm - 133582.21) >= 0.05) {
+            let totalDam = 0;
+            rows.forEach(item => {
+                const raw = String(item.area_ropani_en || item.area_ropani || item.ropani || '');
+                const m = raw.match(/(\d+)\s*-\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)/);
+                if (m) {
+                    totalDam += (Number(m[1]) * 256) + (Number(m[2]) * 16) + (Number(m[3]) * 4) + Number(m[4]);
+                }
+            });
+            if (totalDam > 0) {
+                const r = Math.floor(totalDam / 256);
+                const a = Math.floor((totalDam % 256) / 16);
+                const p = Math.floor((totalDam % 16) / 4);
+                const d = totalDam % 4;
+                totalRopani = `${r}-${a}-${p}-${d}`;
+            } else {
+                totalRopani = '-';
+            }
+        }
         tbody.innerHTML = rows.map((item, idx) => `
             <tr>
                 <td>${esc(num(idx + 1))}</td>
                 <td><strong>${esc(field(item, 'name') || field(item, 'category') || field(item, 'title'))}</strong></td>
                 <td>${esc(num(item.area_sqm || item.sqm || ''))}</td>
                 <td><strong>${esc(num(field(item, 'area_ropani') || item.area_ropani || item.ropani || ''))}</strong></td>
-                <td><span style="color:${colors[idx % colors.length]}; font-weight:700;">${esc(num(item.percentage !== undefined ? item.percentage : item.percent))}%</span></td>
+                <td><span style="color:${esc(item.color || colors[idx % colors.length])}; font-weight:700;">${esc(num(item.percentage !== undefined ? item.percentage : item.percent))}%</span></td>
                 <td>${esc(field(item, 'description') || field(item, 'purpose') || '')}</td>
             </tr>
         `).join('') + `
             <tr style="background:#f4f7fb; font-weight:700; border-top:2px solid var(--primary);">
                 <td colspan="2" style="text-align:right;"><strong>${window.I18N.getLang() === 'ne' ? 'कुल जम्मा:' : 'Total:'}</strong></td>
-                <td><strong>${esc(num('1,33,582.21'))}</strong></td>
-                <td><strong>${esc(num('262-9-0-4'))}</strong></td>
-                <td><strong>${esc(num('100.00%'))}</strong></td>
+                <td><strong>${esc(num(totalSqmFormatted))}</strong></td>
+                <td><strong>${esc(num(totalRopani))}</strong></td>
+                <td><strong>${esc(num(`${totalPct.toFixed(2)}%`))}</strong></td>
                 <td>${window.I18N.getLang() === 'ne' ? 'आयोजनाको कुल स्वीकृत क्षेत्रफल' : 'Total Approved Project Area'}</td>
             </tr>
         `;
@@ -510,13 +864,16 @@
             const saved = window.API.isBookmarked('document', d.id);
             const url = d.file_url || d.file_path || d.url || '#';
             const hasFile = url && url !== '#';
+            const isExternal = hasFile && /^https?:\/\//i.test(url);
+            const isPdf = hasFile && (/\.pdf(\?|$)/i.test(url) || String(d.mime_type || '').toLowerCase() === 'application/pdf');
             const isMit = String(d.title_en || d.title_ne || '').toLowerCase().includes('mit');
             const sizeLabel = d.file_size ? ` (${num(d.file_size)})` : '';
+            const iconClass = d.icon || (isMit ? 'fas fa-university' : 'fas fa-file-pdf');
             return `
                 <div class="doc-card ${isMit ? 'featured-doc' : ''}">
                     <div class="doc-card-left">
                         <div class="doc-icon" style="${isMit ? 'background:#fef3c7; color:#d97706;' : ''}">
-                            <i class="fas ${isMit ? 'fa-university' : 'fa-file-pdf'}"></i>
+                            <i class="${esc(iconClass)}"></i>
                         </div>
                         <div class="doc-info">
                             <h4>${esc(field(d, 'title'))}</h4>
@@ -526,10 +883,12 @@
                     </div>
                     <div class="doc-actions">
                         ${hasFile ? `
-                            <a href="${esc(url)}" download class="btn btn-primary btn-sm">
-                                <i class="fas fa-download"></i> ${esc(t('common.download'))}
-                            </a>
-                            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">
+                            ${(!isExternal || isPdf) ? `
+                                <a href="${esc(url)}" ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : 'download'} class="btn btn-primary btn-sm">
+                                    <i class="fas fa-download"></i> ${esc(t('common.download'))}
+                                </a>
+                            ` : ''}
+                            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn ${(!isExternal || isPdf) ? 'btn-outline-primary' : 'btn-primary'} btn-sm">
                                 <i class="fas fa-external-link-alt"></i> ${esc(t('common.view'))}
                             </a>
                         ` : ''}
@@ -777,6 +1136,7 @@
 
         if (page === 'about') {
             wireOrgChartClicks();
+            renderAboutHighlights();
             try {
                 const res = await window.API.request('/api/public/committees');
                 pageState.committees = Array.isArray(res) ? res : (res.committees || []);
@@ -784,7 +1144,10 @@
             } catch (err) {
                 console.error(err);
             }
-            window.I18N.onChange(renderCommittees);
+            window.I18N.onChange(() => {
+                renderAboutHighlights();
+                renderCommittees();
+            });
         }
 
         if (page === 'progress') {

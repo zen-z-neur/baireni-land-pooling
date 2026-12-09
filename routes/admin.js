@@ -456,6 +456,43 @@ router.get('/land-use', (req, res) => {
   }
 });
 
+router.post('/land-use', (req, res) => {
+  try {
+    const b = req.body || {};
+    const catNe = String(b.category_ne || b.category_en || '').trim();
+    const catEn = String(b.category_en || b.category_ne || '').trim();
+    if (!catNe && !catEn) {
+      return res.status(400).json({ ok: false, error: 'Category name is required' });
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM land_use');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO land_use (
+        category_ne, category_en, percentage, area_sqm,
+        area_ropani_ne, area_ropani_en, description_ne, description_en,
+        color, icon, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        catNe,
+        catEn,
+        Number(b.percentage || 0),
+        String(b.area_sqm || '0').trim(),
+        String(b.area_ropani_ne || b.area_ropani_en || '').trim(),
+        String(b.area_ropani_en || b.area_ropani_ne || '').trim(),
+        String(b.description_ne || '').trim(),
+        String(b.description_en || '').trim(),
+        String(b.color || '#1a5276').trim(),
+        String(b.icon || 'fas fa-layer-group').trim(),
+        sortOrder
+      ]
+    );
+    const created = get('SELECT * FROM land_use WHERE id = ?', [Number(resDb.lastInsertRowid)]);
+    res.status(201).json({ ok: true, landUse: created });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create land use classification' });
+  }
+});
+
 router.put('/land-use/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -486,6 +523,16 @@ router.put('/land-use/:id', (req, res) => {
     res.json({ ok: true, landUse: get('SELECT * FROM land_use WHERE id = ?', [id]) });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to update land use' });
+  }
+});
+
+router.delete('/land-use/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM land_use WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Land use item not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete land use classification' });
   }
 });
 

@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "seed": "node db/seed.js"
+    "seed": "node db/seed.js",
+    "cf:build": "node scripts/export-d1.mjs && node scripts/build-cf-output.mjs",
+    "cf:deploy": "npm run cf:build && cf deploy --prebuilt"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -15,5 +17,9 @@
   },
   "engines": {
     "node": ">=24.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/config": "^1.0.0",
+    "wrangler": "^4.172.1"
   }
 }

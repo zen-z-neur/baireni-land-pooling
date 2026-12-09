@@ -243,8 +243,6 @@
             { id: 'contact', href: '/contact.html', icon: 'fa-phone-alt', key: 'nav.contact' }
         ];
 
-        const tickerHtml = buildTickerText(cachedBootstrap);
-
         headerEl.innerHTML = `
             <div class="gov-national-strip"></div>
             <div class="top-bar">
@@ -270,8 +268,9 @@
                 <div class="container">
                     <div class="header-content">
                         <a href="/index.html" class="logo-section">
-                            <div class="gov-logo-wrap">
+                            <div class="logo-pair">
                                 <img src="/images/nepal-emblem.svg" alt="Government of Nepal Emblem" class="gov-logo">
+                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Official Logo" class="vyas-logo-img">
                             </div>
                             <div class="title-section">
                                 <p class="gov-title">${escapeHtml(I18N.t('gov.line1'))}</p>
@@ -279,11 +278,6 @@
                                 <p class="site-subtitle">${escapeHtml(I18N.t('gov.siteSubtitle'))}</p>
                             </div>
                         </a>
-                        <div class="header-emblem">
-                            <a href="https://vyasmun.gov.np" target="_blank" rel="noopener noreferrer" class="vyas-logo-badge" title="${escapeHtml(I18N.t('footer.vyasMun'))}">
-                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Official Logo" class="vyas-logo-img">
-                            </a>
-                        </div>
                     </div>
                 </div>
             </header>
@@ -305,17 +299,6 @@
                     </ul>
                 </div>
             </nav>
-
-            <div class="notice-ticker">
-                <div class="container">
-                    <div class="ticker-badge">
-                        <i class="fas fa-bullhorn"></i> ${escapeHtml(I18N.t('gov.tickerBadge'))}
-                    </div>
-                    <div class="ticker-content">
-                        <span class="ticker-text">${tickerHtml}</span>
-                    </div>
-                </div>
-            </div>
         `;
 
         // Bind header events

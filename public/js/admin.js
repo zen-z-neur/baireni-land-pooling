@@ -379,7 +379,7 @@
           <div class="p-text-muted p-text-sm">${esc(field(d, 'description')).slice(0, 80)}</div>
         </td>
         <td><span class="p-badge p-badge-user">${esc(d.category)}</span></td>
-        <td>${d.file_url ? `<a href="${esc(d.file_url)}" target="_blank" rel="noopener" class="p-btn p-btn-outline p-btn-sm"><i class="fas fa-download"></i> ${esc(d.file_size || 'Open')}</a>` : '-'}</td>
+        <td>${d.file_url ? `<a href="${esc(d.file_url)}" target="_blank" rel="noopener noreferrer" class="p-btn p-btn-outline p-btn-sm"><i class="fas ${/^https?:\/\//i.test(d.file_url) ? 'fa-external-link-alt' : 'fa-download'}"></i> ${esc(d.file_size || (/^https?:\/\//i.test(d.file_url) ? 'Link' : 'Open'))}</a>` : '-'}</td>
         <td>${esc(d.published_date_bs || '')}</td>
         <td>
           <div class="p-actions">
@@ -410,6 +410,8 @@
 
   function openDocumentModal(d = null) {
     const isEdit = !!d;
+    const isExternalUrl = !!(d?.file_url && /^https?:\/\//i.test(d.file_url));
+    const initialSource = isExternalUrl ? 'link' : 'file';
     const body = `
       <form id="modal-doc-form">
         <div class="p-form-grid">
@@ -424,9 +426,21 @@
           <div class="p-field p-field-full"><label class="p-label">विवरण (नेपाली)</label><textarea class="p-textarea" id="d-desc-ne" style="min-height:70px;">${esc(d?.description_ne || '')}</textarea></div>
           <div class="p-field p-field-full"><label class="p-label">Description (English)</label><textarea class="p-textarea" id="d-desc-en" style="min-height:70px;">${esc(d?.description_en || '')}</textarea></div>
           <div class="p-field p-field-full">
-            <label class="p-label">Upload File (PDF / DOC / Image) ${isEdit ? '(optional to replace)' : ''}</label>
-            <input type="file" class="p-input" id="d-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" />
-            ${d?.file_url ? `<div class="p-text-muted p-text-sm p-mt-1">Current: ${esc(d.file_name || d.file_url)}</div>` : ''}
+            <label class="p-label">Document Source / दस्तावेज स्रोत</label>
+            <div class="p-flex" style="gap:16px; margin-bottom:10px;">
+              <label class="p-checkbox" style="margin:0;"><input type="radio" name="d-source-type" value="file" ${initialSource === 'file' ? 'checked' : ''} /> Upload File (फाइल अपलोड)</label>
+              <label class="p-checkbox" style="margin:0;"><input type="radio" name="d-source-type" value="link" ${initialSource === 'link' ? 'checked' : ''} /> Download / Official Link (URL)</label>
+            </div>
+            <div id="d-source-file-wrap" class="${initialSource === 'file' ? '' : 'p-hidden'}">
+              <label class="p-label">Upload File (PDF / DOC / Image) ${isEdit ? '(optional to replace)' : ''}</label>
+              <input type="file" class="p-input" id="d-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" />
+              ${d?.file_url && !isExternalUrl ? `<div class="p-text-muted p-text-sm p-mt-1">Current: ${esc(d.file_name || d.file_url)}</div>` : ''}
+            </div>
+            <div id="d-source-link-wrap" class="${initialSource === 'link' ? '' : 'p-hidden'}">
+              <label class="p-label">Download / Official Law Link (URL)</label>
+              <input type="url" class="p-input" id="d-file-url" placeholder="https://lawcommission.gov.np/..." value="${esc(d?.file_url || '')}" />
+              <div class="p-text-muted p-text-sm p-mt-1">Paste direct PDF URL or official government law page URL. Leave empty to remove link.</div>
+            </div>
           </div>
           <div class="p-field p-field-full">
             <label class="p-checkbox"><input type="checkbox" id="d-featured" ${d?.is_featured ? 'checked' : ''} /> Featured Document</label>
@@ -436,11 +450,24 @@
     `;
     const footer = `
       <button type="button" class="p-btn p-btn-outline" id="modal-cancel-btn">${esc(at('btn_cancel'))}</button>
-      <button type="button" class="p-btn p-btn-primary" id="modal-save-doc"><i class="fas fa-upload"></i> ${esc(at('btn_save'))}</button>
+      <button type="button" class="p-btn p-btn-primary" id="modal-save-doc"><i class="fas fa-save"></i> ${esc(at('btn_save'))}</button>
     `;
     openModal(isEdit ? `Edit Document #${d.id}` : at('btn_upload_doc'), body, footer);
+
+    const sourceRadios = document.querySelectorAll('input[name="d-source-type"]');
+    const fileWrap = document.getElementById('d-source-file-wrap');
+    const linkWrap = document.getElementById('d-source-link-wrap');
+    sourceRadios.forEach(r => {
+      r.addEventListener('change', () => {
+        const isLink = r.value === 'link' && r.checked;
+        fileWrap.classList.toggle('p-hidden', isLink);
+        linkWrap.classList.toggle('p-hidden', !isLink);
+      });
+    });
+
     document.getElementById('modal-cancel-btn').onclick = closeModal;
     document.getElementById('modal-save-doc').onclick = async () => {
+      const sourceType = document.querySelector('input[name="d-source-type"]:checked')?.value || 'file';
       const fd = new FormData();
       fd.append('title_ne', document.getElementById('d-title-ne').value.trim());
       fd.append('title_en', document.getElementById('d-title-en').value.trim());
@@ -449,9 +476,18 @@
       fd.append('description_ne', document.getElementById('d-desc-ne').value.trim());
       fd.append('description_en', document.getElementById('d-desc-en').value.trim());
       fd.append('is_featured', document.getElementById('d-featured').checked ? '1' : '0');
-      const fileInput = document.getElementById('d-file');
-      if (fileInput.files && fileInput.files[0]) {
-        fd.append('file', fileInput.files[0]);
+      if (sourceType === 'file') {
+        const fileInput = document.getElementById('d-file');
+        if (fileInput.files && fileInput.files[0]) {
+          fd.append('file', fileInput.files[0]);
+        }
+      } else {
+        const linkVal = document.getElementById('d-file-url').value.trim();
+        fd.append('file_url', linkVal);
+        if (linkVal) {
+          const isPdf = /\.pdf(\?|$)/i.test(linkVal);
+          fd.append('mime_type', isPdf ? 'application/pdf' : 'text/html');
+        }
       }
       try {
         await window.API.request(isEdit ? `/api/admin/documents/${d.id}` : '/api/admin/documents', {
@@ -667,30 +703,50 @@
   }
 
   function renderLandUseEditor(box) {
+    const totalPct = state.landUse.reduce((acc, l) => acc + (Number(l.percentage) || 0), 0);
+    const totalSqm = state.landUse.reduce((acc, l) => {
+      const v = parseFloat(String(l.area_sqm || '0').replace(/,/g, ''));
+      return acc + (Number.isFinite(v) ? v : 0);
+    }, 0);
     box.innerHTML = `
+      <div class="p-between p-mb-2">
+        <span class="p-text-muted">${num(state.landUse.length)} classifications &middot; Total: <strong>${esc(totalSqm.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} sq.m.</strong> (${esc(totalPct.toFixed(2))}%)</span>
+        <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-land-use"><i class="fas fa-plus"></i> Add Classification</button>
+      </div>
       <div class="p-table-wrap">
         <table class="p-table">
-          <thead><tr><th>Category (NE / EN)</th><th>%</th><th>Sq.m</th><th>Ropani (NE / EN)</th><th>${esc(at('col_actions'))}</th></tr></thead>
+          <thead><tr><th>Category (NE / EN)</th><th>%</th><th>Sq.m</th><th>Ropani (NE / EN)</th><th>Purpose (NE / EN)</th><th>${esc(at('col_actions'))}</th></tr></thead>
           <tbody>
             ${state.landUse.map(l => `
               <tr>
                 <td>
-                  <input class="p-input p-mb-1" data-lu-cne="${l.id}" value="${esc(l.category_ne)}" />
-                  <input class="p-input" data-lu-cen="${l.id}" value="${esc(l.category_en)}" />
+                  <input class="p-input p-mb-1" data-lu-cne="${l.id}" value="${esc(l.category_ne)}" placeholder="Category (NE)" />
+                  <input class="p-input" data-lu-cen="${l.id}" value="${esc(l.category_en)}" placeholder="Category (EN)" />
                 </td>
                 <td><input type="number" step="0.01" class="p-input" style="width:90px;" data-lu-pct="${l.id}" value="${esc(l.percentage)}" /></td>
                 <td><input class="p-input" style="width:120px;" data-lu-sqm="${l.id}" value="${esc(l.area_sqm)}" /></td>
                 <td>
-                  <input class="p-input p-mb-1" data-lu-rne="${l.id}" value="${esc(l.area_ropani_ne)}" />
-                  <input class="p-input" data-lu-ren="${l.id}" value="${esc(l.area_ropani_en)}" />
+                  <input class="p-input p-mb-1" data-lu-rne="${l.id}" value="${esc(l.area_ropani_ne)}" placeholder="Ropani (NE)" />
+                  <input class="p-input" data-lu-ren="${l.id}" value="${esc(l.area_ropani_en)}" placeholder="Ropani (EN)" />
                 </td>
-                <td><button type="button" class="p-btn p-btn-primary p-btn-sm" data-save-lu="${l.id}"><i class="fas fa-save"></i></button></td>
+                <td>
+                  <input class="p-input p-mb-1" data-lu-dne="${l.id}" value="${esc(l.description_ne || '')}" placeholder="Purpose (NE)" />
+                  <input class="p-input" data-lu-den="${l.id}" value="${esc(l.description_en || '')}" placeholder="Purpose (EN)" />
+                </td>
+                <td>
+                  <div class="p-actions">
+                    <button type="button" class="p-btn p-btn-primary p-btn-sm" data-save-lu="${l.id}" title="Save"><i class="fas fa-save"></i></button>
+                    <button type="button" class="p-btn p-btn-outline p-btn-sm" data-edit-lu="${l.id}" title="Edit Details"><i class="fas fa-edit"></i></button>
+                    <button type="button" class="p-btn p-btn-danger p-btn-sm" data-del-lu="${l.id}" title="Delete"><i class="fas fa-trash"></i></button>
+                  </div>
+                </td>
               </tr>
             `).join('')}
           </tbody>
         </table>
       </div>
     `;
+    document.getElementById('btn-add-land-use').onclick = () => openLandUseModal(null);
     box.querySelectorAll('[data-save-lu]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.saveLu;
@@ -703,13 +759,85 @@
               percentage: Number(box.querySelector(`[data-lu-pct="${id}"]`).value),
               area_sqm: box.querySelector(`[data-lu-sqm="${id}"]`).value.trim(),
               area_ropani_ne: box.querySelector(`[data-lu-rne="${id}"]`).value.trim(),
-              area_ropani_en: box.querySelector(`[data-lu-ren="${id}"]`).value.trim()
+              area_ropani_en: box.querySelector(`[data-lu-ren="${id}"]`).value.trim(),
+              description_ne: box.querySelector(`[data-lu-dne="${id}"]`).value.trim(),
+              description_en: box.querySelector(`[data-lu-den="${id}"]`).value.trim()
             }
           });
           toast(at('saved_ok'), 'success');
+          await loadProjectSubtab('land_use');
         } catch (err) { toast(err.message, 'error'); }
       });
     });
+    box.querySelectorAll('[data-edit-lu]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = state.landUse.find(x => x.id === Number(btn.dataset.editLu));
+        if (item) openLandUseModal(item);
+      });
+    });
+    box.querySelectorAll('[data-del-lu]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm(at('confirm_delete'))) return;
+        try {
+          await window.API.request(`/api/admin/land-use/${btn.dataset.delLu}`, { method: 'DELETE' });
+          toast(at('deleted_ok'), 'success');
+          await loadProjectSubtab('land_use');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+  }
+
+  function openLandUseModal(item = null) {
+    const isEdit = !!item;
+    const body = `
+      <div class="p-form-grid">
+        <div class="p-field"><label class="p-label">भू-उपयोग वर्ग (नेपाली) *</label><input class="p-input" id="lu-cne" value="${esc(item?.category_ne || '')}" placeholder="e.g. संस्थागत क्षेत्र" /></div>
+        <div class="p-field"><label class="p-label">Category (English) *</label><input class="p-input" id="lu-cen" value="${esc(item?.category_en || '')}" placeholder="e.g. Institutional Area" /></div>
+        <div class="p-field"><label class="p-label">प्रतिशत / Percentage (%)</label><input type="number" step="0.01" class="p-input" id="lu-pct" value="${esc(item?.percentage ?? 0)}" /></div>
+        <div class="p-field"><label class="p-label">क्षेत्रफल / Area (Sq.m.)</label><input class="p-input" id="lu-sqm" value="${esc(item?.area_sqm || '')}" placeholder="e.g. 1,250.00" /></div>
+        <div class="p-field"><label class="p-label">रोपनी-आना-पैसा-दाम (नेपाली)</label><input class="p-input" id="lu-rne" value="${esc(item?.area_ropani_ne || '')}" placeholder="e.g. २-७-१-० रोपनी" /></div>
+        <div class="p-field"><label class="p-label">Ropani-Aana-Paisa-Dam (English)</label><input class="p-input" id="lu-ren" value="${esc(item?.area_ropani_en || '')}" placeholder="e.g. 2-7-1-0 Ropani" /></div>
+        <div class="p-field" style="grid-column:1/-1;"><label class="p-label">प्रयोजन / Purpose (नेपाली)</label><textarea class="p-textarea" rows="2" id="lu-dne">${esc(item?.description_ne || '')}</textarea></div>
+        <div class="p-field" style="grid-column:1/-1;"><label class="p-label">Purpose (English)</label><textarea class="p-textarea" rows="2" id="lu-den">${esc(item?.description_en || '')}</textarea></div>
+        <div class="p-field"><label class="p-label">Color</label><input type="color" class="p-input" style="height:40px; padding:4px;" id="lu-color" value="${esc(item?.color || '#1a5276')}" /></div>
+        <div class="p-field"><label class="p-label">Sort Order</label><input type="number" class="p-input" id="lu-sort" value="${esc(item?.sort_order ?? (state.landUse.length + 1))}" /></div>
+      </div>
+    `;
+    const footer = `
+      <button type="button" class="p-btn p-btn-outline" id="modal-cancel-btn">${esc(at('btn_cancel'))}</button>
+      <button type="button" class="p-btn p-btn-primary" id="modal-save-lu"><i class="fas fa-save"></i> ${esc(at('btn_save'))}</button>
+    `;
+    openModal(isEdit ? `Edit Land Use Classification #${item.id}` : 'Add Land Use Classification', body, footer);
+    document.getElementById('modal-cancel-btn').onclick = closeModal;
+    document.getElementById('modal-save-lu').onclick = async () => {
+      const catNe = document.getElementById('lu-cne').value.trim();
+      const catEn = document.getElementById('lu-cen').value.trim();
+      if (!catNe && !catEn) {
+        toast('Please enter a category name (Nepali or English).', 'error');
+        return;
+      }
+      const payload = {
+        category_ne: catNe || catEn,
+        category_en: catEn || catNe,
+        percentage: Number(document.getElementById('lu-pct').value || 0),
+        area_sqm: document.getElementById('lu-sqm').value.trim(),
+        area_ropani_ne: document.getElementById('lu-rne').value.trim(),
+        area_ropani_en: document.getElementById('lu-ren').value.trim(),
+        description_ne: document.getElementById('lu-dne').value.trim(),
+        description_en: document.getElementById('lu-den').value.trim(),
+        color: document.getElementById('lu-color').value || '#1a5276',
+        sort_order: Number(document.getElementById('lu-sort').value || 0)
+      };
+      try {
+        await window.API.request(isEdit ? `/api/admin/land-use/${item.id}` : '/api/admin/land-use', {
+          method: isEdit ? 'PUT' : 'POST',
+          body: payload
+        });
+        closeModal();
+        toast(at('saved_ok'), 'success');
+        await loadProjectSubtab('land_use');
+      } catch (err) { toast(err.message, 'error'); }
+    };
   }
 
   function renderProgressEditor(box) {

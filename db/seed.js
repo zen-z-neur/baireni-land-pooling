@@ -76,13 +76,18 @@ function seed() {
     ['office_hours', 'आइत–बिही: बिहान १०:०० – साँझ ५:०० | शुक्रबार: १०:०० – ३:००', 'Sun–Thu: 10:00 AM – 5:00 PM | Friday: 10:00 AM – 3:00 PM'],
     ['hero_badge', 'गण्डकी प्रदेशकै पहिलो स्थानीय तह स्तरीय आयोजना', 'First Municipality-Led Land Pooling Project in Gandaki Province'],
     ['hero_title', 'दिगो र व्यवस्थित शहरी विकास तर्फ व्यास नगरपालिकाको ऐतिहासिक प्रयोग', 'Vyas Municipality\'s Historic Initiative Toward Sustainable & Planned Urban Development'],
-    ['hero_subtitle', 'तनहुँको सदरमुकाम दमौली (भोर्लेटार चोक) बाट उत्तरतर्फ करिब ४ कि.मी. व्यास मार्गमा अवस्थित बैरेनी (व्यास-१०) मा २६१ रोपनी क्षेत्रफलमा आधुनिक पूर्वाधारयुक्त, समावेशी र योजनाबद्ध नमुना बस्ती निर्माण।', 'Developing an inclusive, modern, infrastructure-equipped model urban settlement across 261 Ropani in Baireni (Vyas-10), located approx. 4 km north of Damauli (Bhorletar Chowk) along Vyas Marg.'],
-    ['ticker_text', '★ बैरेनी जग्गा एकीकरण आयोजना हाल निर्माणाधीन अवस्थामा रहेको र पूर्वाधार निर्माण कार्य तीव्र रूपमा जारी छ।   ★ नापी तथा मालपोत कार्यालयबाट स्रेस्ता मिलान गरी जग्गा फिर्ता तथा लालपुर्जा वितरणको प्रक्रिया तयारी अवस्थामा रहेको छ।   ★ काठमाडौँ उपत्यका बाहिर स्थानीय तहद्वारा आफ्नै स्वामित्वमा सञ्चालित गण्डकी प्रदेशकै पहिलो नमुना आयोजना।', '★ Baireni Land Pooling Project is currently under active construction with rapid infrastructure progress.   ★ Land record reconciliation with Survey & Land Revenue offices is in final preparation for plot return and Lalpurja distribution.   ★ First model land pooling project outside Kathmandu Valley led independently by a local municipality in Gandaki Province.'],
-    ['status_banner_title', 'वर्तमान अवस्था: आयोजना निर्माणाधीन अवस्थामा (कार्य जारी तथा जग्गा फिर्ताको प्रक्रिया सुरु)', 'Current Status: Under Active Construction (Infrastructure Ongoing & Plot Return Process Initiated)'],
-    ['status_banner_body', 'बैरेनी जग्गा एकीकरण आयोजना हाल निर्माणाधीन अवस्थामा रहेको छ। सडक स्तरोन्नति, नाला, खानेपानी तथा विद्युतीकरणका भौतिक पूर्वाधार निर्माण कार्यहरू तीव्र गतिमा भइरहेका छन्। स्वीकृत चक्लाबन्दी नक्शा अनुसार नापी र मालपोत कार्यालयबाट स्रेस्ता मिलानको कार्य भइरहेको र जग्गाधनीहरूलाई विकसित घडेरी फिर्ता तथा लालपुर्जा हस्तान्तरण गर्ने प्रक्रिया तयारी अवस्थामा रहेको छ।', 'The Baireni Land Pooling Project is actively under construction. Road upgrading, tick-drain sewerage, HDPE drinking water, and electrification works are progressing rapidly. Land record reconciliation with the Survey and Land Revenue offices is underway in preparation for returning developed plots and distributing new Lalpurja titles to the 252 beneficiary families.'],
+    ['hero_subtitle', 'तनहुँको सदरमुकाम दमौली (भोर्लेटार चोक) बाट उत्तरतर्फ करिब ४ कि.मी. व्यास मार्गमा अवस्थित बैरेनी (व्यास-१०) मा २६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.) क्षेत्रफलमा ३४७ साबिक कित्ताबाट २३१ परिवारका लागि आधुनिक पूर्वाधारयुक्त नमुना बस्ती निर्माण।', 'Developing an inclusive, modern, infrastructure-equipped model urban settlement across 262-9-1-0 Ropani (133,582.21 sq.m.) in Baireni (Vyas-10) for 231 direct beneficiary families from 347 original parcels, approx. 4 km north of Damauli along Vyas Marg.'],
+    ['ticker_text', '★ बैरेनी जग्गा एकीकरण आयोजना: २६२-९-१-० रोपनीमा ४,१९१ मि. कालोपत्रे सडक, ७,४२८ मि. खानेपानी सञ्जाल र रु. ३ करोडको DUDBC पार्क पूर्वाधार निर्माण।   ★ नापी तथा मालपोत कार्यालयबाट स्रेस्ता मिलान गरी २३१ परिवारलाई जग्गा फिर्ता तथा लालपुर्जा वितरणको प्रक्रिया अन्तिम चरणमा।   ★ काठमाडौँ उपत्यका बाहिर स्थानीय तहद्वारा आफ्नै स्वामित्वमा सञ्चालित गण्डकी प्रदेशकै पहिलो नमुना आयोजना।', '★ Baireni Land Pooling Project: 4,191m blacktopped roads, 7,428m HDPE water network & NPR 3 Cr DUDBC park infrastructure across 262-9-1-0 Ropani.   ★ Cadastral record reconciliation for plot return & Lalpurja distribution to 231 families is in final stage.   ★ First municipality-owned land pooling model outside Kathmandu Valley & in Gandaki Province.'],
+    ['status_banner_title', 'वर्तमान अवस्था: जग्गा फिर्ता चरण, पूर्वाधार निर्माण करिब सम्पन्न', 'Current Status: Land Return Phase & Infrastructure Near Completion'],
+    ['status_banner_body', 'बैरेनी जग्गा एकीकरण आयोजनामा ४,१९१ मि. सडक, ढल, ७,४२८ मि. खानेपानी तथा विद्युतीकरण कार्य करिब सम्पन्न चरणमा छ। स्वीकृत चक्लाबन्दी नक्सा अनुसार नापी र मालपोत कार्यालयबाट स्रेस्ता मिलान गरी २३१ लाभग्राही परिवारलाई विकसित घडेरी तथा लालपुर्जा हस्तान्तरणको प्रक्रिया जारी छ।', 'Infrastructure works (4,191m roads, drains, 7,428m HDPE water & electrification) are near completion, and cadastral reconciliation is underway for returning developed plots and Lalpurja titles to 231 beneficiary families.'],
     ['gazette_date', '२०७८ फागुन ०२', 'Feb 14, 2022 (2078 Falgun 02 BS)'],
-    ['total_cost', 'रु. ९,२४,७०,०१८.७७ (भ्याट सहित)', 'NPR 92,470,018.77 (incl. VAT)'],
-    ['total_area', '२६१-१-०-३ रोपनी (१,३२,८१४.२४ व.मि.)', '261-1-0-3 Ropani (132,814.24 sq.m)'],
+    ['total_cost', 'रु. ९,६२,४८,५२२.२१ (९.६२ करोड)', 'NPR 96,248,522.21 (NPR 9.62 Cr)'],
+    ['total_area', '२६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.)', '262-9-1-0 Ropani (133,582.21 sq.m.)'],
+    ['beneficiaries', '२३१ परिवार (३४७ साबिक कित्ता)', '231 Families (from 347 Original Parcels)'],
+    ['road_length', '४,१९१ मिटर (८, ७, ६ र ४ मि.)', '4,191 meters (8m, 7m, 6m & 4m)'],
+    ['park_investment', 'रु. ३ करोड (DUDBC कास्की)', 'NPR 3 Crore (DUDBC Kaski)'],
+    ['phase2_area', '१,५३६ रोपनी (दोस्रो चरण, वडा १०)', '1,536 Ropani (Phase II, Ward 10)'],
+    ['manhungkot_area', '७०० रोपनी (पर्यटकीय ग्राम, वडा ५)', '700 Ropani (Tourist Village, Ward 5)'],
     ['financial_model', 'व्यास न.पा. (३०% बिँज पूँजी), नगर विकास कोष ऋण (७०%)', 'Vyas Municipality (30% seed capital), Town Development Fund Loan (70%)'],
     ['technical_partner', 'NSET नेपाल तथा देको-मिवा-ईतापाके भक्तपुर', 'NSET Nepal & Deko-Miwa-Itapake Bhaktapur'],
     ['map_lat', '27.9972881', '27.9972881'],
@@ -106,12 +111,12 @@ function seed() {
     insertSetting.run(...row);
   }
 
-  // 3. CORE STATS
+  // 3. CORE STATS (Authoritative PPT 2083/08/24)
   const statsData = [
-    ['total_area_ropani', 261, '२६१', '261', 'रोपनी कुल क्षेत्रफल', 'Ropani Total Area', '(१,३२,८१४.२४ व.मि.)', '(132,814.24 sq.m)', 'fas fa-chart-area', 1],
-    ['beneficiary_families', 252, '२५२', '252', 'लाभग्राही जग्गाधनी परिवार', 'Beneficiary Landowner Families', '(स्थानीय सहभागिता)', '(Community Participation)', 'fas fa-users', 2],
-    ['original_plots', 347, '३४७', '347', 'साबिक कित्ता संख्या', 'Original Land Parcels', '(एकीकरण पूर्वका कित्ता)', '(Pre-Pooling Parcels)', 'fas fa-layer-group', 3],
-    ['modern_roads_m', 4181, '४,१८१', '4,181', 'मिटर आधुनिक सडक', 'Meters Modern Road Network', '(८, ७, ६ र ४ मिटर चौडा)', '(8m, 7m, 6m & 4m Wide)', 'fas fa-road', 4]
+    ['total_area_ropani', 262.6, '२६२-९-१-० रोपनी', '262-9-1-0 Ropani', 'आयोजना कुल क्षेत्रफल', 'Total Project Area', '(१,३३,५८२.२१ व.मि.)', '(133,582.21 sq.m.)', 'fas fa-chart-area', 1],
+    ['beneficiary_families', 231, '२३१', '231', 'प्रत्यक्ष लाभग्राही परिवार', 'Direct Beneficiary Families', '३४७ साबिक कित्ताबाट', 'From 347 Original Parcels', 'fas fa-users', 2],
+    ['modern_roads_m', 4191, '४,१९१ मि.', '4,191 m', 'कालोपत्रे सडक र ढल', 'Blacktopped Roads & Drains', '८, ७, ६ र ४ मि. चौडा', '8m, 7m, 6m & 4m Widths', 'fas fa-road', 3],
+    ['total_project_cost', 9.62, 'रु. ९.६२ करोड', 'NPR 9.62 Cr', 'कुल आयोजना लागत', 'Total Project Cost', '३०% पालिका + ७०% TDF ऋण', '30% Vyas + 70% TDF Loan', 'fas fa-coins', 4]
   ];
   const insertStat = db.prepare(`
     INSERT INTO core_stats (stat_key, value_num, value_display_ne, value_display_en, label_ne, label_en, sublabel_ne, sublabel_en, icon, sort_order)
@@ -121,35 +126,35 @@ function seed() {
     insertStat.run(...row);
   }
 
-  // 4. LAND USE
+  // 4. LAND USE (Authoritative 4 categories totaling 100.00% / 1,33,582.21 sq.m.)
   const landUseData = [
     [
       'विकसित निजी घडेरी', 'Developed Residential Plots', 67.86, '90,647.49',
-      '१७८ रोपनी २ आना ३ पैसा ३ दाम (१७८-२-३-३)', '178-2-3-3 Ropani',
+      '१७८-२-३-३ रोपनी', '178-2-3-3 Ropani',
       'मूल जग्गाधनीहरूलाई चारकिल्ला मिलेका, सडक र पूर्वाधार पुगेका विकसित घडेरी फिर्ता गरिने क्षेत्र (९०,६४७.४९ व.मि.)',
-      'Serviced residential plots with proper road access and utilities returned to original landowners (90,647.49 sq.m)',
-      '#27ae60', 'fas fa-home', 1
+      'Serviced residential plots with proper road access and utilities returned to original landowners (90,647.49 sq.m.)',
+      '#1a5276', 'fas fa-home', 1
     ],
     [
       'बाटो र ढल सञ्जाल', 'Roads & Drainage Network', 19.34, '25,833.13',
-      '५० रोपनी १२ आना १ पैसा ४ दाम (५०-१२-१-४)', '50-12-1-4 Ropani',
-      '८ मि., ७ मि., ६ मि. र ४ मि. चौडाइका कालोपत्रे सडक तथा टिक ड्रेन नाला (२५,८३३.१३ व.मि.)',
-      'Blacktopped roads of 8m, 7m, 6m, and 4m widths with RCC tick-drain networks (25,833.13 sq.m)',
+      '५०-१२-१-४ रोपनी', '50-12-1-4 Ropani',
+      '८ मि., ७ मि., ६ मि. र ४ मि. चौडाइका कुल ४,१९१ मि. कालोपत्रे सडक तथा टिक ड्रेन नाला (२५,८३३.१३ व.मि.)',
+      '4,191m blacktopped roads of 8m, 7m, 6m, and 4m widths with RCC tick-drain networks (25,833.13 sq.m.)',
       '#2980b9', 'fas fa-road', 2
     ],
     [
-      'खुल्ला सार्वजनिक क्षेत्र र पार्क', 'Public Open Spaces & Greenery', 8.05, '10,754.28',
-      '२१ रोपनी २ आना ० पैसा ४ दाम (२१-२-०-४)', '21-2-0-4 Ropani',
-      'वातावरण संरक्षण, बाल उद्यान, सामुदायिक खुला स्थान तथा पार्कहरू (१०,७५४.२८ व.मि.)',
-      'Environmental conservation areas, children\'s parks, and community open spaces (10,754.28 sq.m)',
-      '#16a085', 'fas fa-tree', 3
+      'खुल्ला सार्वजनिक क्षेत्र र पार्क', 'Public Open Space & Park (DUDBC)', 8.05, '10,754.28',
+      '२१-२-०-४ रोपनी', '21-2-0-4 Ropani',
+      'वातावरण संरक्षण, हरित पार्क र बाल उद्यान — संघीय शहरी विकास कार्यालय (DUDBC) कास्की मार्फत करिब रु. ३ करोडको टेन्डर प्रक्रियामा (१०,७५४.२८ व.मि.)',
+      'Green parks and community open space — approx. NPR 3 Crore tender via Federal DUDBC Kaski (10,754.28 sq.m.)',
+      '#0f766e', 'fas fa-tree', 3
     ],
     [
-      'बिक्रीयोग्य जग्गा (Sales Plot)', 'Sales Plots for Infrastructure Financing', 4.75, '6,347.31',
-      '१२ रोपनी ७ आना २ पैसा ३ दाम (१२-७-२-३)', '12-7-2-3 Ropani',
+      'बिक्रीयोग्य जग्गा (Sales Plot)', 'Sales Plots for TDF Loan Repayment', 4.75, '6,347.31',
+      '१२-७-२-३ रोपनी', '12-7-2-3 Ropani',
       'नगर विकास कोष (TDF) को ७०% ऋण भुक्तानी तथा पूर्वाधार निर्माण खर्च जुटाउन आरक्षित घडेरी (६,३४७.३१ व.मि.)',
-      'Reserve plots dedicated to repaying the 70% TDF loan and self-financing infrastructure costs (6,347.31 sq.m)',
-      '#e67e22', 'fas fa-hand-holding-usd', 4
+      'Reserve plots dedicated to repaying the 70% TDF loan and self-financing infrastructure costs (6,347.31 sq.m.)',
+      '#d97706', 'fas fa-hand-holding-usd', 4
     ]
   ];
   const insertLandUse = db.prepare(`
@@ -160,27 +165,27 @@ function seed() {
     insertLandUse.run(...row);
   }
 
-  // 5. INFRASTRUCTURE (6 core items)
+  // 5. INFRASTRUCTURE (7 core items aligned with PPT/PDF)
   const infraData = [
     [
       'कालोपत्रे सडक तथा पहुँच मार्ग', 'Blacktopped Roads & Access Network',
-      'कुल ४,१८१ मिटर सडक', '4,181m Total Road Network',
+      'कुल ४,१९१ मिटर सडक', '4,191m Total Road Network',
       '८ मि. चौडाइ (४२२ मि.), ७ मि. चौडाइ (१,२१५ मि.), ६ मि. चौडाइ (२,२२० मि.) र ४ मि. चौडाइ (३३४ मि.) का स्तरीय कालोपत्रे सडकहरू, पैदल फुटपाथ र सहज पहुँच।',
       'Standard blacktopped roads of 8m (422m), 7m (1,215m), 6m (2,220m), and 4m (334m) widths with footpaths and smooth vehicular access.',
-      '४ वटा मानक चौडाइमा विस्तार कार्य जारी', 'Expansion ongoing across 4 road tiers',
+      '४ वटा मानक चौडाइमा ४,१९१ मि. सञ्जाल', '4,191m network across 4 standard widths',
       '८ मि. (४२२ मि.), ७ मि. (१,२१५ मि.), ६ मि. (२,२२० मि.), ४ मि. (३३४ मि.)', '8m (422m), 7m (1,215m), 6m (2,220m), 4m (334m)',
-      '४,१८१ मिटर', '4,181 meters', 'निर्माण कार्य जारी', 'Under Construction',
-      'fas fa-road', '#2563eb', 1
+      '४,१९१ मिटर', '4,191 meters', 'निर्माण कार्य जारी', 'Under Construction',
+      'fas fa-road', '#1a5276', 1
     ],
     [
       'वर्षात तथा ढल निकास प्रणाली', 'Stormwater & Sewerage Drainage System',
       'टिक ड्रेन र मुख्य नाली', 'Tick-Drain & Main Outfall',
-      'सडकको दुवैतर्फ आरसीसी नाला कभर (टिक ड्रेन) सहित आयोजनाको बीच धाप क्षेत्रमा ठूलो मुख्य ढल निकास नाली निर्माण कार्य तीव्र गतिमा अघि बढाइएको।',
+      'सडकको दुवैतर्फ आरसीसी नाला कभर (टिक ड्रेन) सहित आयोजनाको बीच धाप क्षेत्रमा ठूलो मुख्य ढल निकास नाली निर्माण कार्य।',
       'RCC covered tick drains along both sides of roads plus a major central stormwater outfall drain through the Dhap wetland corridor.',
       'डुबान नियन्त्रण तथा सुरक्षित पानी निकास', 'Flood mitigation & safe stormwater disposal',
       'आरसीसी टिक ड्रेन तथा मुख्य धाप ढल निकास', 'RCC Tick Drain & Central Dhap Main Drain',
-      'सम्पूर्ण क्षेत्र', 'Entire Project Area', 'मुख्य नाली निर्माण जारी', 'Main Drain Construction Ongoing',
-      'fas fa-water', '#0284c7', 2
+      'सम्पूर्ण क्षेत्र', 'Entire Project Area', 'मुख्य नाली निर्माण सम्पन्नोन्मुख', 'Main Drain Near Completion',
+      'fas fa-water', '#2980b9', 2
     ],
     [
       'Closed-Loop शुद्ध खानेपानी', 'Closed-Loop Clean Drinking Water',
@@ -189,8 +194,8 @@ function seed() {
       'Clean drinking water supply to every residential plot via a 75mm (610m) and 63mm (6,818m) HDPE Closed-Loop distribution network.',
       'घरघरमा स्वच्छ खानेपानी आपूर्ति संरचना', 'Household-level clean water infrastructure',
       'HDPE 75mm (६१० मि.) र 63mm (६,८१८ मि.)', 'HDPE 75mm (610m) & 63mm (6,818m)',
-      '७,४२८ मिटर', '7,428 meters', 'पाइप बिछ्याउने कार्य जारी', 'Pipe Laying Ongoing',
-      'fas fa-faucet-drip', '#0891b2', 3
+      '७,४२८ मिटर', '7,428 meters', 'पाइपलाइन विस्तार कार्य', 'Pipeline Installation',
+      'fas fa-faucet-drip', '#0f766e', 3
     ],
     [
       'सुरक्षित विद्युतीकरण तथा सडक बत्ती', 'Safe Electrification & Street Lighting',
@@ -199,7 +204,7 @@ function seed() {
       'Organized installation of PSC electric poles, overhead conductors, and distribution transformers in coordination with NEA Tanahun Distribution Center.',
       'सुरक्षित उर्जा तथा उज्यालो बस्ती विकास', 'Reliable power & illuminated streets',
       'PSC पोल, कन्डक्टर तार तथा सडक बत्ती', 'PSC Poles, Conductors & Street Lights',
-      'सम्पूर्ण सडक लाइन', 'All Road Corridors', 'पोल तथा तार जडान जारी', 'Pole & Line Installation Ongoing',
+      'सम्पूर्ण सडक लाइन', 'All Road Corridors', 'पोल तथा तार जडान कार्य', 'Pole & Line Installation',
       'fas fa-bolt-lightning', '#d97706', 4
     ],
     [
@@ -210,17 +215,27 @@ function seed() {
       'स्थलगत प्राविधिक तथा प्रशासनिक सेवा केन्द्र', 'On-site technical & administrative service center',
       'Low-cost Pre-Fabricated Building (१,२७० वर्गफिट)', 'Low-cost Pre-Fabricated Building (1,270 sq.ft)',
       '१ भवन', '1 Building', 'कार्यालय सञ्चालनमा', 'Operational',
-      'fas fa-building-columns', '#7c3aed', 5
+      'fas fa-building-columns', '#154360', 5
+    ],
+    [
+      'खुल्ला क्षेत्र पार्क तथा हरित पूर्वाधार (DUDBC)', 'Open Space Park & Green Infrastructure (DUDBC)',
+      'करिब रु. ३ करोड लगानी', 'Approx. NPR 3 Cr Tender',
+      'सङ्घीय शहरी विकास तथा भवन निर्माण कार्यालय कास्कीको सह-लगानीमा २१-२-०-४ रोपनी (८.०५%) खुल्ला क्षेत्रमा आधुनिक पार्क तथा अन्य पूर्वाधार निर्माण टेन्डर प्रक्रियामा।',
+      'Modern community park and green public amenities across 21-2-0-4 Ropani (8.05%) under approx. NPR 3 Crore tender via Federal DUDBC Kaski.',
+      'संघीय सह-लगानीमा हरित सामुदायिक पार्क', 'Federal co-investment in green public space',
+      'DUDBC कास्की पार्क तथा खुला क्षेत्र पूर्वाधार', 'DUDBC Kaski Park & Open Space Infrastructure',
+      '२१-२-०-४ रोपनी (८.०५%)', '21-2-0-4 Ropani (8.05%)', 'करिब रु. ३ करोड टेन्डर प्रक्रियामा', 'NPR 3 Cr Tender In Process',
+      'fas fa-tree', '#1e8449', 6
     ],
     [
       'वैज्ञानिक कित्ताकाट तथा लालपुर्जा', 'Scientific Cadastral Re-Plotting & Lalpurja',
-      '३४७ नयाँ घडेरी', '347 Re-Plotted Parcels',
+      '३४७ कित्ता → २३१ परिवार', '347 Parcels → 231 Families',
       'नापी र मालपोत कार्यालयसँगको समन्वयमा स्वीकृत चक्लाबन्दी नक्सा र लंग शीट बमोजिम प्रत्येक कित्ताको सिमाना यकिन गरी जग्गाधनी पुर्जा फिर्ता प्रक्रिया।',
-      'Boundary demarcation and new Land Ownership Certificate (Lalpurja) issuance based on the approved cadastral re-plotting map and Long Sheet in coordination with Survey & Land Revenue offices.',
+      'Boundary demarcation and new Land Ownership Certificate (Lalpurja) issuance for 231 families based on the approved cadastral map and Long Sheet.',
       'जग्गाधनीहरूको हकहित र स्वामित्व सुनिश्चित', 'Secured land tenure and landowner rights',
       'स्वीकृत चक्लाबन्दी नक्सा र लंग शीट बमोजिम', 'Per Approved Cadastral Map & Long Sheet',
-      '३४७ कित्ता / २५२ परिवार', '347 Parcels / 252 Families', 'स्रेस्ता मिलान अन्तिम चरणमा', 'Record Reconciliation in Final Stage',
-      'fas fa-draw-polygon', '#059669', 6
+      '३४७ साबिक कित्ता / २३१ परिवार', '347 Original Parcels / 231 Families', 'स्रेस्ता मिलान र फिर्ता चरण', 'Record Reconciliation & Return Phase',
+      'fas fa-draw-polygon', '#b45309', 7
     ]
   ];
   const insertInfra = db.prepare(`
@@ -306,8 +321,9 @@ function seed() {
 
   // 7d. Contracts (2)
   const contractItems = [
-    ['contract', 'पहिलो चरण', 'Phase I', 'पहिलो चरणको निर्माण कार्य', 'Phase I Infrastructure Construction Works', 'सडक, नाली तथा आधारभूत पूर्वाधार निर्माण कार्य', 'Road, drainage, and primary infrastructure construction', 85, '८५% जारी', '85% Ongoing', 'ongoing', 'श्री Bishwas and Bipu Construction', 'M/s Bishwas and Bipu Construction', 'जोरपाटी, काठमाडौं', 'Jorpati, Kathmandu', '२०७९ फागुन १२', '२०८० चैत २०', '२०८० चैत २०', '2024-04-02', '', '', '#3498db', 'fas fa-file-signature', 1],
-    ['contract', 'दोस्रो चरण', 'Phase II', 'दोस्रो चरणको निर्माण कार्य', 'Phase II Infrastructure Construction Works', 'थप सडक स्तरोन्नति, नाला तथा संरचना निर्माण कार्य', 'Additional road upgrading, drainage, and structural works', 75, '७५% जारी', '75% Ongoing', 'ongoing', 'श्री HRB-Shivadev JV', 'M/s HRB-Shivadev JV', 'धुलिखेल-०४, काभ्रे', 'Dhulikhel-04, Kavre', '२०८० पुस १३', '२०८० चैत २५', '२०८० चैत २५', '2024-04-07', '', '', '#3498db', 'fas fa-file-signature', 2]
+    ['contract', 'पहिलो चरण', 'Phase I', 'पहिलो चरणको निर्माण कार्य', 'Phase I Infrastructure Construction Works', 'सडक, नाली तथा आधारभूत पूर्वाधार निर्माण कार्य', 'Road, drainage, and primary infrastructure construction', 85, '८५% जारी', '85% Ongoing', 'ongoing', 'श्री Bishwas and Bipu Construction', 'M/s Bishwas and Bipu Construction', 'जोरपाटी, काठमाडौं', 'Jorpati, Kathmandu', '२०७९ फागुन १२', '२०८० चैत २०', '२०८० चैत २०', '2024-04-02', '', '', '#1a5276', 'fas fa-file-signature', 1],
+    ['contract', 'दोस्रो चरण', 'Phase II', 'दोस्रो चरणको निर्माण कार्य', 'Phase II Infrastructure Construction Works', 'थप सडक स्तरोन्नति, नाला तथा संरचना निर्माण कार्य', 'Additional road upgrading, drainage, and structural works', 75, '७५% जारी', '75% Ongoing', 'ongoing', 'श्री HRB-Shivadev JV', 'M/s HRB-Shivadev JV', 'धुलिखेल-०४, काभ्रे', 'Dhulikhel-04, Kavre', '२०८० पुस १३', '२०८० चैत २५', '२०८० चैत २५', '2024-04-07', '', '', '#2980b9', 'fas fa-file-signature', 2],
+    ['contract', 'खुल्ला क्षेत्र पार्क', 'Open Space Park', 'खुल्ला क्षेत्र पार्क तथा अन्य पूर्वाधार निर्माण', 'Public Open Space Park & Green Infrastructure', '२१-२-०-४ रोपनी (८.०५%) खुल्ला क्षेत्रमा पार्क तथा अन्य पूर्वाधार निर्माण — करिब रु. ३ करोडको टेन्डर प्रक्रियामा', 'Park and civic amenities across 21-2-0-4 Ropani (8.05%) public open space — approx. NPR 3 Crore tender in process', 30, 'टेन्डर प्रक्रियामा', 'Tender In Process', 'ongoing', 'संघीय शहरी विकास तथा भवन निर्माण कार्यालय (DUDBC)', 'Federal Urban Development & Building Office (DUDBC)', 'पोखरा, कास्की', 'Pokhara, Kaski', '२०८३', 'प्रक्रियामा', '२०८३', '2026-06-01', 'करिब रु. ३ करोड', 'Approx. NPR 3 Crore', '#0f766e', 'fas fa-tree', 3]
   ];
   for (const r of contractItems) insertProgress.run(...r);
 
@@ -432,13 +448,50 @@ function seed() {
     ['ई. रविन्द्र लाल मूल', 'Er. Ravindra Lal Mul', 'आयोजना प्रमुख / वरिष्ठ इन्जिनियर', 'Project Chief / Senior Engineer', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'समग्र प्राविधिक तथा प्रशासनिक नेतृत्व', 'Overall technical and administrative leadership', '+977 9856043491', 'ravindralalmul@gmail.com', 'प्रमुख सम्पर्क अधिकारी', 'Key Contact Official', 1, 1],
     ['ई. कपिल रिजाल', 'Er. Kapil Rijal', 'इन्जिनियर', 'Civil Engineer', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'समग्र आयोजना प्राविधिक, प्रशासनिक, पूर्वाधार तथा निर्माण सुपरिवेक्षण', 'Technical, administrative, infrastructure & construction supervision', '+977 9840245225', 'kapil.landpooling@gmail.com', 'प्रमुख सम्पर्क अधिकारी', 'Key Contact Official', 1, 2],
     ['आ. मन्दिप श्रेष्ठ', 'Ar. Mandeep Shrestha', 'आर्किटेक्ट / इन्जिनियर', 'Architect / Urban Planner', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'शहरी योजना, ब्लक लेआउट तथा डिजाइन', 'Urban planning, block layout and architectural design', '+977 9840091001', 'mandeep.landpooling@gmail.com', 'प्रमुख सम्पर्क अधिकारी', 'Key Contact Official', 1, 3],
-    ['ब.स.ई. विकास रिमाल', 'Sr. Sub-Er. Bikash Rimal', 'वरिष्ठ सब-इन्जिनियर', 'Senior Sub-Engineer', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'फिल्ड निर्माण तथा गुणस्तर सुपरिवेक्षण', 'Field construction and quality supervision', '+977 9846260363', 'civildost77@gmail.com', 'प्रमुख सम्पर्क अधिकारी', 'Key Contact Official', 1, 4],
-    ['रोहित दरै', 'Rohit Darai', 'सर्वेक्षक / अमिन', 'Surveyor / Amin', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'फिल्ड नापजाँच, कित्ताकाट तथा सिमाना सोधपुछ', 'Field surveying, cadastral plotting & boundary inquiries', '+977 9805887533', 'rohit.landpooling@gmail.com', 'कित्ता नापजाँच सम्पर्क', 'Survey Inquiry Contact', 1, 5],
+    ['ब.स.ई. विकास रिमाल', 'Sr. Sub-Er. Bikash Rimal', 'सब-इन्जिनियर-१', 'Sub-Engineer I', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'फिल्ड निर्माण तथा गुणस्तर सुपरिवेक्षण', 'Field construction and quality supervision', '+977 9846260363', 'civildost77@gmail.com', 'प्रमुख सम्पर्क अधिकारी', 'Key Contact Official', 1, 4],
+    ['अमिन रोहित दरै', 'Amin Rohit Darai', 'सर्वेक्षक / अमिन', 'Surveyor / Amin', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'फिल्ड नापजाँच, कित्ताकाट तथा सिमाना सोधपुछ', 'Field surveying, cadastral plotting & boundary inquiries', '+977 9805887533', 'rohit.landpooling@gmail.com', 'कित्ता नापजाँच सम्पर्क', 'Survey Inquiry Contact', 1, 5],
     ['सुर्य कुमारी दरै', 'Surya Kumari Darai', 'कार्यालय सहयोगी', 'Office Assistant', 'आयोजना कार्यान्वयन इकाई (PIU)', 'PIU Baireni', 'कार्यालय व्यवस्थापन तथा सेवा सहयोग', 'Office management and visitor support', '', '', '', '', 0, 6]
   ];
   for (const m of c4Members) insertMember.run(c4, ...m);
 
-  // 9. NOTICES / NEWS (6 authentic items from news.html)
+  // Committee 5: Monitoring Sub-Committee (PDF p.13)
+  const c5 = Number(insertCommittee.run(
+    'monitoring-subcommittee',
+    'अनुगमन उप-समिति', 'Monitoring Sub-Committee',
+    'उपभोक्ता समिति अन्तर्गत गठित निर्माण कार्यको समय, लागत, गुणस्तर र पारदर्शिता अनुगमन गर्ने उप-समिति',
+    'Sub-committee under the Users Committee ensuring construction schedule, cost, quality, and transparency oversight',
+    'गुणस्तर तथा कार्यप्रगति अनुगमन', 'Quality & Progress Oversight',
+    '', '', 'fas fa-clipboard-check', 5
+  ).lastInsertRowid);
+
+  const c5Members = [
+    ['ऋषिराम ढुंगाना', 'Rishiram Dhungana', 'संयोजक / अध्यक्ष', 'Coordinator / Chair', 'अनुगमन उप-समिति', 'Monitoring Sub-Committee', 'समय, लागत र गुणस्तर अनुगमन नेतृत्व', 'Lead oversight of schedule, cost, and quality', '', '', '', '', 0, 1],
+    ['यज्ञप्रसाद गौतम', 'Yagyaprasad Gautam', 'सदस्य', 'Member', 'अनुगमन उप-समिति', 'Monitoring Sub-Committee', 'फिल्ड अनुगमन तथा प्रतिवेदन', 'Field monitoring and reporting', '', '', '', '', 0, 2],
+    ['सागर घिमिरे', 'Sagar Ghimire', 'सदस्य', 'Member', 'अनुगमन उप-समिति', 'Monitoring Sub-Committee', 'निर्माण गुणस्तर अनुगमन', 'Construction quality monitoring', '', '', '', '', 0, 3],
+    ['अञ्जलि दरै', 'Anjali Darai', 'सदस्य', 'Member', 'अनुगमन उप-समिति', 'Monitoring Sub-Committee', 'समुदाय समन्वय तथा अनुगमन', 'Community coordination and oversight', '', '', 'आदिवासी दरै / महिला', 'Indigenous Darai / Woman', 0, 4],
+    ['मनमाया बोटे', 'Manmaya Bote', 'सदस्य', 'Member', 'अनुगमन उप-समिति', 'Monitoring Sub-Committee', 'समुदाय समन्वय तथा अनुगमन', 'Community coordination and oversight', '', '', 'आदिवासी बोटे / महिला', 'Indigenous Bote / Woman', 0, 5]
+  ];
+  for (const m of c5Members) insertMember.run(c5, ...m);
+
+  // Committee 6: Dispute Management Sub-Committee (PDF p.13)
+  const c6 = Number(insertCommittee.run(
+    'dispute-subcommittee',
+    'विवाद व्यवस्थापन उप-समिति', 'Dispute Management Sub-Committee',
+    'उपभोक्ता समिति अन्तर्गत गठित जग्गाधनीबीच उत्पन्न हुने विवाद तथा असहमति समाधान र सहजीकरण गर्ने उप-समिति',
+    'Sub-committee under the Users Committee resolving landowner boundary disputes and facilitating consensus',
+    'विवाद निरूपण तथा मेलमिलाप', 'Dispute Resolution & Mediation',
+    '', '', 'fas fa-scale-balanced', 6
+  ).lastInsertRowid);
+
+  const c6Members = [
+    ['मायानाथ कोइराला', 'Mayanath Koirala', 'संयोजक', 'Coordinator', 'विवाद व्यवस्थापन उप-समिति', 'Dispute Management Sub-Committee', 'साँध-सीमाना तथा विवाद समाधान नेतृत्व', 'Lead mediation of boundary & parcel disputes', '', '', '', '', 0, 1],
+    ['दुर्गा पौडेल', 'Durga Paudel', 'सदस्य', 'Member', 'विवाद व्यवस्थापन उप-समिति', 'Dispute Management Sub-Committee', 'जग्गाधनी मेलमिलाप सहजीकरण', 'Landowner mediation facilitation', '', '', '', '', 0, 2],
+    ['नारायण अधिकारी', 'Narayan Adhikari', 'सदस्य', 'Member', 'विवाद व्यवस्थापन उप-समिति', 'Dispute Management Sub-Committee', 'असहमति निरूपण सहयोग', 'Disagreement resolution support', '', '', '', '', 0, 3],
+    ['खुम बहादुर दरै', 'Khum Bahadur Darai', 'सदस्य', 'Member', 'विवाद व्यवस्थापन उप-समिति', 'Dispute Management Sub-Committee', 'सामुदायिक मेलमिलाप सहजीकरण', 'Community mediation facilitation', '', '', 'आदिवासी दरै समुदाय', 'Indigenous Darai Community', 0, 4]
+  ];
+  for (const m of c6Members) insertMember.run(c6, ...m);
+
+  // 9. NOTICES / NEWS (5 authentic items)
   const insertNotice = db.prepare(`
     INSERT INTO notices (
       title_ne, title_en, summary_ne, summary_en, content_ne, content_en,
@@ -448,18 +501,6 @@ function seed() {
   `);
 
   const noticesData = [
-    [
-      'विकसित घडेरी फिर्ता प्रयोजनका लागि स्रेस्ता मिलान तथा नयाँ लालपुर्जा वितरण प्रक्रिया सुरु भएको बारे',
-      'Land Record Reconciliation & New Lalpurja Distribution Process Initiated for Serviced Plot Return',
-      'नापी र मालपोत कार्यालय तनहुँबाट साबिक कित्ता र स्वीकृत चक्लाबन्दी नक्सा बमोजिम स्रेस्ता मिलान कार्य अन्तिम चरणमा पुगेको र जग्गाधनीहरूलाई लालपुर्जा फिर्ता गर्ने तयारी भएको छ।',
-      'Land record reconciliation with Survey and Land Revenue offices in Tanahun has reached its final stage for returning serviced plots and issuing new Lalpurja titles to 252 landowners.',
-      'व्यास नगरपालिका, जग्गा एकीकरण आयोजना कार्यान्वयन इकाई (PIU) ले स्वीकृत विस्तृत योगदान तालिका (Long Sheet) तथा चक्लाबन्दी नक्शा बमोजिम नापी नक्सा र स्रेस्ता विवरण तयार गरी नापी तथा मालपोत कार्यालय तनहुँमा पठाएको छ। चारकिल्ला सिमांकन गरी आयोजनाका २५२ सम्बन्धित जग्गाधनीहरूलाई नयाँ जग्गाधनी प्रमाण पुर्जा (लालपुर्जा) वितरण गर्न आवश्यक प्रक्रिया अन्तिम चरणमा पुगेको जानकारी गराइन्छ।',
-      'The Project Implementation Unit (PIU) of Vyas Municipality has submitted the verified cadastral maps and land record files based on the approved Long Sheet and re-plotting map to the District Survey and Land Revenue Offices in Tanahun. Necessary procedures for boundary demarcation and distribution of new Land Ownership Certificates (Lalpurja) to the 252 beneficiary landowners are now in their final stage.',
-      'जग्गा फिर्ता गर्ने प्रयोजनका लागि बढीमा १ वर्षका लागि सम्पूर्ण जग्गाको कित्ताकाट तथा खरिद बिक्री रोक्का नवीकरण गरिएको छ।',
-      'Land subdivision and transaction freeze has been renewed for up to 1 year specifically to complete the plot return and Lalpurja issuance process.',
-      'urgent', 'अति जरुरी सूचना', 'Urgent Notice', '२०८१ माघ १४', '2025-01-27',
-      'बैरेनी, व्यास-१०', 'Baireni, Vyas-10', '/images/baireni_roads.jpg', 1, 1
-    ],
     [
       'विश्वप्रसिद्ध अमेरिकी विश्वविद्यालय MIT का शोधकर्ता मिलन चुटानीद्वारा बैरेनी आयोजनाको स्थलगत अध्ययन तथा अनुसन्धान',
       'MIT Researcher Milan Chuttani Conducts Field Study & Academic Research on Baireni Project',
@@ -571,22 +612,22 @@ function seed() {
       'baireni_long_sheet_summary.pdf', '2.8 MB', 'application/pdf', 'fas fa-table', 0, '२०८० भदौ १३', 5
     ],
     // Legal & Policy Framework (16 entries from documents.html)
-    ['नगर विकास ऐन, २०४५', 'Town Development Act, 2045 BS (1988)', 'जग्गा एकीकरण आयोजना सञ्चालन गर्ने, चारकिल्ला तोक्ने र आयोजना क्षेत्रको जग्गा रोक्का गर्ने मुख्य कानुनी आधार प्रदान गर्ने।', 'Primary statutory framework authorizing land pooling projects, boundary demarcation, and project-area land freeze.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', '', '', '', 'text/plain', 'fas fa-balance-scale', 0, '२०४५', 10],
-    ['नगर विकास निर्देशिका, २०६१', 'Town Development Directives, 2061 BS', 'जग्गाधनीको मन्जुरी लिने, विकसित घडेरी फिर्ता गर्ने र आयोजना सञ्चालनको विस्तृत कार्यविधि।', 'Detailed operational directives for securing landowner consent, project execution, and returning developed plots.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', '', '', '', 'text/plain', 'fas fa-balance-scale', 0, '२०६१', 11],
-    ['काठमाडौँ उपत्यका विकास प्राधिकरण ऐन, २०३९', 'Kathmandu Valley Development Authority Act, 2039 BS', 'जग्गा विकास र भौतिक योजना स्वीकृत गर्ने प्राविधिक आधार तथा अधिकार।', 'Technical reference and authority for physical planning and land development approval.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', '', '', '', 'text/plain', 'fas fa-balance-scale', 0, '२०३९', 12],
-    ['शहरी विकास तथा भवन निर्माण मापदण्ड, २०७२', 'Urban Development & Building Construction Bylaws, 2072 BS', 'जग्गा एकीकरण आयोजनामा भवन तथा पूर्वाधार विकासका लागि न्यूनतम प्राविधिक मापदण्ड निर्धारण गर्ने।', 'Establishes minimum technical standards for roads, setbacks, buildings, and urban infrastructure.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', '', '', '', 'text/plain', 'fas fa-balance-scale', 0, '२०७२', 13],
-    ['स्थानीय सरकार सञ्चालन ऐन, २०७४', 'Local Government Operation Act, 2074 BS (2017)', 'नगरपालिकालाई आफ्नो क्षेत्रभित्र जग्गा विकास (Land Development) कार्यक्रम सञ्चालन गर्ने संवैधानिक तथा कानुनी अधिकार।', 'Grants municipalities statutory authority to plan and implement land development programs within their jurisdiction.', 'legal', 'स्थानीय शासन', 'Local Governance', '', '', '', 'text/plain', 'fas fa-landmark', 0, '२०७४', 14],
-    ['स्थानीय स्वायत्त शासन ऐन, २०५५', 'Local Self-Governance Act, 2055 BS', 'स्थानीय तहलाई आफ्नो क्षेत्रमा जग्गा विकास तथा शहरी योजना कार्य सञ्चालन गर्ने आधार।', 'Historical legal foundation empowering local bodies in urban planning and land management.', 'legal', 'स्थानीय शासन', 'Local Governance', '', '', '', 'text/plain', 'fas fa-landmark', 0, '२०५५', 15],
-    ['मालपोत ऐन, २०३४ तथा मालपोत नियमावली, २०३६', 'Land Revenue Act, 2034 BS & Rules, 2036 BS', 'आयोजना क्षेत्रको जग्गाको स्वामित्व स्रेस्ता कायम गर्ने, दाखिल खारेज र स्रेस्ता अद्यावधिक गर्ने।', 'Governs land ownership registration, title transfers, and record reconciliation within the project area.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', '', '', '', 'text/plain', 'fas fa-file-contract', 0, '२०३४', 16],
-    ['जग्गा (नाप जाँच) ऐन, २०१९ तथा नियमावली, २०५८', 'Land (Survey & Measurement) Act, 2019 BS & Rules, 2058 BS', 'आयोजनाको सिमाना छुट्याउने, कित्ताकाट गर्ने र नयाँ नक्सा (Block Plan) अनुसार नक्सा पास गर्ने।', 'Regulates cadastral surveying, parcel subdivision, and approval of re-plotted block plans.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', '', '', '', 'text/plain', 'fas fa-file-contract', 0, '२०१९', 17],
-    ['भू-उपयोग ऐन, २०७६ तथा नियमावली, २०७९', 'Land Use Act, 2076 BS & Regulations, 2079 BS', 'जग्गाको वर्गीकरण (आवासीय, कृषि, व्यावसायिक आदि) र सोही अनुसारको उपयोग सुनिश्चित गर्ने।', 'Ensures scientific classification and regulated utilization of residential, commercial, and open space zones.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', '', '', '', 'text/plain', 'fas fa-file-contract', 0, '२०७६', 18],
-    ['भूमि प्रशासन निर्देशिका, २०८१', 'Land Administration Directive, 2081 BS', 'जग्गा एकीकरण आयोजनामा जग्गा प्रशासनसम्बन्धी कार्यहरूलाई व्यवस्थित र सहजीकरण गर्ने।', 'Streamlines land administration workflows specific to land pooling projects.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', '', '', '', 'text/plain', 'fas fa-file-contract', 0, '२०८१', 19],
-    ['भूमि सम्बन्धी ऐन, २०२१ तथा भूमिसुधार ऐन, २०२१', 'Lands Act, 2021 BS & Land Reform Act, 2021 BS', 'जग्गाको स्वामित्व, हदबन्दी तथा मोहियानी हक सम्बन्धी विवाद समाधान गर्न।', 'Provides legal basis for resolving land ceiling, ownership, and tenancy rights disputes.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', '', '', '', 'text/plain', 'fas fa-file-contract', 0, '२०२१', 20],
-    ['गुठी संस्थान ऐन, २०३३', 'Guthi Corporation Act, 2033 BS', 'आयोजना क्षेत्रभित्र गुठी जग्गा परेमा त्यसको व्यवस्थापन र क्षतिपूर्ति वा सट्टापट्टा सम्बन्धी व्यवस्था।', 'Governs management, compensation, or land exchange for Guthi trust parcels inside project boundaries.', 'legal', 'गुठी तथा विशेष जग्गा', 'Guthi & Special Land', '', '', '', 'text/plain', 'fas fa-gopuram', 0, '२०३३', 21],
+    ['नगर विकास ऐन, २०४५', 'Town Development Act, 2045 BS (1988)', 'जग्गा एकीकरण आयोजना सञ्चालन गर्ने, चारकिल्ला तोक्ने र आयोजना क्षेत्रको जग्गा रोक्का गर्ने मुख्य कानुनी आधार प्रदान गर्ने।', 'Primary statutory framework authorizing land pooling projects, boundary demarcation, and project-area land freeze.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', 'https://lawcommission.gov.np/content/12182/12182-urban-development-act-2045/', '', '', 'text/html', 'fas fa-balance-scale', 0, '२०४५', 10],
+    ['नगर विकास निर्देशिका, २०६१', 'Town Development Directives, 2061 BS', 'जग्गाधनीको मन्जुरी लिने, विकसित घडेरी फिर्ता गर्ने र आयोजना सञ्चालनको विस्तृत कार्यविधि।', 'Detailed operational directives for securing landowner consent, project execution, and returning developed plots.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', 'https://giwmscdnone.gov.np/media/pdf_upload/nagar-bikas-nirdeshika-2061_fp2gfha.pdf', 'nagar-bikas-nirdeshika-2061.pdf', '', 'application/pdf', 'fas fa-balance-scale', 0, '२०६१', 11],
+    ['काठमाडौँ उपत्यका विकास प्राधिकरण ऐन, २०३९', 'Kathmandu Valley Development Authority Act, 2039 BS', 'जग्गा विकास र भौतिक योजना स्वीकृत गर्ने प्राविधिक आधार तथा अधिकार।', 'Technical reference and authority for physical planning and land development approval.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', 'https://ktm.kvda.gov.np/rules/Kvda-Act-2045-1752472898.pdf', 'Kvda-Act-2045.pdf', '', 'application/pdf', 'fas fa-balance-scale', 0, '२०३९', 12],
+    ['शहरी विकास तथा भवन निर्माण मापदण्ड, २०७२', 'Urban Development & Building Construction Bylaws, 2072 BS', 'जग्गा एकीकरण आयोजनामा भवन तथा पूर्वाधार विकासका लागि न्यूनतम प्राविधिक मापदण्ड निर्धारण गर्ने।', 'Establishes minimum technical standards for roads, setbacks, buildings, and urban infrastructure.', 'legal', 'शहरी विकास तथा योजना, मापदण्ड', 'Urban Development & Planning', 'https://www.lsmcebps.gov.np/UploadFiles/Basti-Bikash-Mapdanda-2072.pdf', 'Basti-Bikash-Mapdanda-2072.pdf', '', 'application/pdf', 'fas fa-balance-scale', 0, '२०७२', 13],
+    ['स्थानीय सरकार सञ्चालन ऐन, २०७४', 'Local Government Operation Act, 2074 BS (2017)', 'नगरपालिकालाई आफ्नो क्षेत्रभित्र जग्गा विकास (Land Development) कार्यक्रम सञ्चालन गर्ने संवैधानिक तथा कानुनी अधिकार।', 'Grants municipalities statutory authority to plan and implement land development programs within their jurisdiction.', 'legal', 'स्थानीय शासन', 'Local Governance', 'https://lawcommission.gov.np/content/12760/12760-local-government-regu-/', '', '', 'text/html', 'fas fa-landmark', 0, '२०७४', 14],
+    ['स्थानीय स्वायत्त शासन ऐन, २०५५', 'Local Self-Governance Act, 2055 BS', 'स्थानीय तहलाई आफ्नो क्षेत्रमा जग्गा विकास तथा शहरी योजना कार्य सञ्चालन गर्ने आधार।', 'Historical legal foundation empowering local bodies in urban planning and land management.', 'legal', 'स्थानीय शासन', 'Local Governance', 'https://lawcommission.gov.np/content/13466/local-pricemason-act--2055/', '', '', 'text/html', 'fas fa-landmark', 0, '२०५५', 15],
+    ['मालपोत ऐन, २०३४ तथा मालपोत नियमावली, २०३६', 'Land Revenue Act, 2034 BS & Rules, 2036 BS', 'आयोजना क्षेत्रको जग्गाको स्वामित्व स्रेस्ता कायम गर्ने, दाखिल खारेज र स्रेस्ता अद्यावधिक गर्ने।', 'Governs land ownership registration, title transfers, and record reconciliation within the project area.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', 'https://lawcommission.gov.np/content/12862/12862-land-revenue-act-1978/', '', '', 'text/html', 'fas fa-file-contract', 0, '२०३४', 16],
+    ['जग्गा (नाप जाँच) ऐन, २०१९ तथा नियमावली, २०५८', 'Land (Survey & Measurement) Act, 2019 BS & Rules, 2058 BS', 'आयोजनाको सिमाना छुट्याउने, कित्ताकाट गर्ने र नयाँ नक्सा (Block Plan) अनुसार नक्सा पास गर्ने।', 'Regulates cadastral surveying, parcel subdivision, and approval of re-plotted block plans.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', 'https://lawcommission.gov.np/content/12777/12777-land-survey-and-measurement/', '', '', 'text/html', 'fas fa-file-contract', 0, '२०१९', 17],
+    ['भू-उपयोग ऐन, २०७६ तथा नियमावली, २०७९', 'Land Use Act, 2076 BS & Regulations, 2079 BS', 'जग्गाको वर्गीकरण (आवासीय, कृषि, व्यावसायिक आदि) र सोही अनुसारको उपयोग सुनिश्चित गर्ने।', 'Ensures scientific classification and regulated utilization of residential, commercial, and open space zones.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', 'https://www.moljpa.gov.np/public/uploads/51a0427b-815e-496b-954f-909afd882c04.pdf', 'Land-Use-Act-2076.pdf', '', 'application/pdf', 'fas fa-file-contract', 0, '२०७६', 18],
+    ['भूमि प्रशासन निर्देशिका, २०८१', 'Land Administration Directive, 2081 BS', 'जग्गा एकीकरण आयोजनामा जग्गा प्रशासनसम्बन्धी कार्यहरूलाई व्यवस्थित र सहजीकरण गर्ने।', 'Streamlines land administration workflows specific to land pooling projects.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', 'https://dolma.gov.np/pages/guidelines1-all-8/', '', '', 'text/html', 'fas fa-file-contract', 0, '२०८१', 19],
+    ['भूमि सम्बन्धी ऐन, २०२१ तथा भूमिसुधार ऐन, २०२१', 'Lands Act, 2021 BS & Land Reform Act, 2021 BS', 'जग्गाको स्वामित्व, हदबन्दी तथा मोहियानी हक सम्बन्धी विवाद समाधान गर्न।', 'Provides legal basis for resolving land ceiling, ownership, and tenancy rights disputes.', 'legal', 'भूमि प्रशासन (मालपोत र नापी)', 'Land Administration', 'https://lawcommission.gov.np/content/12780/12780-lands-act-1964/', '', '', 'text/html', 'fas fa-file-contract', 0, '२०२१', 20],
+    ['गुठी संस्थान ऐन, २०३३', 'Guthi Corporation Act, 2033 BS', 'आयोजना क्षेत्रभित्र गुठी जग्गा परेमा त्यसको व्यवस्थापन र क्षतिपूर्ति वा सट्टापट्टा सम्बन्धी व्यवस्था।', 'Governs management, compensation, or land exchange for Guthi trust parcels inside project boundaries.', 'legal', 'गुठी तथा विशेष जग्गा', 'Guthi & Special Land', 'https://lawcommission.gov.np/content/12896/12896-the-guthi-corporation-act-197/', '', '', 'text/html', 'fas fa-gopuram', 0, '२०३३', 21],
     ['गुठी जग्गामा बाटो कायम गर्ने कार्यविधि, २०७३', 'Procedure for Establishing Roads on Guthi Land, 2073 BS', 'आयोजना भित्रका गुठी जग्गामा बाटो खोल्न पर्ने भएमा सो जग्गा एकीकरणका लागि गुठी संस्थानको सहमति सम्बन्धी व्यवस्था।', 'Specifies consent procedures with Guthi Sansthan when opening road corridors across Guthi parcels.', 'legal', 'गुठी तथा विशेष जग्गा', 'Guthi & Special Land', '', '', '', 'text/plain', 'fas fa-gopuram', 0, '२०७३', 22],
-    ['वातावरण संरक्षण ऐन, २०७६ तथा नियमावली २०७७', 'Environment Protection Act, 2076 BS & Rules, 2077 BS', 'आयोजनाको वातावरणीय पक्षको अध्ययन गरी वातावरणीय सम्भाव्यताका लागि आधार प्रदान गर्ने।', 'Mandates environmental impact screening and sustainable ecological safeguards.', 'legal', 'वातावरण संरक्षण', 'Environment Protection', '', '', '', 'text/plain', 'fas fa-leaf', 0, '२०७६', 23],
-    ['सार्वजनिक खरिद ऐन, २०६३ तथा नियमावली २०६४', 'Public Procurement Act, 2063 BS & Rules, 2064 BS', 'सडक, नाला, बिजुली जस्ता पूर्वाधार निर्माणका लागि बोलपत्र आह्वान, ठेक्का प्रक्रिया, खरिद सम्झौता र मूल्याङ्कन व्यवस्थापन गर्ने।', 'Governs transparent competitive bidding, contractor selection, and infrastructure procurement contracts.', 'legal', 'सार्वजनिक खरिद', 'Public Procurement', '', '', '', 'text/plain', 'fas fa-gavel', 0, '२०६३', 24],
-    ['जग्गा एकीकरण आयोजना सञ्चालन कार्यविधि सन्दर्भ पुस्तिका, २०७२', 'Land Pooling Project Implementation Reference Manual, 2072 BS', 'जग्गा एकीकरण आयोजना कार्यान्वयन गर्न अवधारणा देखि अन्तिम हस्तान्तरण सम्म सहयोगी प्राविधिक सन्दर्भ सामग्री प्रदान गर्ने।', 'End-to-end technical reference handbook covering all 14 phases from concept to final handover.', 'legal', 'सन्दर्भ पुस्तिका', 'Reference Manual', '', '', '', 'text/plain', 'fas fa-book-open', 0, '२०७२', 25],
+    ['वातावरण संरक्षण ऐन, २०७६ तथा नियमावली २०७७', 'Environment Protection Act, 2076 BS & Rules, 2077 BS', 'आयोजनाको वातावरणीय पक्षको अध्ययन गरी वातावरणीय सम्भाव्यताका लागि आधार प्रदान गर्ने।', 'Mandates environmental impact screening and sustainable ecological safeguards.', 'legal', 'वातावरण संरक्षण', 'Environment Protection', 'https://mofe.gov.np/content/20/environment-conservation-an-204/', '', '', 'text/html', 'fas fa-leaf', 0, '२०७६', 23],
+    ['सार्वजनिक खरिद ऐन, २०६३ तथा नियमावली २०६४', 'Public Procurement Act, 2063 BS & Rules, 2064 BS', 'सडक, नाला, बिजुली जस्ता पूर्वाधार निर्माणका लागि बोलपत्र आह्वान, ठेक्का प्रक्रिया, खरिद सम्झौता र मूल्याङ्कन व्यवस्थापन गर्ने।', 'Governs transparent competitive bidding, contractor selection, and infrastructure procurement contracts.', 'legal', 'सार्वजनिक खरिद', 'Public Procurement', 'https://giwmscdnone.gov.np/media/pdf_upload/8.%E0%A4%B8%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%9C%E0%A4%A8%E0%A4%BF%E0%A4%95%20%E0%A4%96%E0%A4%B0%E0%A4%BF%E0%A4%A6%20%E0%A4%90%E0%A4%A8%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9_dsrretl.pdf', 'Public-Procurement-Act-2063.pdf', '', 'application/pdf', 'fas fa-gavel', 0, '२०६३', 24],
+    ['जग्गा एकीकरण आयोजना सञ्चालन कार्यविधि सन्दर्भ पुस्तिका, २०७२', 'Land Pooling Project Implementation Reference Manual, 2072 BS', 'जग्गा एकीकरण आयोजना कार्यान्वयन गर्न अवधारणा देखि अन्तिम हस्तान्तरण सम्म सहयोगी प्राविधिक सन्दर्भ सामग्री प्रदान गर्ने।', 'End-to-end technical reference handbook covering all 14 phases from concept to final handover.', 'legal', 'सन्दर्भ पुस्तिका', 'Reference Manual', 'https://ntpco.dudbc.gov.np/content/7805/7805-%E0%A4%9C%E0%A4%97%E0%A4%97-%E0%A4%8F%E0%A4%95%E0%A4%95%E0%A4%B0%E0%A4%A3-%E0%A4%86%E0%A4%AF%E0%A4%9C%E0%A4%A8-%E0%A4%B8%E0%A4%9A%E0%A4%B2%E0%A4%A8-%E0%A4%95%E0%A4%B0/', '', '', 'text/html', 'fas fa-book-open', 0, '२०७२', 25],
     // Landowner Forms (4)
     ['जग्गाधनी सहमति फाराम (फाराम नं. १)', 'Landowner Consent Form (Form No. 1)', 'आयोजनामा सामेल हुन कम्तीमा ५१% जग्गाधनीले भर्ने आधिकारिक सहमति पत्र (PIU कार्यालयमा उपलब्ध)', 'Official written consent form for landowner participation in the land pooling scheme (available at PIU Office).', 'form', 'आवेदन फाराम', 'Application Form', '', '', '', 'application/pdf', 'fas fa-file-alt', 0, '२०८०', 30],
     ['स्रेस्ता तथा कित्ता प्रमाणीकरण निवेदन', 'Land Record & Parcel Verification Application', 'साविक कित्ता र क्षेत्रफल मिलानका लागि मालपोत तथा नापी निवेदन ढाँचा', 'Application format for verifying original parcel numbers and reconciling area records with Land Revenue & Survey offices.', 'form', 'आवेदन फाराम', 'Application Form', '', '', '', 'application/pdf', 'fas fa-file-invoice', 0, '२०८०', 31],
@@ -693,7 +734,7 @@ function seed() {
   - Infrastructure items: ${infraData.length}
   - Workflow steps: ${workflowData.length}
   - Progress items: ${summaryItems.length + indicatorItems.length + specItems.length + contractItems.length + milestoneItems.length}
-  - Committees: 4 (members: ${c1Members.length + c2Members.length + c3Members.length + c4Members.length})
+  - Committees: 6 (members: ${c1Members.length + c2Members.length + c3Members.length + c4Members.length + c5Members.length + c6Members.length})
   - Notices: ${noticesData.length}
   - Documents: ${docsData.length}
   - Gallery photos: ${manifestFiles.length}
