@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>पोर्टल लगइन | बैरेनी जग्गा एकीकरण आयोजना</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/portal.css" />
+</head>
+<body data-page="login">
+  <div id="site-header"></div>
+
+  <main class="auth-page-bg">
+    <div class="auth-shell">
+      <!-- Left Official Branding Panel -->
+      <aside class="auth-brand-panel">
+        <div>
+          <div class="auth-brand-logos">
+            <img src="/images/nepal-emblem.svg" alt="Nepal Government Emblem" />
+            <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Logo" class="vyas-badge" />
+          </div>
+          <h2 data-p-i18n="auth_brand_title">बैरेनी जग्गा एकीकरण आयोजना<br/>डिजिटल सेवा पोर्टल</h2>
+          <p data-p-i18n="auth_brand_desc">व्यास नगरपालिका वडा नं. १०, तनहुँ अन्तर्गत सञ्चालित बैरेनी जग्गा एकीकरण आयोजनाको आधिकारिक नागरिक तथा प्रशासनिक पोर्टलमा स्वागत छ।</p>
+          <ul class="auth-feature-list">
+            <li><i class="fas fa-check-circle"></i><span data-p-i18n="auth_feat_1">अनलाइन गुनासो तथा सुझाव दर्ता र टिकट नं. बाट अवस्था ट्र्याक</span></li>
+            <li><i class="fas fa-check-circle"></i><span data-p-i18n="auth_feat_2">आयोजनाका महत्वपूर्ण सूचना तथा दस्तावेजहरू सुरक्षित (Bookmark) गर्नुहोस्</span></li>
+            <li><i class="fas fa-check-circle"></i><span data-p-i18n="auth_feat_3">आयोजना प्रशासन तथा सामग्री व्यवस्थापन (Admin CMS)</span></li>
+          </ul>
+        </div>
+        <div class="auth-brand-footer" data-p-i18n="auth_brand_footer">
+          आयोजना कार्यान्वयन इकाई (PIU), बैरेनी, व्यास-१०, तनहुँ
+        </div>
+      </aside>
+
+      <!-- Right Auth Form Panel -->
+      <section class="auth-form-panel">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab-btn active" id="tab-login-btn" data-auth-tab="login">
+            <i class="fas fa-sign-in-alt"></i>
+            <span data-p-i18n="tab_login">लगइन</span>
+          </button>
+          <button type="button" class="auth-tab-btn" id="tab-register-btn" data-auth-tab="register">
+            <i class="fas fa-user-plus"></i>
+            <span data-p-i18n="tab_register">नागरिक दर्ता</span>
+          </button>
+        </div>
+
+        <div id="auth-alert" class="p-alert p-hidden" role="alert"></div>
+
+        <!-- Login Form -->
+        <form id="login-form" novalidate>
+          <div class="p-field">
+            <label class="p-label" for="login-email"><span data-p-i18n="label_email">इमेल ठेगाना</span> <span class="req">*</span></label>
+            <input type="email" id="login-email" class="p-input" required autocomplete="email" placeholder="example@baireni.gov.np" />
+          </div>
+          <div class="p-field">
+            <label class="p-label" for="login-password"><span data-p-i18n="label_password">पासवर्ड</span> <span class="req">*</span></label>
+            <input type="password" id="login-password" class="p-input" required autocomplete="current-password" placeholder="••••••••" />
+          </div>
+          <button type="submit" class="p-btn p-btn-primary p-btn-block p-mt-2" id="login-submit-btn">
+            <i class="fas fa-lock-open"></i>
+            <span data-p-i18n="btn_login">पोर्टलमा प्रवेश गर्नुहोस्</span>
+          </button>
+        </form>
+
+        <!-- Citizen Registration Form -->
+        <form id="register-form" class="p-hidden" novalidate>
+          <div class="p-form-grid">
+            <div class="p-field p-field-full">
+              <label class="p-label" for="reg-name"><span data-p-i18n="label_full_name">पूरा नाम</span> <span class="req">*</span></label>
+              <input type="text" id="reg-name" class="p-input" required placeholder="राम बहादुर दरै" />
+            </div>
+            <div class="p-field">
+              <label class="p-label" for="reg-email"><span data-p-i18n="label_email">इमेल ठेगाना</span> <span class="req">*</span></label>
+              <input type="email" id="reg-email" class="p-input" required autocomplete="email" placeholder="name@example.com" />
+            </div>
+            <div class="p-field">
+              <label class="p-label" for="reg-phone"><span data-p-i18n="label_phone">मोबाइल / फोन नं.</span> <span class="req">*</span></label>
+              <input type="tel" id="reg-phone" class="p-input" required placeholder="98XXXXXXXX" />
+            </div>
+            <div class="p-field p-field-full">
+              <label class="p-label" for="reg-password"><span data-p-i18n="label_password">पासवर्ड</span> <span class="req">*</span></label>
+              <input type="password" id="reg-password" class="p-input" required minlength="6" autocomplete="new-password" placeholder="कम्तिमा ६ अक्षर" />
+            </div>
+            <div class="p-field">
+              <label class="p-label" for="reg-ward"><span data-p-i18n="label_ward">वडा नं. (ऐच्छिक)</span></label>
+              <input type="text" id="reg-ward" class="p-input" placeholder="व्यास-१०" />
+            </div>
+            <div class="p-field">
+              <label class="p-label" for="reg-kitta"><span data-p-i18n="label_kitta">साविक कित्ता नं. (ऐच्छिक)</span></label>
+              <input type="text" id="reg-kitta" class="p-input" placeholder="उदा. १४५" />
+            </div>
+          </div>
+          <button type="submit" class="p-btn p-btn-primary p-btn-block p-mt-2" id="register-submit-btn">
+            <i class="fas fa-user-check"></i>
+            <span data-p-i18n="btn_register">नागरिक खाता दर्ता गर्नुहोस्</span>
+          </button>
+        </form>
+
+        <!-- Collapsible Demo Credentials Helper -->
+        <details class="demo-box">
+          <summary>
+            <span><i class="fas fa-key"></i> <span data-p-i18n="demo_creds_title">परीक्षण खाता विवरण (Demo Credentials)</span></span>
+            <i class="fas fa-chevron-down"></i>
+          </summary>
+          <div class="demo-box-content">
+            <div class="demo-cred-card">
+              <strong data-p-i18n="demo_admin_label">प्रशासक (Admin CMS)</strong>
+              <code>admin@baireni.gov.np</code>
+              <code>Admin@Baireni2083</code>
+              <button type="button" class="p-btn p-btn-outline p-btn-sm p-btn-block p-mt-1" data-fill-demo="admin">
+                <i class="fas fa-magic"></i> <span data-p-i18n="btn_fill">प्रयोग गर्नुहोस्</span>
+              </button>
+            </div>
+            <div class="demo-cred-card">
+              <strong data-p-i18n="demo_citizen_label">नागरिक (Citizen Portal)</strong>
+              <code>citizen@baireni.gov.np</code>
+              <code>Citizen@2083</code>
+              <button type="button" class="p-btn p-btn-outline p-btn-sm p-btn-block p-mt-1" data-fill-demo="citizen">
+                <i class="fas fa-magic"></i> <span data-p-i18n="btn_fill">प्रयोग गर्नुहोस्</span>
+              </button>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <div id="p-toast-container"></div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/portal.js"></script>
+</body>
+</html>

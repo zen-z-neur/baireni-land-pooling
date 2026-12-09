@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>फोटो ग्यालरी | बैरेनी जग्गा एकीकरण आयोजना - व्यास नगरपालिका, तनहुँ</title>
+    <meta name="description" content="बैरेनी जग्गा एकीकरण आयोजनाका मास्टरप्लान, सडक तथा पूर्वाधार निर्माण, समुदाय बैठक र स्थलगत तस्बिरहरूको फोटो ग्यालरी।">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body data-page="gallery">
+    <div id="site-header"></div>
+
+    <!-- Page Hero -->
+    <section class="page-hero" style="background: linear-gradient(135deg, rgba(12,38,59,0.9), rgba(26,82,118,0.92)), url('/images/baireni_aerial.jpg') center/cover;">
+        <div class="container">
+            <div class="page-hero-content">
+                <h1><i class="fas fa-images"></i> <span data-i18n="gallery.heroTitle">फोटो ग्यालरी</span></h1>
+                <div class="breadcrumb">
+                    <a href="/index.html" data-i18n="nav.home">गृहपृष्ठ</a>
+                    <i class="fas fa-chevron-right"></i>
+                    <span data-i18n="nav.gallery">फोटो ग्यालरी</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-section alt-bg">
+        <div class="container">
+            <!-- Gallery Filter Bar -->
+            <div class="filter-bar">
+                <div class="filter-pills" id="galleryFilterPills">
+                    <button type="button" class="filter-pill active" data-cat="all" data-i18n="common.all">सबै</button>
+                    <button type="button" class="filter-pill" data-cat="infrastructure">पूर्वाधार / Infrastructure</button>
+                    <button type="button" class="filter-pill" data-cat="site">आयोजना स्थल / Site Views</button>
+                    <button type="button" class="filter-pill" data-cat="community">समुदाय / Community</button>
+                    <button type="button" class="filter-pill" data-cat="maps">नक्सा / Maps</button>
+                </div>
+                <span class="badge-ongoing" id="galleryCount">...</span>
+            </div>
+
+            <!-- Dynamic Photo Grid -->
+            <div class="pure-photo-grid" id="galleryGrid">
+                <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> <span data-i18n="common.loading"></span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Fullscreen Lightbox -->
+    <div class="lightbox" id="galleryLightbox" role="dialog" aria-modal="true">
+        <button type="button" class="lightbox-close-btn" id="lightboxClose" aria-label="Close"><i class="fas fa-times"></i></button>
+        <button type="button" class="lightbox-arrow lightbox-arrow-left" id="lightboxPrev" aria-label="Previous"><i class="fas fa-chevron-left"></i></button>
+        <div class="lightbox-content-wrap">
+            <img src="" alt="" class="lightbox-img-el" id="lightboxImg">
+            <div class="lightbox-caption-bar">
+                <div id="lightboxCaption" style="font-weight:600; margin-bottom:6px;"></div>
+                <span class="badge-ongoing" id="lightboxCounter"></span>
+            </div>
+        </div>
+        <button type="button" class="lightbox-arrow lightbox-arrow-right" id="lightboxNext" aria-label="Next"><i class="fas fa-chevron-right"></i></button>
+    </div>
+
+    <div id="site-footer"></div>
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/pages-public.js"></script>
+</body>
+</html>

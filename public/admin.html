@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>प्रशासन प्यानल (Admin CMS) | बैरेनी जग्गा एकीकरण आयोजना</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/portal.css" />
+</head>
+<body class="admin-body" data-page="admin">
+  <div class="admin-overlay" id="admin-overlay"></div>
+
+  <div class="admin-shell">
+    <!-- Left Sidebar -->
+    <aside class="admin-sidebar" id="admin-sidebar">
+      <div class="admin-brand">
+        <img src="/images/nepal-emblem.svg" alt="Nepal Emblem" />
+        <div class="admin-brand-text">
+          <h1 data-a-i18n="brand_title">बैरेनी जग्गा एकीकरण</h1>
+          <span data-a-i18n="brand_sub">आधिकारिक प्रशासन प्यानल (CMS)</span>
+        </div>
+      </div>
+
+      <nav class="admin-nav" aria-label="Admin CMS Navigation">
+        <button type="button" class="admin-nav-btn active" data-admin-tab="overview">
+          <i class="fas fa-gauge-high"></i>
+          <span data-a-i18n="nav_overview">ड्यासबोर्ड सारांश</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="notices">
+          <i class="fas fa-bullhorn"></i>
+          <span data-a-i18n="nav_notices">सूचना तथा समाचार</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="documents">
+          <i class="fas fa-file-pdf"></i>
+          <span data-a-i18n="nav_documents">दस्तावेज तथा डाउनलोड</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="gallery">
+          <i class="fas fa-images"></i>
+          <span data-a-i18n="nav_gallery">फोटो ग्यालरी</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="project">
+          <i class="fas fa-database"></i>
+          <span data-a-i18n="nav_project">आयोजना तथ्याङ्क तथा विवरण</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="grievances">
+          <i class="fas fa-inbox"></i>
+          <span data-a-i18n="nav_grievances">गुनासो व्यवस्थापन</span>
+          <span class="admin-nav-badge p-hidden" id="nav-open-grievances-badge">0</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="users">
+          <i class="fas fa-users-cog"></i>
+          <span data-a-i18n="nav_users">प्रयोगकर्ता व्यवस्थापन</span>
+        </button>
+      </nav>
+
+      <div class="admin-sidebar-footer">
+        <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Logo" />
+        <div class="meta">
+          <strong id="admin-user-name">Admin</strong><br />
+          <span id="admin-user-email">admin@baireni.gov.np</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Admin Area -->
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="admin-topbar-left">
+          <button type="button" class="admin-menu-toggle" id="admin-menu-toggle" aria-label="Toggle Menu">
+            <i class="fas fa-bars"></i>
+          </button>
+          <h2 class="admin-page-heading" id="admin-page-heading" data-a-i18n="nav_overview">ड्यासबोर्ड सारांश</h2>
+        </div>
+
+        <div class="admin-topbar-right">
+          <button type="button" class="p-btn p-btn-outline p-btn-sm" id="admin-lang-toggle">
+            <i class="fas fa-globe"></i>
+            <span id="admin-lang-label">English</span>
+          </button>
+          <a href="/index.html" class="p-btn p-btn-outline p-btn-sm" target="_blank" rel="noopener">
+            <i class="fas fa-external-link-alt"></i>
+            <span data-a-i18n="btn_live_site">वेबसाइट हेर्नुहोस्</span>
+          </a>
+          <button type="button" class="p-btn p-btn-danger p-btn-sm" id="admin-logout-btn">
+            <i class="fas fa-sign-out-alt"></i>
+            <span data-a-i18n="btn_logout">लगआउट</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="admin-content">
+        <!-- 1. Dashboard Overview -->
+        <section class="admin-section" id="admin-sec-overview">
+          <div class="kpi-grid" id="admin-kpi-grid">
+            <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-bullhorn"></i></div><div><div class="kpi-value" id="kpi-notices">-</div><div class="kpi-label" data-a-i18n="kpi_notices">कुल सूचनाहरू</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon gold"><i class="fas fa-file-pdf"></i></div><div><div class="kpi-value" id="kpi-documents">-</div><div class="kpi-label" data-a-i18n="kpi_documents">दस्तावेजहरू</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-images"></i></div><div><div class="kpi-value" id="kpi-gallery">-</div><div class="kpi-label" data-a-i18n="kpi_gallery">ग्यालरी फोटो</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon red"><i class="fas fa-envelope-open-text"></i></div><div><div class="kpi-value" id="kpi-grievances">-</div><div class="kpi-label" data-a-i18n="kpi_open_grievances">विचाराधीन गुनासो</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon purple"><i class="fas fa-users"></i></div><div><div class="kpi-value" id="kpi-users">-</div><div class="kpi-label" data-a-i18n="kpi_users">कुल प्रयोगकर्ता</div></div></div>
+          </div>
+
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-clock"></i> <span data-a-i18n="recent_grievances">पछिल्ला विचाराधीन गुनासोहरू</span></h3>
+              <button type="button" class="p-btn p-btn-outline p-btn-sm" data-admin-jump="grievances">
+                <span data-a-i18n="btn_view_all">सबै हेर्नुहोस्</span> <i class="fas fa-arrow-right"></i>
+              </button>
+            </div>
+            <div class="p-card-body" id="overview-grievances-list">
+              <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Notices CRUD -->
+        <section class="admin-section p-hidden" id="admin-sec-notices">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-bullhorn"></i> <span data-a-i18n="nav_notices">सूचना तथा समाचार</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-notice">
+                <i class="fas fa-plus"></i> <span data-a-i18n="btn_add_notice">नयाँ सूचना थप्नुहोस्</span>
+              </button>
+            </div>
+            <div class="p-card-body">
+              <div class="p-table-wrap">
+                <table class="p-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th data-a-i18n="col_title">शीर्षक</th>
+                      <th data-a-i18n="col_category">वर्ग</th>
+                      <th data-a-i18n="col_date">मिति</th>
+                      <th data-a-i18n="col_flags">विशेषता</th>
+                      <th data-a-i18n="col_actions">कार्य</th>
+                    </tr>
+                  </thead>
+                  <tbody id="notices-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Documents Upload & CRUD -->
+        <section class="admin-section p-hidden" id="admin-sec-documents">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-file-pdf"></i> <span data-a-i18n="nav_documents">दस्तावेज तथा डाउनलोड</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-document">
+                <i class="fas fa-upload"></i> <span data-a-i18n="btn_upload_doc">नयाँ दस्तावेज अपलोड</span>
+              </button>
+            </div>
+            <div class="p-card-body">
+              <div class="p-table-wrap">
+                <table class="p-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th data-a-i18n="col_title">शीर्षक</th>
+                      <th data-a-i18n="col_category">वर्ग</th>
+                      <th data-a-i18n="col_file">फाइल</th>
+                      <th data-a-i18n="col_date">मिति</th>
+                      <th data-a-i18n="col_actions">कार्य</th>
+                    </tr>
+                  </thead>
+                  <tbody id="documents-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Photo Gallery Upload & CRUD -->
+        <section class="admin-section p-hidden" id="admin-sec-gallery">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-images"></i> <span data-a-i18n="nav_gallery">फोटो ग्यालरी</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-photo">
+                <i class="fas fa-cloud-upload-alt"></i> <span data-a-i18n="btn_upload_photo">नयाँ फोटो अपलोड</span>
+              </button>
+            </div>
+            <div class="p-card-body">
+              <div class="admin-gallery-grid" id="admin-gallery-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Project Data Editor -->
+        <section class="admin-section p-hidden" id="admin-sec-project">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-database"></i> <span data-a-i18n="nav_project">आयोजना तथ्याङ्क तथा विवरण</span></h3>
+            </div>
+            <div class="p-card-body">
+              <div class="subtabs" id="project-subtabs">
+                <button type="button" class="subtab-btn active" data-proj-tab="stats" data-a-i18n="proj_stats">प्रमुख तथ्याङ्क</button>
+                <button type="button" class="subtab-btn" data-proj-tab="land_use" data-a-i18n="proj_land_use">भू-उपयोग विवरण</button>
+                <button type="button" class="subtab-btn" data-proj-tab="progress" data-a-i18n="proj_progress">निर्माण प्रगति</button>
+                <button type="button" class="subtab-btn" data-proj-tab="workflow" data-a-i18n="proj_workflow">१४ चरण कार्यप्रवाह</button>
+                <button type="button" class="subtab-btn" data-proj-tab="committees" data-a-i18n="proj_committees">समिति तथा सदस्यहरू</button>
+                <button type="button" class="subtab-btn" data-proj-tab="settings" data-a-i18n="proj_settings">साइट सेटिङ</button>
+              </div>
+              <div id="project-subtab-content"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Grievances Inbox -->
+        <section class="admin-section p-hidden" id="admin-sec-grievances">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-inbox"></i> <span data-a-i18n="nav_grievances">गुनासो व्यवस्थापन</span></h3>
+              <div class="p-flex">
+                <select id="grievance-status-filter" class="p-select" style="width:auto; min-width:170px;">
+                  <option value="" data-a-i18n="filter_all">सबै अवस्था (All)</option>
+                  <option value="pending" data-a-i18n="status_pending">विचाराधीन (Pending)</option>
+                  <option value="in_review" data-a-i18n="status_in_review">प्रक्रियामा (In Review)</option>
+                  <option value="resolved" data-a-i18n="status_resolved">समाधान भयो (Resolved)</option>
+                  <option value="closed" data-a-i18n="status_closed">बन्द गरियो (Closed)</option>
+                </select>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-refresh-grievances">
+                  <i class="fas fa-rotate"></i>
+                </button>
+              </div>
+            </div>
+            <div class="p-card-body">
+              <div class="p-table-wrap">
+                <table class="p-table">
+                  <thead>
+                    <tr>
+                      <th data-a-i18n="col_ticket">टिकट नं.</th>
+                      <th data-a-i18n="col_submitter">निवेदक</th>
+                      <th data-a-i18n="col_subject">विषय</th>
+                      <th data-a-i18n="col_status">अवस्था</th>
+                      <th data-a-i18n="col_date">मिति</th>
+                      <th data-a-i18n="col_actions">कार्य</th>
+                    </tr>
+                  </thead>
+                  <tbody id="grievances-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Users & Roles -->
+        <section class="admin-section p-hidden" id="admin-sec-users">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-users-cog"></i> <span data-a-i18n="nav_users">प्रयोगकर्ता व्यवस्थापन</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-user">
+                <i class="fas fa-user-plus"></i> <span data-a-i18n="btn_add_user">नयाँ प्रयोगकर्ता थप्नुहोस्</span>
+              </button>
+            </div>
+            <div class="p-card-body">
+              <div class="p-table-wrap">
+                <table class="p-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th data-a-i18n="col_name">नाम</th>
+                      <th data-a-i18n="col_email">इमेल / फोन</th>
+                      <th data-a-i18n="col_ward_kitta">वडा / कित्ता</th>
+                      <th data-a-i18n="col_role">भूमिका</th>
+                      <th data-a-i18n="col_status">अवस्था</th>
+                      <th data-a-i18n="col_actions">कार्य</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Shared Modal -->
+  <div class="p-modal-backdrop p-hidden" id="admin-modal-backdrop">
+    <div class="p-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+      <div class="p-modal-header">
+        <h3 id="admin-modal-title">Modal</h3>
+        <button type="button" class="p-modal-close" id="admin-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="p-modal-body" id="admin-modal-body"></div>
+      <div class="p-modal-footer" id="admin-modal-footer"></div>
+    </div>
+  </div>
+
+  <div id="p-toast-container"></div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

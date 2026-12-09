@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>नागरिक पोर्टल | बैरेनी जग्गा एकीकरण आयोजना</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/portal.css" />
+</head>
+<body data-page="portal">
+  <div id="site-header"></div>
+
+  <main class="portal-page-bg">
+    <div class="container">
+      <div class="portal-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="portal-sidebar">
+          <div class="portal-user-card">
+            <div class="portal-avatar" id="portal-avatar">ना</div>
+            <div class="portal-user-name" id="portal-user-name">...</div>
+            <div class="portal-user-meta" id="portal-user-email">...</div>
+            <div class="portal-user-meta p-mt-1" id="portal-user-ward-kitta"></div>
+          </div>
+          <nav class="portal-nav" aria-label="Citizen Portal Navigation">
+            <button type="button" class="portal-nav-btn active" data-portal-tab="overview">
+              <i class="fas fa-home"></i>
+              <span data-p-i18n="ptab_overview">सारांश तथा सूचना</span>
+            </button>
+            <button type="button" class="portal-nav-btn" data-portal-tab="plot">
+              <i class="fas fa-map-marked-alt"></i>
+              <span data-p-i18n="ptab_plot">कित्ता तथा लालपुर्जा विवरण</span>
+            </button>
+            <button type="button" class="portal-nav-btn" data-portal-tab="grievances">
+              <i class="fas fa-comments"></i>
+              <span data-p-i18n="ptab_grievances">गुनासो तथा सुझाव</span>
+            </button>
+            <button type="button" class="portal-nav-btn" data-portal-tab="bookmarks">
+              <i class="fas fa-bookmark"></i>
+              <span data-p-i18n="ptab_bookmarks">सुरक्षित सूचना तथा प्रोफाइल</span>
+            </button>
+            <div class="portal-nav-divider"></div>
+            <a href="/admin.html" class="portal-nav-btn p-hidden" id="portal-admin-link">
+              <i class="fas fa-user-shield"></i>
+              <span data-p-i18n="nav_admin_cms">प्रशासन प्यानल (Admin CMS)</span>
+            </a>
+            <button type="button" class="portal-nav-btn logout-btn" id="portal-logout-btn">
+              <i class="fas fa-sign-out-alt"></i>
+              <span data-p-i18n="btn_logout">लगआउट</span>
+            </button>
+          </nav>
+        </aside>
+
+        <!-- Main Portal Sections -->
+        <section class="portal-main">
+          <!-- 1. Overview & Notifications -->
+          <div class="portal-section" id="section-overview">
+            <div class="portal-welcome">
+              <div>
+                <h2><span data-p-i18n="welcome_greeting">नमस्कार,</span> <span id="welcome-name">...</span>!</h2>
+                <p data-p-i18n="welcome_sub">बैरेनी जग्गा एकीकरण आयोजनाको आधिकारिक जग्गाधनी तथा नागरिक सेवा पोर्टल</p>
+              </div>
+              <button type="button" class="p-btn p-btn-secondary" data-portal-jump="grievances">
+                <i class="fas fa-plus-circle"></i>
+                <span data-p-i18n="btn_new_grievance">नयाँ गुनासो दर्ता</span>
+              </button>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-icon blue"><i class="fas fa-ticket-alt"></i></div>
+                <div>
+                  <div class="kpi-value" id="kpi-my-grievances">0</div>
+                  <div class="kpi-label" data-p-i18n="kpi_my_grievances">मेरा कुल गुनासोहरू</div>
+                </div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-icon green"><i class="fas fa-reply-all"></i></div>
+                <div>
+                  <div class="kpi-value" id="kpi-replied-grievances">0</div>
+                  <div class="kpi-label" data-p-i18n="kpi_replied_grievances">जवाफ प्राप्त गुनासो</div>
+                </div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-icon gold"><i class="fas fa-bookmark"></i></div>
+                <div>
+                  <div class="kpi-value" id="kpi-saved-items">0</div>
+                  <div class="kpi-label" data-p-i18n="kpi_saved_items">सुरक्षित सूचना/दस्तावेज</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-bell"></i> <span data-p-i18n="recent_activity_title">पछिल्ला आधिकारिक जवाफ तथा गतिविधि</span></h3>
+              </div>
+              <div class="p-card-body" id="overview-activity-feed">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Plot & Lalpurja Status Lookup (SKELETON ONLY — COMING SOON) -->
+          <div class="portal-section p-hidden" id="section-plot">
+            <div class="coming-soon-banner">
+              <div class="coming-soon-icon"><i class="fas fa-clock"></i></div>
+              <div>
+                <h3 data-p-i18n="plot_cs_title">शीघ्र आउँदैछ (Coming Soon) — डिजिटल कित्ता तथा लालपुर्जा विवरण सेवा</h3>
+                <p data-p-i18n="plot_cs_desc">नापी तथा मालपोत डिजिटल एकीकरण पश्चात उपलब्ध हुनेछ। हाल यो सेवाको पूर्वावलोकन (Preview) मात्र देखाइएको छ। विस्तृत जानकारीको लागि आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।</p>
+              </div>
+            </div>
+
+            <div class="p-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-search-location"></i> <span data-p-i18n="plot_lookup_heading">साविक कित्ता तथा नयाँ घडेरी खोजी (पूर्वावलोकन)</span></h3>
+                <span class="p-badge p-badge-gold"><i class="fas fa-hourglass-half"></i> <span data-p-i18n="badge_coming_soon">शीघ्र आउँदैछ / Coming Soon</span></span>
+              </div>
+              <div class="p-card-body">
+                <div class="skeleton-preview-box">
+                  <span class="skeleton-tag" data-p-i18n="preview_only">PREVIEW ONLY</span>
+                  <div class="p-form-grid-3">
+                    <div class="p-field">
+                      <label class="p-label" data-p-i18n="plot_sabik_kitta">साविक कित्ता नं. (Sabik Kitta No.)</label>
+                      <input type="text" class="p-input" disabled placeholder="उदा. १४५" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" data-p-i18n="plot_map_sheet">नक्सा सिट नं. (Map Sheet No.)</label>
+                      <input type="text" class="p-input" disabled placeholder="उदा. ०३२-०९८०" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" data-p-i18n="plot_owner_name">जग्गाधनीको नाम (Landowner Name)</label>
+                      <input type="text" class="p-input" disabled placeholder="जग्गाधनीको पूरा नाम" />
+                    </div>
+                  </div>
+                  <div class="p-mt-2">
+                    <button type="button" class="p-btn p-btn-primary" disabled>
+                      <i class="fas fa-search"></i> <span data-p-i18n="plot_search_btn">कित्ता विवरण खोज्नुहोस् (शीघ्र उपलब्ध)</span>
+                    </button>
+                  </div>
+
+                  <div class="lalpurja-timeline">
+                    <div class="timeline-stage">
+                      <div class="stage-num">१</div>
+                      <h4 data-p-i18n="stage_1">जग्गा योगदान</h4>
+                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
+                      <div class="skeleton-line"></div>
+                    </div>
+                    <div class="timeline-stage">
+                      <div class="stage-num">२</div>
+                      <h4 data-p-i18n="stage_2">नयाँ घडेरी बाँडफाँड</h4>
+                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
+                      <div class="skeleton-line"></div>
+                    </div>
+                    <div class="timeline-stage">
+                      <div class="stage-num">३</div>
+                      <h4 data-p-i18n="stage_3">नापी प्रमाणीकरण</h4>
+                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
+                      <div class="skeleton-line"></div>
+                    </div>
+                    <div class="timeline-stage">
+                      <div class="stage-num">४</div>
+                      <h4 data-p-i18n="stage_4">लालपुर्जा वितरण</h4>
+                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
+                      <div class="skeleton-line"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Grievances & Suggestions (100% WORKING) -->
+          <div class="portal-section p-hidden" id="section-grievances">
+            <!-- Quick Ticket Tracker -->
+            <div class="p-card p-mb-3">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-search"></i> <span data-p-i18n="track_title">टिकट नं. बाट गुनासो अवस्था खोज्नुहोस्</span></h3>
+              </div>
+              <div class="p-card-body">
+                <form id="portal-track-form" class="p-flex" style="flex-wrap:wrap;">
+                  <input type="text" id="portal-track-input" class="p-input" style="flex:1; min-width:220px;" placeholder="BLP-2083-0001" required />
+                  <button type="submit" class="p-btn p-btn-primary">
+                    <i class="fas fa-search"></i> <span data-p-i18n="btn_track">खोज्नुहोस्</span>
+                  </button>
+                </form>
+                <div id="portal-track-result" class="p-mt-2 p-hidden"></div>
+              </div>
+            </div>
+
+            <!-- Submit New Grievance -->
+            <div class="p-card p-mb-3">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-pen-to-square"></i> <span data-p-i18n="grievance_form_title">नयाँ गुनासो वा सुझाव दर्ता गर्नुहोस्</span></h3>
+              </div>
+              <div class="p-card-body">
+                <div id="grievance-form-alert" class="p-alert p-hidden"></div>
+                <form id="portal-grievance-form">
+                  <div class="p-form-grid">
+                    <div class="p-field">
+                      <label class="p-label" for="g-full-name"><span data-p-i18n="label_full_name">पूरा नाम</span> <span class="req">*</span></label>
+                      <input type="text" id="g-full-name" class="p-input" required />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="g-phone"><span data-p-i18n="label_phone">मोबाइल / फोन नं.</span> <span class="req">*</span></label>
+                      <input type="tel" id="g-phone" class="p-input" required />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="g-email"><span data-p-i18n="label_email">इमेल ठेगाना</span></label>
+                      <input type="email" id="g-email" class="p-input" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="g-category"><span data-p-i18n="label_category">वर्ग / विषय क्षेत्र</span> <span class="req">*</span></label>
+                      <select id="g-category" class="p-select" required>
+                        <option value="land_pooling" data-p-i18n="cat_land_pooling">जग्गा एकीकरण तथा घडेरी</option>
+                        <option value="infrastructure" data-p-i18n="cat_infrastructure">सडक, नाली तथा पूर्वाधार</option>
+                        <option value="survey" data-p-i18n="cat_survey">नापी तथा सिमाना</option>
+                        <option value="suggestion" data-p-i18n="cat_suggestion">सुझाव तथा परामर्श</option>
+                        <option value="general" data-p-i18n="cat_general">अन्य / सामान्य गुनासो</option>
+                      </select>
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="g-ward"><span data-p-i18n="label_ward">वडा नं.</span></label>
+                      <input type="text" id="g-ward" class="p-input" placeholder="व्यास-१०" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="g-kitta"><span data-p-i18n="label_kitta">कित्ता नं.</span></label>
+                      <input type="text" id="g-kitta" class="p-input" placeholder="उदा. १४५" />
+                    </div>
+                    <div class="p-field p-field-full">
+                      <label class="p-label" for="g-subject"><span data-p-i18n="label_subject">विषय</span> <span class="req">*</span></label>
+                      <input type="text" id="g-subject" class="p-input" required />
+                    </div>
+                    <div class="p-field p-field-full">
+                      <label class="p-label" for="g-message"><span data-p-i18n="label_message">विस्तृत विवरण</span> <span class="req">*</span></label>
+                      <textarea id="g-message" class="p-textarea" required></textarea>
+                    </div>
+                  </div>
+                  <div class="p-mt-2">
+                    <button type="submit" class="p-btn p-btn-primary" id="g-submit-btn">
+                      <i class="fas fa-paper-plane"></i> <span data-p-i18n="btn_submit_grievance">गुनासो दर्ता गर्नुहोस्</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- My Submitted Grievances -->
+            <div class="p-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-list-check"></i> <span data-p-i18n="my_grievances_title">मेरा दर्ता गरिएका गुनासो तथा जवाफहरू</span></h3>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" id="refresh-grievances-btn">
+                  <i class="fas fa-rotate"></i> <span data-p-i18n="btn_refresh">ताजा गर्नुहोस्</span>
+                </button>
+              </div>
+              <div class="p-card-body" id="my-grievances-list">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Saved Bookmarks & Profile -->
+          <div class="portal-section p-hidden" id="section-bookmarks">
+            <div class="p-card p-mb-3">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-bookmark"></i> <span data-p-i18n="bookmarks_title">सुरक्षित सूचना तथा दस्तावेजहरू (Bookmarks)</span></h3>
+              </div>
+              <div class="p-card-body" id="bookmarks-list">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+
+            <div class="p-form-grid">
+              <!-- Update Profile -->
+              <div class="p-card">
+                <div class="p-card-header">
+                  <h3 class="p-card-title"><i class="fas fa-user-edit"></i> <span data-p-i18n="profile_update_title">प्रोफाइल अद्यावधिक</span></h3>
+                </div>
+                <div class="p-card-body">
+                  <form id="profile-update-form">
+                    <div class="p-field">
+                      <label class="p-label" for="prof-name" data-p-i18n="label_full_name">पूरा नाम</label>
+                      <input type="text" id="prof-name" class="p-input" required />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="prof-phone" data-p-i18n="label_phone">मोबाइल / फोन नं.</label>
+                      <input type="tel" id="prof-phone" class="p-input" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="prof-ward" data-p-i18n="label_ward">वडा नं.</label>
+                      <input type="text" id="prof-ward" class="p-input" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="prof-kitta" data-p-i18n="label_kitta">साविक कित्ता नं.</label>
+                      <input type="text" id="prof-kitta" class="p-input" />
+                    </div>
+                    <button type="submit" class="p-btn p-btn-primary p-mt-1">
+                      <i class="fas fa-save"></i> <span data-p-i18n="btn_save_profile">प्रोफाइल सुरक्षित गर्नुहोस्</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Change Password -->
+              <div class="p-card">
+                <div class="p-card-header">
+                  <h3 class="p-card-title"><i class="fas fa-shield-alt"></i> <span data-p-i18n="password_change_title">पासवर्ड परिवर्तन</span></h3>
+                </div>
+                <div class="p-card-body">
+                  <form id="password-change-form">
+                    <div class="p-field">
+                      <label class="p-label" for="pwd-current" data-p-i18n="label_current_pwd">हालको पासवर्ड</label>
+                      <input type="password" id="pwd-current" class="p-input" required />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="pwd-new" data-p-i18n="label_new_pwd">नयाँ पासवर्ड</label>
+                      <input type="password" id="pwd-new" class="p-input" required minlength="6" />
+                    </div>
+                    <div class="p-field">
+                      <label class="p-label" for="pwd-confirm" data-p-i18n="label_confirm_pwd">नयाँ पासवर्ड पुष्टि गर्नुहोस्</label>
+                      <input type="password" id="pwd-confirm" class="p-input" required minlength="6" />
+                    </div>
+                    <button type="submit" class="p-btn p-btn-secondary p-mt-1">
+                      <i class="fas fa-key"></i> <span data-p-i18n="btn_change_pwd">पासवर्ड परिवर्तन गर्नुहोस्</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <div id="p-toast-container"></div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/portal.js"></script>
+</body>
+</html>

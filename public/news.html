@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>सूचना तथा समाचार | बैरेनी जग्गा एकीकरण आयोजना - व्यास नगरपालिका, तनहुँ</title>
+    <meta name="description" content="बैरेनी जग्गा एकीकरण आयोजनाका आधिकारिक सूचना, निर्णय, राजपत्र, ठेक्का सूचना तथा समाचारहरू।">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body data-page="news">
+    <div id="site-header"></div>
+
+    <!-- Page Hero -->
+    <section class="page-hero" style="background: linear-gradient(135deg, rgba(12,38,59,0.9), rgba(26,82,118,0.92)), url('/images/baireni_aerial.jpg') center/cover;">
+        <div class="container">
+            <div class="page-hero-content">
+                <h1><i class="fas fa-newspaper"></i> <span data-i18n="news.heroTitle">आधिकारिक सूचना, निर्णय तथा समाचार</span></h1>
+                <div class="breadcrumb">
+                    <a href="/index.html" data-i18n="nav.home">गृहपृष्ठ</a>
+                    <i class="fas fa-chevron-right"></i>
+                    <span data-i18n="nav.news">सूचना तथा समाचार</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-section alt-bg">
+        <div class="container">
+            <!-- Filter & Search Bar -->
+            <div class="filter-bar">
+                <div class="filter-pills" id="newsFilterPills">
+                    <button type="button" class="filter-pill active" data-cat="all" data-i18n="common.all">सबै</button>
+                    <button type="button" class="filter-pill" data-cat="notice">सूचना / Notices</button>
+                    <button type="button" class="filter-pill" data-cat="decision">निर्णय / Decisions</button>
+                    <button type="button" class="filter-pill" data-cat="procurement">खरिद / Procurement</button>
+                    <button type="button" class="filter-pill" data-cat="news">समाचार / News</button>
+                </div>
+                <div class="search-input-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="newsSearchInput" data-i18n-placeholder="common.search" placeholder="खोज्नुहोस्...">
+                </div>
+            </div>
+
+            <!-- Dynamic Notices Grid -->
+            <div class="news-grid" id="newsGrid">
+                <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> <span data-i18n="common.loading"></span></div>
+            </div>
+        </div>
+    </section>
+
+    <div id="site-footer"></div>
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/pages-public.js"></script>
+</body>
+</html>

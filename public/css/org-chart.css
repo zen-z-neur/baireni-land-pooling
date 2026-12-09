@@ -1,0 +1,479 @@
+/* ============================================================================
+   Interactive Government Organizational Chart (आयोजनाको संगठनात्मक संरचना)
+   Matches official Baireni Land Pooling Project Organogram
+   ============================================================================ */
+
+.org-chart-wrapper {
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 32px 24px 36px;
+    margin-bottom: 36px;
+    overflow-x: auto;
+}
+
+.org-chart-heading {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.org-chart-heading h3 {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--primary-dark);
+    display: inline-block;
+    border-bottom: 3px solid var(--secondary);
+    padding-bottom: 6px;
+}
+
+.org-chart-heading p {
+    font-size: 13.5px;
+    color: var(--text-light);
+    margin-top: 8px;
+}
+
+.org-canvas {
+    min-width: 920px;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Base Node Style */
+.org-node {
+    border-radius: 10px;
+    padding: 13px 20px;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.38;
+    position: relative;
+    transition: all 0.25s ease;
+    box-shadow: 0 5px 15px rgba(13, 38, 59, 0.14);
+    border: 2px solid transparent;
+}
+
+.org-node.clickable {
+    cursor: pointer;
+}
+
+.org-node.clickable:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(13, 38, 59, 0.24);
+}
+
+.org-node.clickable::after {
+    content: '\f0d7';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+.org-node-title {
+    font-size: 15px;
+    display: block;
+}
+
+.org-node-sub {
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.88;
+    display: block;
+    margin-top: 2px;
+}
+
+/* Node Color Variants matching official chart */
+.org-node-navy {
+    background: linear-gradient(135deg, #1a5276 0%, #103b57 100%);
+    color: #ffffff;
+    border-color: #2980b9;
+}
+
+.org-node-navy-top {
+    background: linear-gradient(135deg, #154360 0%, #0c2c42 100%);
+    color: #ffffff;
+    border-color: var(--secondary);
+    min-width: 340px;
+    padding: 15px 28px;
+}
+
+.org-node-piu {
+    background: linear-gradient(135deg, #c0392b 0%, #991b1b 100%);
+    color: #ffffff;
+    border-color: #f59e0b;
+    min-width: 340px;
+    padding: 16px 28px;
+    box-shadow: 0 8px 24px rgba(192, 57, 43, 0.32);
+}
+
+.org-node-piu .org-node-title {
+    font-size: 17.5px;
+    letter-spacing: 0.2px;
+}
+
+.org-node-brown {
+    background: linear-gradient(135deg, #8b4513 0%, #6b3410 100%);
+    color: #ffffff;
+    border-color: #b45309;
+}
+
+.org-node-green {
+    background: linear-gradient(135deg, #1e6b3a 0%, #14532d 100%);
+    color: #ffffff;
+    border-color: #2ecc71;
+}
+
+/* Vertical Connector Arrows */
+.org-v-arrow {
+    width: 2.5px;
+    height: 30px;
+    background: #1e293b;
+    position: relative;
+    margin: 0 auto;
+}
+
+.org-v-arrow::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid #1e293b;
+}
+
+.org-v-arrow.tall {
+    height: 42px;
+}
+
+/* Middle 3-Column Grid (Coordinated Agencies | Core Spine | Users' Committee & Sub-committees) */
+.org-mid-grid {
+    display: grid;
+    grid-template-columns: 270px 1fr 305px;
+    gap: 14px;
+    width: 100%;
+    align-items: start;
+}
+
+/* Left Panel: Coordinated Agencies & NSET */
+.org-left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.org-agency-panel {
+    background: linear-gradient(160deg, #8b4513 0%, #632f0c 100%);
+    color: #fff;
+    border-radius: 10px;
+    padding: 14px 16px;
+    border: 2px solid #b45309;
+    box-shadow: 0 5px 16px rgba(107, 52, 16, 0.22);
+    text-align: left;
+}
+
+.org-agency-panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fde68a;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+}
+
+.org-agency-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.2px;
+    line-height: 1.45;
+}
+
+.org-agency-list li {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+}
+
+.org-agency-list li::before {
+    content: '•';
+    color: #fde68a;
+    font-weight: 700;
+}
+
+.org-nset-box {
+    background: linear-gradient(160deg, #8b4513 0%, #632f0c 100%);
+    color: #fff;
+    border-radius: 10px;
+    padding: 13px 15px;
+    border: 2px solid #b45309;
+    box-shadow: 0 5px 14px rgba(107, 52, 16, 0.2);
+    text-align: left;
+}
+
+.org-nset-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fde68a;
+    margin-bottom: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.org-nset-name {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+/* Center Spine Column */
+.org-center-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+}
+
+.org-spine-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.org-h-connector-left,
+.org-h-connector-right {
+    height: 2.5px;
+    background: #1e293b;
+    flex: 1;
+    min-width: 16px;
+    position: relative;
+}
+
+.org-h-connector-left::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-right: 7px solid #1e293b;
+}
+
+.org-h-connector-left::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 7px solid #1e293b;
+}
+
+.org-h-connector-right::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-right: 7px solid #1e293b;
+}
+
+.org-h-connector-right::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 7px solid #1e293b;
+}
+
+/* Right Panel: Users' Committee + Sub-Committees */
+.org-right-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 76px;
+}
+
+.org-users-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.org-users-node {
+    min-width: 112px;
+    padding: 14px 12px;
+}
+
+.org-sub-branch {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-left: 12px;
+    border-left: 2.5px solid #1e293b;
+    position: relative;
+}
+
+.org-sub-branch-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    text-decoration: underline;
+    margin-bottom: 2px;
+}
+
+.org-sub-node {
+    padding: 9px 12px;
+    font-size: 12.5px;
+    text-align: left;
+    position: relative;
+}
+
+.org-sub-node::before {
+    content: '';
+    position: absolute;
+    left: -14px;
+    top: 50%;
+    width: 12px;
+    height: 2px;
+    background: #1e293b;
+}
+
+.org-piu-users-note {
+    margin-top: 14px;
+    font-size: 11.5px;
+    color: var(--text-light);
+    background: #f8fafc;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Bottom PIU Technical & Admin Team Tree */
+.org-chief-wrap {
+    margin-top: 0;
+}
+
+.org-chief-node {
+    min-width: 240px;
+    padding: 12px 24px;
+}
+
+.org-staff-branch {
+    width: 100%;
+    position: relative;
+    padding-top: 22px;
+}
+
+.org-staff-branch::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2.5px;
+    height: 22px;
+    background: #1e293b;
+    transform: translateX(-50%);
+}
+
+.org-staff-rail {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    position: relative;
+    padding-top: 18px;
+}
+
+.org-staff-rail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 7%;
+    right: 7%;
+    height: 2.5px;
+    background: #1e293b;
+}
+
+.org-staff-item {
+    position: relative;
+}
+
+.org-staff-item::before {
+    content: '';
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    width: 2.5px;
+    height: 18px;
+    background: #1e293b;
+    transform: translateX(-50%);
+}
+
+.org-staff-node {
+    padding: 10px 8px;
+    font-size: 12.5px;
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Highlight pulse when scrolling to committee table */
+.committee-card-highlight {
+    animation: highlightRing 1.8s ease;
+}
+
+@keyframes highlightRing {
+    0% { box-shadow: 0 0 0 0 rgba(212, 172, 13, 0.75); border-color: var(--secondary); }
+    40% { box-shadow: 0 0 0 10px rgba(212, 172, 13, 0.2); border-color: var(--secondary); }
+    100% { box-shadow: var(--shadow); border-color: var(--border); }
+}
+
+.org-legend {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--text-medium);
+}
+
+.org-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.org-legend-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    display: inline-block;
+}
