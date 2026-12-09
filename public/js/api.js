@@ -381,7 +381,7 @@
             <nav class="main-nav" id="mainNav">
                 <div class="container">
                     <button class="nav-toggle" id="navToggle" aria-label="Toggle Navigation">
-                        <i class="fas fa-bars"></i> <span>${escapeHtml(I18N.t('nav.menu'))}</span>
+                        <i class="fas fa-bars"></i>
                     </button>
                     <ul class="nav-menu" id="navMenu">
                         ${navItems.map(item => `
