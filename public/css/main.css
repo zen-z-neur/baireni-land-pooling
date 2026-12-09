@@ -519,12 +519,12 @@ ul {
 
 .hero-content p {
     color: var(--text-dark);
-    font-size: 18.5px;
-    font-weight: 500;
+    font-size: 19.5px;
+    font-weight: 600;
     margin-bottom: 24px;
-    line-height: 1.68;
+    line-height: 1.65;
     max-width: 720px;
-    text-shadow: 0 1px 10px rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 10px rgba(255, 255, 255, 0.94);
 }
 
 .hero-buttons {

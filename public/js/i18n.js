@@ -53,8 +53,8 @@
 
             // Home Page
             'home.heroBadge': 'गण्डकी प्रदेशकै पहिलो स्थानीय तह स्तरीय आयोजना',
-            'home.heroTitle': 'दिगो र व्यवस्थित शहरी विकास तर्फ व्यास नगरपालिकाको ऐतिहासिक प्रयोग',
-            'home.heroDesc': 'तनहुँको सदरमुकाम दमौली (भोर्लेटार चोक) बाट उत्तरतर्फ करिब ४ कि.मी. व्यास मार्गमा अवस्थित बैरेनी (व्यास-१०) मा २६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.) क्षेत्रफलमा ३४७ साबिक कित्ताबाट २३१ परिवारका लागि आधुनिक पूर्वाधारयुक्त, समावेशी र योजनाबद्ध नमुना बस्ती निर्माण।',
+            'home.heroTitle': 'दिगो, सुरक्षित, समावेशी र व्यवस्थित शहरी विकासतर्फ व्यास नगरपालिकाको प्रयोग',
+            'home.heroDesc': 'व्यास नगरपालिका–१०, बैरेनी — दमौली भोर्लेटार चोकबाट व्यास मार्गमा करिब ४ कि.मी.को दुरीमा अवस्थित।',
             'home.btnDetails': 'आयोजनाको पूर्ण विवरण',
             'home.btnSatellite': 'गुगल स्याटेलाइट नक्सा',
             'home.btnLocation': 'प्रत्यक्ष लोकेसन',
@@ -243,8 +243,8 @@
 
             // Home Page
             'home.heroBadge': 'First Municipality-Led Land Pooling Project in Gandaki Province',
-            'home.heroTitle': 'Vyas Municipality’s Historic Initiative Toward Sustainable & Planned Urban Development',
-            'home.heroDesc': 'Developing an inclusive, modern, infrastructure-ready planned settlement across 262-9-1-0 Ropani (133,582.21 sq.m.) in Baireni (Vyas-10) for 231 beneficiary families from 347 original parcels, 4 km north of Damauli along Vyas Marga.',
+            'home.heroTitle': 'Vyas Municipality’s Initiative Toward Sustainable, Safe & Planned Urban Development',
+            'home.heroDesc': 'Baireni, Vyas Municipality–10, Tanahun — approx. 4 km north of Damauli (Bhorletar Chowk) along Vyas Marg.',
             'home.btnDetails': 'Full Project Overview',
             'home.btnSatellite': 'Google Satellite Map',
             'home.btnLocation': 'Live GPS Location',
