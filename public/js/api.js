@@ -6,6 +6,7 @@
 (function () {
     const USER_CACHE_KEY = 'baireni_user_cache_v1';
     const BOOTSTRAP_CACHE_KEY = 'baireni_bootstrap_cache_v1';
+    const FLASH_TOAST_KEY = 'baireni_flash_toast_v1';
     const BOOTSTRAP_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
     function readSessionJson(key) {
@@ -37,6 +38,7 @@
     let bootstrapFetchedAt = storedBootstrapWrap ? (storedBootstrapWrap.ts || 0) : 0;
     let bookmarkKeys = new Set();
     let currentActivePage = '';
+    let isLoggingOut = false;
 
     function setCachedUser(user) {
         cachedUser = user || null;
@@ -100,19 +102,34 @@
         return cachedUser;
     }
 
+    function consumeFlashToast() {
+        try {
+            const raw = sessionStorage.getItem(FLASH_TOAST_KEY);
+            if (!raw) return;
+            sessionStorage.removeItem(FLASH_TOAST_KEY);
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.message) {
+                toast(parsed.message, parsed.type || 'info');
+            }
+        } catch (_) {}
+    }
+
     async function logout() {
+        if (isLoggingOut) return;
+        isLoggingOut = true;
         try {
             await request('/api/auth/logout', { method: 'POST' });
         } catch (_) {}
         clearUserCache();
         bookmarkKeys.clear();
-        toast(window.I18N.getLang() === 'ne' ? 'सफलतापूर्वक लगआउट भयो।' : 'Signed out successfully.', 'info');
-        const path = window.location.pathname;
-        if (path.includes('portal.html') || path.includes('admin.html')) {
-            window.location.href = '/index.html';
-        } else {
-            renderHeader(currentActivePage);
-        }
+        const msg = window.I18N && window.I18N.getLang() === 'ne'
+            ? 'सफलतापूर्वक लगआउट भयो।'
+            : 'Signed out successfully.';
+        try {
+            sessionStorage.setItem(FLASH_TOAST_KEY, JSON.stringify({ message: msg, type: 'info' }));
+        } catch (_) {}
+        toast(msg, 'info');
+        window.location.replace('/');
     }
 
     async function getBootstrap(force = false) {
@@ -512,6 +529,7 @@
         renderHeader(currentActivePage);
         renderFooter();
         ensureBackToTop();
+        consumeFlashToast();
         if (window.I18N) window.I18N.applyDom(document);
 
         // Fetch auth state + bootstrap in parallel; patch header in-place (zero flicker)
@@ -519,6 +537,12 @@
         renderHeader(currentActivePage);
         renderFooter();
         return { user: cachedUser, bootstrap: cachedBootstrap };
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', consumeFlashToast, { once: true });
+    } else {
+        consumeFlashToast();
     }
 
     // Re-render header & footer whenever language toggles
