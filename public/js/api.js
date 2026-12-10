@@ -129,7 +129,7 @@
             sessionStorage.setItem(FLASH_TOAST_KEY, JSON.stringify({ message: msg, type: 'info' }));
         } catch (_) {}
         toast(msg, 'info');
-        window.location.replace('/');
+        window.location.replace('/login.html');
     }
 
     async function getBootstrap(force = false) {
