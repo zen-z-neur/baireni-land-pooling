@@ -316,18 +316,34 @@
   }
 
   /* ==================== LOGIN & REGISTER PAGE ==================== */
-  async function initLoginPage() {
-    if (window.API) await window.API.renderLayout('login');
-    applyPortalI18n();
+  function resolvePostLoginUrl(user, nextUrl) {
+    const isAdmin = Boolean(user && user.role === 'admin');
+    let candidate = '';
+    if (nextUrl && typeof nextUrl === 'string' && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) {
+      candidate = nextUrl;
+    }
+    if (candidate) {
+      const lower = candidate.toLowerCase();
+      if (lower.includes('/login')) candidate = '';
+      if (!isAdmin && lower.includes('/admin')) candidate = '';
+    }
+    if (candidate) return candidate;
+    return isAdmin ? '/admin.html' : '/portal.html';
+  }
 
-    // Redirect if already authenticated
-    const existing = window.API ? await window.API.getUser(true) : null;
+  async function initLoginPage() {
     const params = new URLSearchParams(window.location.search);
     const nextUrl = params.get('next');
+
+    // Redirect immediately if already authenticated (never send citizens back to /admin.html)
+    const existing = window.API ? await window.API.getUser(true) : null;
     if (existing) {
-      window.location.href = existing.role === 'admin' ? '/admin.html' : (nextUrl && nextUrl.startsWith('/') ? nextUrl : '/portal.html');
+      window.location.replace(resolvePostLoginUrl(existing, nextUrl));
       return;
     }
+
+    if (window.API) await window.API.renderLayout('login');
+    applyPortalI18n();
 
     const loginForm = document.getElementById('login-form');
     const regForm = document.getElementById('register-form');
@@ -370,11 +386,7 @@
         const user = res.user;
         if (window.API && window.API.setCachedUser) window.API.setCachedUser(user);
         notify(lang() === 'ne' ? 'सफलतापूर्वक लगइन भयो!' : 'Signed in successfully!', 'success');
-        if (user && user.role === 'admin') {
-          window.location.href = '/admin.html';
-        } else {
-          window.location.href = (nextUrl && nextUrl.startsWith('/') && !nextUrl.includes('login')) ? nextUrl : '/portal.html';
-        }
+        window.location.replace(resolvePostLoginUrl(user, nextUrl));
       } catch (err) {
         showAlert(err.message || (lang() === 'ne' ? 'लगइन असफल भयो।' : 'Login failed.'));
         btn.disabled = false;
@@ -430,7 +442,7 @@
           window.API.setCachedUser(regRes.user);
         }
         notify(lang() === 'ne' ? 'खाता सफलतापूर्वक दर्ता भयो!' : 'Citizen account created successfully!', 'success');
-        window.location.href = '/portal.html';
+        window.location.replace(resolvePostLoginUrl(regRes ? regRes.user : null, nextUrl));
       } catch (err) {
         showAlert(err.message || (lang() === 'ne' ? 'दर्ता असफल भयो।' : 'Registration failed.'));
         btn.disabled = false;
@@ -560,7 +572,7 @@
       const item = b.item || {};
       const title = fieldFn(item, 'title') || `#${b.item_id}`;
       const typeLabel = pt(`type_${b.item_type}`) || b.item_type;
-      let href = '/news.html';
+      let href = b.item_id ? `/news.html?notice=${encodeURIComponent(b.item_id)}` : '/news.html';
       if (b.item_type === 'document') href = item.file_url || '/documents.html';
       if (b.item_type === 'gallery') href = '/gallery.html';
       const targetAttr = b.item_type === 'document' && item.file_url ? 'target="_blank" rel="noopener"' : '';
@@ -614,14 +626,14 @@
   }
 
   async function initPortalPage() {
-    if (window.API) await window.API.renderLayout('portal');
-    applyPortalI18n();
-
     currentUser = window.API ? await window.API.getUser(true) : null;
     if (!currentUser) {
-      window.location.href = '/login.html?next=/portal.html';
+      window.location.replace('/login.html?next=/portal.html');
       return;
     }
+
+    if (window.API) await window.API.renderLayout('portal');
+    applyPortalI18n();
 
     populateUserUI();
     await loadPortalData();
@@ -728,6 +740,8 @@
     // Update Profile Form
     document.getElementById('profile-update-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const saveBtn = e.target.querySelector('button[type="submit"]');
+      if (saveBtn) saveBtn.disabled = true;
       try {
         const landKitta = (document.getElementById('prof-land-kitta')?.value || '').trim();
         const kittaVal = (document.getElementById('prof-kitta')?.value || '').trim() || landKitta;
@@ -752,6 +766,8 @@
         notify(lang() === 'ne' ? 'प्रोफाइल अद्यावधिक भयो।' : 'Profile updated successfully.', 'success');
       } catch (err) {
         notify(err.message, 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
 
@@ -765,6 +781,8 @@
         notify(lang() === 'ne' ? 'नयाँ पासवर्ड र पुष्टि पासवर्ड मिलेन।' : 'New password and confirmation do not match.', 'error');
         return;
       }
+      const pwdBtn = e.target.querySelector('button[type="submit"]');
+      if (pwdBtn) pwdBtn.disabled = true;
       try {
         await window.API.request('/api/auth/password', {
           method: 'PUT',
@@ -774,6 +792,8 @@
         notify(lang() === 'ne' ? 'पासवर्ड सफलतापूर्वक परिवर्तन भयो।' : 'Password changed successfully.', 'success');
       } catch (err) {
         notify(err.message, 'error');
+      } finally {
+        if (pwdBtn) pwdBtn.disabled = false;
       }
     });
 
@@ -792,5 +812,24 @@
     const page = document.body.dataset.page;
     if (page === 'login') initLoginPage();
     if (page === 'portal') initPortalPage();
+  });
+
+  window.addEventListener('pageshow', async (e) => {
+    if (!e.persisted || !window.API) return;
+    const page = document.body.dataset.page;
+    const u = await window.API.getUser(true);
+    if (page === 'login') {
+      if (u) {
+        const nextUrl = new URLSearchParams(window.location.search).get('next');
+        window.location.replace(resolvePostLoginUrl(u, nextUrl));
+      }
+    } else if (page === 'portal') {
+      if (!u) {
+        window.location.replace('/login.html?next=/portal.html');
+        return;
+      }
+      currentUser = u;
+      populateUserUI();
+    }
   });
 })();

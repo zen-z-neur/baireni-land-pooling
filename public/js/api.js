@@ -82,6 +82,10 @@
         }
 
         if (!res.ok) {
+            if (res.status === 401 && !String(url).includes('/api/auth/login') && !String(url).includes('/api/auth/register') && !String(url).includes('/api/auth/password')) {
+                clearUserCache();
+                bookmarkKeys.clear();
+            }
             const msg = (data && (data.error || data.message)) || `Request failed (${res.status})`;
             const err = new Error(msg);
             err.status = res.status;
@@ -89,6 +93,14 @@
             throw err;
         }
         return data;
+    }
+
+    function setFlashToast(message, type = 'info') {
+        try {
+            if (message) {
+                sessionStorage.setItem(FLASH_TOAST_KEY, JSON.stringify({ message, type }));
+            }
+        } catch (_) {}
     }
 
     async function getUser(force = false) {
@@ -125,9 +137,7 @@
         const msg = window.I18N && window.I18N.getLang() === 'ne'
             ? 'सफलतापूर्वक लगआउट भयो।'
             : 'Signed out successfully.';
-        try {
-            sessionStorage.setItem(FLASH_TOAST_KEY, JSON.stringify({ message: msg, type: 'info' }));
-        } catch (_) {}
+        setFlashToast(msg, 'info');
         toast(msg, 'info');
         window.location.replace('/login.html');
     }
@@ -195,6 +205,15 @@
             if (btnEl) updateBookmarkButton(btnEl, !already);
             return !already;
         } catch (err) {
+            if (err && err.status === 401) {
+                clearUserCache();
+                renderHeader(currentActivePage);
+                toast(window.I18N.t('auth.loginRequired'), 'info');
+                setTimeout(() => {
+                    window.location.href = `/login.html?next=${encodeURIComponent(window.location.pathname)}`;
+                }, 900);
+                return false;
+            }
             toast(err.message, 'error');
             return already;
         }
@@ -545,6 +564,14 @@
         consumeFlashToast();
     }
 
+    // Sync auth state when restored from browser back-forward cache (bfcache)
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        getUser(true).then(() => {
+            renderHeader(currentActivePage);
+        });
+    });
+
     // Re-render header & footer whenever language toggles
     if (window.I18N) {
         window.I18N.onChange(() => {
@@ -560,6 +587,7 @@
         setCachedUser,
         clearUserCache,
         logout,
+        setFlashToast,
         getBootstrap,
         getCachedBootstrap: () => cachedBootstrap,
         loadBookmarks,

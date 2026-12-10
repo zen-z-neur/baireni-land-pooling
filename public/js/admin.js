@@ -179,6 +179,41 @@
     if (window.API && window.API.toast) window.API.toast(msg, type);
   }
 
+  let isRedirectingAdmin = false;
+  function redirectNonAdmin(user) {
+    if (isRedirectingAdmin) return;
+    isRedirectingAdmin = true;
+    document.body.classList.remove('admin-authorized');
+    if (!user) {
+      if (window.API && window.API.clearUserCache) window.API.clearUserCache();
+      window.location.replace('/login.html?next=/admin.html');
+      return;
+    }
+    if (window.API && window.API.setCachedUser) window.API.setCachedUser(user);
+    if (window.API && window.API.setFlashToast) {
+      window.API.setFlashToast(
+        lang() === 'ne'
+          ? 'प्रशासक पहुँच आवश्यक छ। नागरिक पोर्टलमा सारियो।'
+          : 'Admin access required. Redirected to Citizen Portal.',
+        'info'
+      );
+    }
+    window.location.replace('/portal.html');
+  }
+
+  async function handleAdminError(err) {
+    if (err && err.status === 401) {
+      redirectNonAdmin(null);
+      return;
+    }
+    if (err && err.status === 403) {
+      const freshUser = window.API ? await window.API.getUser(true) : null;
+      redirectNonAdmin(freshUser);
+      return;
+    }
+    toast((err && err.message) || 'Request failed', 'error');
+  }
+
   function applyAdminI18n() {
     document.querySelectorAll('[data-a-i18n]').forEach(el => {
       el.textContent = at(el.getAttribute('data-a-i18n'));
@@ -334,7 +369,7 @@
           await window.API.request(`/api/admin/notices/${b.dataset.delNotice}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadNotices();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -391,7 +426,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadNotices();
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -440,7 +475,7 @@
           await window.API.request(`/api/admin/documents/${b.dataset.delDoc}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadDocuments();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -534,7 +569,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadDocuments();
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -580,7 +615,7 @@
           await window.API.request(`/api/admin/gallery/${b.dataset.delPhoto}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadGallery();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -648,7 +683,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadGallery();
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -690,6 +725,10 @@
         renderSettingsEditor(box);
       }
     } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        await handleAdminError(err);
+        return;
+      }
       box.innerHTML = `<div class="p-alert p-alert-error">${esc(err.message)}</div>`;
     }
   }
@@ -734,7 +773,7 @@
             }
           });
           toast(at('saved_ok'), 'success');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -803,7 +842,7 @@
           });
           toast(at('saved_ok'), 'success');
           await loadProjectSubtab('land_use');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
     box.querySelectorAll('[data-edit-lu]').forEach(btn => {
@@ -819,7 +858,7 @@
           await window.API.request(`/api/admin/land-use/${btn.dataset.delLu}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadProjectSubtab('land_use');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -873,7 +912,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadProjectSubtab('land_use');
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -922,7 +961,7 @@
           await window.API.request(`/api/admin/progress/${b.dataset.delProg}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadProjectSubtab('progress');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -974,7 +1013,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadProjectSubtab('progress');
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -1009,7 +1048,7 @@
         try {
           await window.API.request(`/api/admin/workflow/${id}`, { method: 'PUT', body: { status } });
           toast(at('saved_ok'), 'success');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -1068,7 +1107,7 @@
           await window.API.request(`/api/admin/committees/${selected.id}/members/${b.dataset.delMem}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
           await loadProjectSubtab('committees');
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) { await handleAdminError(err); }
       });
     });
   }
@@ -1112,7 +1151,7 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadProjectSubtab('committees');
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -1170,7 +1209,7 @@
       try {
         await window.API.request('/api/admin/settings', { method: 'PUT', body: { settings: payload } });
         toast(at('saved_ok'), 'success');
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -1264,7 +1303,7 @@
         toast(at('saved_ok'), 'success');
         await loadOverview();
         if (activeTab === 'grievances') await loadGrievances();
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
     };
   }
 
@@ -1308,22 +1347,91 @@
         const u = state.users.find(x => x.id === Number(btn.dataset.toggleRole));
         if (!u) return;
         const newRole = u.role === 'admin' ? 'user' : 'admin';
+        const activeAdmins = state.users.filter(x => x.role === 'admin' && x.is_active).length;
+
+        if (u.role === 'admin' && newRole === 'user' && u.is_active && activeAdmins <= 1) {
+          toast(
+            lang() === 'ne'
+              ? 'अन्तिम सक्रिय प्रशासक (Admin) लाई सामान्य प्रयोगकर्ता बनाउन मिल्दैन। पहिले अर्को प्रशासक थप्नुहोस्।'
+              : 'Cannot demote the last active administrator. Create another admin first.',
+            'error'
+          );
+          return;
+        }
+
+        if (adminUser && u.id === adminUser.id && newRole === 'user') {
+          const msg = lang() === 'ne'
+            ? 'तपाईं आफ्नै खातालाई सामान्य प्रयोगकर्ता (User) बनाउँदै हुनुहुन्छ। यसपछि प्रशासन प्यानलमा पहुँच रहने छैन र नागरिक पोर्टलमा सारिनेछ। के तपाईं निश्चित हुनुहुन्छ?'
+            : 'You are changing your own account from Admin to Citizen User. You will lose Admin access and be redirected to the Citizen Portal. Continue?';
+          if (!confirm(msg)) return;
+        }
+
+        btn.disabled = true;
         try {
-          await window.API.request(`/api/admin/users/${u.id}`, { method: 'PUT', body: { role: newRole } });
+          const res = await window.API.request(`/api/admin/users/${u.id}`, { method: 'PUT', body: { role: newRole } });
+          const updated = res && res.user ? res.user : null;
+          if (updated && adminUser && updated.id === adminUser.id && updated.role !== 'admin') {
+            if (window.API && window.API.setCachedUser) window.API.setCachedUser(updated);
+            if (window.API && window.API.setFlashToast) {
+              window.API.setFlashToast(
+                lang() === 'ne'
+                  ? 'तपाईंको भूमिका सामान्य प्रयोगकर्तामा परिवर्तन भयो। नागरिक पोर्टलमा सारियो।'
+                  : 'Your role was changed to Citizen User. Redirected to Citizen Portal.',
+                'info'
+              );
+            }
+            document.body.classList.remove('admin-authorized');
+            window.location.replace('/portal.html');
+            return;
+          }
           toast(at('saved_ok'), 'success');
           await loadUsers();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) {
+          await handleAdminError(err);
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
     tbody.querySelectorAll('[data-toggle-active]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const u = state.users.find(x => x.id === Number(btn.dataset.toggleActive));
         if (!u) return;
+        const nextActive = !u.is_active;
+        const activeAdmins = state.users.filter(x => x.role === 'admin' && x.is_active).length;
+
+        if (u.role === 'admin' && !nextActive && activeAdmins <= 1) {
+          toast(
+            lang() === 'ne'
+              ? 'अन्तिम सक्रिय प्रशासक (Admin) खाता निष्क्रिय गर्न मिल्दैन।'
+              : 'Cannot disable the last active administrator account.',
+            'error'
+          );
+          return;
+        }
+
+        if (adminUser && u.id === adminUser.id && !nextActive) {
+          const msg = lang() === 'ne'
+            ? 'तपाईं आफ्नै खाता निष्क्रिय गर्दै हुनुहुन्छ र लगआउट हुनुहुनेछ। के तपाईं निश्चित हुनुहुन्छ?'
+            : 'You are disabling your own account and will be signed out. Continue?';
+          if (!confirm(msg)) return;
+        }
+
+        btn.disabled = true;
         try {
-          await window.API.request(`/api/admin/users/${u.id}`, { method: 'PUT', body: { is_active: !u.is_active } });
+          const res = await window.API.request(`/api/admin/users/${u.id}`, { method: 'PUT', body: { is_active: nextActive } });
+          const updated = res && res.user ? res.user : null;
+          if (updated && adminUser && updated.id === adminUser.id && !updated.is_active) {
+            await window.API.logout();
+            return;
+          }
           toast(at('saved_ok'), 'success');
           await loadUsers();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) {
+          await handleAdminError(err);
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
   }
@@ -1360,7 +1468,9 @@
     `;
     openModal(at('btn_add_user'), body, footer);
     document.getElementById('modal-cancel-btn').onclick = closeModal;
-    document.getElementById('modal-save-user').onclick = async () => {
+    const saveUserBtn = document.getElementById('modal-save-user');
+    saveUserBtn.onclick = async () => {
+      saveUserBtn.disabled = true;
       try {
         await window.API.request('/api/admin/users', {
           method: 'POST',
@@ -1377,7 +1487,8 @@
         closeModal();
         toast(at('saved_ok'), 'success');
         await loadUsers();
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { await handleAdminError(err); }
+      finally { saveUserBtn.disabled = false; }
     };
   }
 
@@ -1401,17 +1512,18 @@
       else if (tab === 'grievances') await loadGrievances();
       else if (tab === 'users') await loadUsers();
     } catch (err) {
-      toast(err.message, 'error');
+      await handleAdminError(err);
     }
   }
 
   async function initAdmin() {
     adminUser = window.API ? await window.API.getUser(true) : null;
     if (!adminUser || adminUser.role !== 'admin') {
-      window.location.href = '/login.html?next=/admin.html';
+      redirectNonAdmin(adminUser);
       return;
     }
 
+    document.body.classList.add('admin-authorized');
     document.getElementById('admin-user-name').textContent = adminUser.name || 'Admin';
     document.getElementById('admin-user-email').textContent = adminUser.email || '';
     applyAdminI18n();
@@ -1473,4 +1585,16 @@
   }
 
   document.addEventListener('DOMContentLoaded', initAdmin);
+
+  window.addEventListener('pageshow', async (e) => {
+    if (!e.persisted || !window.API) return;
+    document.body.classList.remove('admin-authorized');
+    const fresh = await window.API.getUser(true);
+    if (!fresh || fresh.role !== 'admin') {
+      redirectNonAdmin(fresh);
+      return;
+    }
+    adminUser = fresh;
+    document.body.classList.add('admin-authorized');
+  });
 })();

@@ -1929,7 +1929,8 @@
             if (user.kitta_no) form.kitta_no.value = user.kitta_no;
         }
 
-        if (form) {
+        if (form && !form.dataset.bound) {
+            form.dataset.bound = '1';
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = form.querySelector('button[type="submit"]');
@@ -2038,7 +2039,8 @@
             }
         }
 
-        if (trackForm) {
+        if (trackForm && !trackForm.dataset.bound) {
+            trackForm.dataset.bound = '1';
             trackForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 if (trackInput && trackInput.value.trim()) {
@@ -2289,6 +2291,10 @@
         if (page === 'about') {
             wireOrgChartClicks();
             renderAboutHighlights();
+            if (!pageState.committees && pageState.bootstrap && Array.isArray(pageState.bootstrap.committees) && pageState.bootstrap.committees.length) {
+                pageState.committees = pageState.bootstrap.committees;
+                renderCommittees();
+            }
             activePageLangHandler = () => {
                 renderAboutHighlights();
                 renderCommittees();
@@ -2454,12 +2460,20 @@
 
         // Same page navigation (hash jump or scroll to top)
         if (currentRenderedCanon === targetCanon && urlObj.search === currentRenderedSearch) {
+            if (window.API && window.API.setActiveNav) {
+                window.API.setActiveNav(targetPage);
+            }
             if (urlObj.hash) {
                 const targetEl = document.querySelector(urlObj.hash);
                 if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
-                if (pushState) history.pushState({ scrollY: window.scrollY }, '', urlObj.pathname + urlObj.search + urlObj.hash);
-            } else if (pushState) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (pushState && window.location.hash !== urlObj.hash) {
+                    history.pushState({ scrollY: window.scrollY }, '', urlObj.pathname + urlObj.search + urlObj.hash);
+                }
+            } else {
+                if (pushState && window.location.hash) {
+                    history.pushState({ scrollY: 0 }, '', urlObj.pathname + urlObj.search);
+                }
+                if (pushState) window.scrollTo({ top: 0, behavior: 'smooth' });
             }
             return;
         }

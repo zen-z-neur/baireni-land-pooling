@@ -33,6 +33,31 @@
 
 /* ==================== SHARED UTILITIES ==================== */
 .p-hidden { display: none !important; }
+
+/* Admin Auth Verification Guard — hide CMS shell until role === 'admin' is confirmed */
+body.admin-body:not(.admin-authorized) .admin-shell {
+  display: none !important;
+}
+.admin-auth-guard {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--p-primary-dark);
+  background: var(--p-bg);
+  font-weight: 600;
+}
+.admin-auth-guard i {
+  font-size: 2rem;
+  color: var(--p-primary);
+}
+body.admin-body.admin-authorized .admin-auth-guard {
+  display: none !important;
+}
 .p-flex { display: flex; align-items: center; gap: 10px; }
 .p-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .p-mt-1 { margin-top: 8px; }

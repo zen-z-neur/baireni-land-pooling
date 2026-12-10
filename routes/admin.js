@@ -967,6 +967,13 @@ router.put('/users/:id', (req, res) => {
     const b = req.body || {};
     const role = b.role === 'admin' || b.role === 'user' ? b.role : existing.role;
     const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : existing.is_active;
+
+    if (existing.role === 'admin' && existing.is_active && (role !== 'admin' || !isActive)) {
+      const adminCountRow = get(`SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
+      if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
+        return res.status(400).json({ ok: false, error: 'Cannot demote or disable the last active administrator account.' });
+      }
+    }
     const userCategory = b.user_category !== undefined
       ? normalizeUserCategory(b.user_category)
       : (existing.user_category || 'sthaniya');
@@ -1011,6 +1018,9 @@ router.put('/users/:id', (req, res) => {
           role, isActive, id
         ]
       );
+    }
+    if (!isActive) {
+      run('DELETE FROM sessions WHERE user_id = ?', [id]);
     }
     const updated = get('SELECT * FROM users WHERE id = ?', [id]);
     res.json({ ok: true, user: sanitizeUser(updated) });

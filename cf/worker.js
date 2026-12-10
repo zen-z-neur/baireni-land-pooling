@@ -1198,6 +1198,12 @@ async function handleApi(request, env, url) {
       const { fields: b } = await readBody(request);
       const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : ex.role;
       const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : ex.is_active;
+      if (ex.role === 'admin' && ex.is_active && (role !== 'admin' || !isActive)) {
+        const adminCountRow = await dbGet(db, `SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
+        if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
+          return json({ ok: false, error: 'Cannot demote or disable the last active administrator account.' }, 400);
+        }
+      }
       const userCategory = b.user_category !== undefined
         ? normalizeUserCategory(b.user_category)
         : (ex.user_category || 'sthaniya');
@@ -1224,6 +1230,9 @@ async function handleApi(request, env, url) {
           role, isActive, id
         ]
       );
+      if (!isActive) {
+        await dbRun(db, 'DELETE FROM sessions WHERE user_id = ?', [id]);
+      }
       return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id])) });
     }
 
