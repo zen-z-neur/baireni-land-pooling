@@ -43,6 +43,60 @@ function makeCookie(token, maxAgeSec, isHttps) {
   return parts.join('; ');
 }
 
+const VALID_USER_CATEGORIES = ['landowner', 'janapratinidhi', 'sthaniya', 'technical', 'other'];
+
+function normalizeUserCategory(val) {
+  const normalized = String(val || '').trim().toLowerCase();
+  return VALID_USER_CATEGORIES.includes(normalized) ? normalized : 'sthaniya';
+}
+
+function normalizeDiscussionCategory(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  return VALID_USER_CATEGORIES.includes(val) ? val : '';
+}
+
+function parsePositiveInt(val) {
+  const n = Number(val);
+  if (!Number.isInteger(n) || n <= 0) return null;
+  return n;
+}
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(str)));
+  return toHex(buf);
+}
+
+async function getLikerKey(request, url, user, bodyFields = {}) {
+  if (user && user.id) {
+    return `user:${user.id}`;
+  }
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const rawClientId =
+    request.headers.get('x-client-id') ||
+    cookies.baireni_client_id ||
+    cookies.client_id ||
+    (bodyFields && bodyFields.clientId) ||
+    url.searchParams.get('clientId') ||
+    '';
+  const cleanClientId = String(rawClientId).trim().slice(0, 128);
+  if (cleanClientId) {
+    return `guest:${cleanClientId}`;
+  }
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    'unknown';
+  const ipHash = (await sha256Hex(ip)).slice(0, 24);
+  return `guest:ip_${ipHash}`;
+}
+
+function canUserDelete(user, commentUserId) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (commentUserId != null && Number(user.id) === Number(commentUserId)) return true;
+  return false;
+}
+
 function sanitizeUser(row) {
   if (!row) return null;
   return {
@@ -52,6 +106,12 @@ function sanitizeUser(row) {
     phone: row.phone || '',
     ward_no: row.ward_no || '',
     kitta_no: row.kitta_no || '',
+    user_category: row.user_category || 'sthaniya',
+    land_kitta_no: row.land_kitta_no || '',
+    land_area: row.land_area || '',
+    land_ward_tole: row.land_ward_tole || '',
+    lalpurja_no: row.lalpurja_no || '',
+    land_notes: row.land_notes || '',
     role: row.role,
     is_active: Boolean(row.is_active),
     created_at: row.created_at
@@ -247,12 +307,23 @@ async function handleApi(request, env, url) {
     }
     const existing = await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ?', [email]);
     if (existing) return json({ ok: false, error: 'An account with this email already exists' }, 409);
+    const validCategory = normalizeUserCategory(b.user_category);
+    const cleanLandKitta = String(b.land_kitta_no || '').trim();
+    const cleanKitta = String(b.kitta_no || cleanLandKitta || '').trim();
     const hash = await hashPassword(b.password);
     const res = await dbRun(
       db,
-      `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 'user', 1)`,
-      [String(b.name).trim(), email, hash, String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim()]
+      `INSERT INTO users (
+        name, email, password_hash, phone, ward_no, kitta_no,
+        user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
+        role, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'user', 1)`,
+      [
+        String(b.name).trim(), email, hash,
+        String(b.phone || '').trim(), String(b.ward_no || '').trim(), cleanKitta,
+        validCategory, cleanLandKitta, String(b.land_area || '').trim(),
+        String(b.land_ward_tole || '').trim(), String(b.lalpurja_no || '').trim(), String(b.land_notes || '').trim()
+      ]
     );
     const newUser = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [res.lastInsertRowid]);
     const cookie = await createSession(db, res.lastInsertRowid, isHttps);
@@ -283,14 +354,34 @@ async function handleApi(request, env, url) {
 
   if (path === '/api/auth/profile' && method === 'PUT') {
     if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const existing = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [user.id]);
+    if (!existing) return json({ ok: false, error: 'User not found' }, 404);
     const { fields: b } = await readBody(request);
-    if (!b.name || !String(b.name).trim()) {
+    const name = b.name !== undefined ? String(b.name).trim() : existing.name;
+    if (!name) {
       return json({ ok: false, error: 'Name is required' }, 400);
     }
+    const phone = b.phone !== undefined ? String(b.phone).trim() : (existing.phone || '');
+    const wardNo = b.ward_no !== undefined ? String(b.ward_no).trim() : (existing.ward_no || '');
+    const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (existing.land_kitta_no || '');
+    const kittaNo = b.kitta_no !== undefined ? String(b.kitta_no).trim() : (existing.kitta_no || landKittaNo);
+    const userCategory = b.user_category !== undefined
+      ? normalizeUserCategory(b.user_category)
+      : (existing.user_category || 'sthaniya');
+    const landArea = b.land_area !== undefined ? String(b.land_area).trim() : (existing.land_area || '');
+    const landWardTole = b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (existing.land_ward_tole || '');
+    const lalpurjaNo = b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (existing.lalpurja_no || '');
+    const landNotes = b.land_notes !== undefined ? String(b.land_notes).trim() : (existing.land_notes || '');
+
     await dbRun(
       db,
-      `UPDATE users SET name = ?, phone = ?, ward_no = ?, kitta_no = ?, updated_at = datetime('now') WHERE id = ?`,
-      [String(b.name).trim(), String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim(), user.id]
+      `UPDATE users
+       SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+           user_category = ?, land_kitta_no = ?, land_area = ?,
+           land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
+           updated_at = datetime('now')
+       WHERE id = ?`,
+      [name, phone, wardNo, kittaNo, userCategory, landKittaNo, landArea, landWardTole, lalpurjaNo, landNotes, user.id]
     );
     const updated = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [user.id]);
     return json({ ok: true, user: sanitizeUser(updated) });
@@ -1078,11 +1169,24 @@ async function handleApi(request, env, url) {
       const ex = await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ?', [email]);
       if (ex) return json({ ok: false, error: 'Email already exists' }, 409);
       const role = b.role === 'admin' ? 'admin' : 'user';
+      const validCategory = normalizeUserCategory(b.user_category);
+      const cleanLandKitta = String(b.land_kitta_no || '').trim();
+      const cleanKitta = String(b.kitta_no || cleanLandKitta || '').trim();
       const hash = await hashPassword(b.password);
       const res = await dbRun(
         db,
-        `INSERT INTO users (name, email, password_hash, phone, ward_no, kitta_no, role, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-        [String(b.name).trim(), email, hash, String(b.phone || '').trim(), String(b.ward_no || '').trim(), String(b.kitta_no || '').trim(), role]
+        `INSERT INTO users (
+          name, email, password_hash, phone, ward_no, kitta_no,
+          user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
+          role, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          String(b.name).trim(), email, hash,
+          String(b.phone || '').trim(), String(b.ward_no || '').trim(), cleanKitta,
+          validCategory, cleanLandKitta, String(b.land_area || '').trim(),
+          String(b.land_ward_tole || '').trim(), String(b.lalpurja_no || '').trim(), String(b.land_notes || '').trim(),
+          role
+        ]
       );
       return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [res.lastInsertRowid])) }, 201);
     }
@@ -1094,10 +1198,31 @@ async function handleApi(request, env, url) {
       const { fields: b } = await readBody(request);
       const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : ex.role;
       const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : ex.is_active;
+      const userCategory = b.user_category !== undefined
+        ? normalizeUserCategory(b.user_category)
+        : (ex.user_category || 'sthaniya');
+      const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (ex.land_kitta_no || '');
+      const kittaNo = b.kitta_no !== undefined ? String(b.kitta_no).trim() : (ex.kitta_no || landKittaNo);
       await dbRun(
         db,
-        `UPDATE users SET name=?, phone=?, ward_no=?, kitta_no=?, role=?, is_active=?, updated_at=datetime('now') WHERE id=?`,
-        [b.name ?? ex.name, b.phone ?? ex.phone, b.ward_no ?? ex.ward_no, b.kitta_no ?? ex.kitta_no, role, isActive, id]
+        `UPDATE users
+         SET name=?, phone=?, ward_no=?, kitta_no=?,
+             user_category=?, land_kitta_no=?, land_area=?, land_ward_tole=?, lalpurja_no=?, land_notes=?,
+             role=?, is_active=?, updated_at=datetime('now')
+         WHERE id=?`,
+        [
+          b.name !== undefined ? String(b.name).trim() : ex.name,
+          b.phone !== undefined ? String(b.phone).trim() : (ex.phone || ''),
+          b.ward_no !== undefined ? String(b.ward_no).trim() : (ex.ward_no || ''),
+          kittaNo,
+          userCategory,
+          landKittaNo,
+          b.land_area !== undefined ? String(b.land_area).trim() : (ex.land_area || ''),
+          b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (ex.land_ward_tole || ''),
+          b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (ex.lalpurja_no || ''),
+          b.land_notes !== undefined ? String(b.land_notes).trim() : (ex.land_notes || ''),
+          role, isActive, id
+        ]
       );
       return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id])) });
     }
@@ -1129,6 +1254,327 @@ async function handleApi(request, env, url) {
       }
       return json({ ok: true, settings: await getSettingsMap(db) });
     }
+  }
+
+  // ---------------- DISCUSSIONS ----------------
+  if (path === '/api/discussions/summary' && method === 'GET') {
+    const rawIds = String(url.searchParams.get('ids') || '');
+    const idSet = new Set();
+    for (const part of rawIds.split(',')) {
+      const n = parsePositiveInt(part.trim());
+      if (n !== null) {
+        idSet.add(n);
+        if (idSet.size >= 200) break;
+      }
+    }
+    const ids = Array.from(idSet);
+    if (ids.length === 0) {
+      return json({ ok: true, summary: {} });
+    }
+    const placeholders = ids.map(() => '?').join(',');
+    const likerKey = await getLikerKey(request, url, user);
+
+    const [likeRows, commentRows, shareRows, myLikeRows] = await Promise.all([
+      dbAll(db, `SELECT notice_id, COUNT(*) AS cnt FROM news_likes WHERE notice_id IN (${placeholders}) GROUP BY notice_id`, ids),
+      dbAll(db, `SELECT notice_id, COUNT(*) AS cnt FROM news_comments WHERE is_deleted = 0 AND notice_id IN (${placeholders}) GROUP BY notice_id`, ids),
+      dbAll(db, `SELECT notice_id, COUNT(*) AS cnt FROM news_shares WHERE notice_id IN (${placeholders}) GROUP BY notice_id`, ids),
+      dbAll(db, `SELECT notice_id FROM news_likes WHERE liker_key = ? AND notice_id IN (${placeholders})`, [likerKey, ...ids])
+    ]);
+
+    const likesMap = new Map(likeRows.map(r => [Number(r.notice_id), Number(r.cnt)]));
+    const commentsMap = new Map(commentRows.map(r => [Number(r.notice_id), Number(r.cnt)]));
+    const sharesMap = new Map(shareRows.map(r => [Number(r.notice_id), Number(r.cnt)]));
+    const likedSet = new Set(myLikeRows.map(r => Number(r.notice_id)));
+
+    const summary = {};
+    for (const id of ids) {
+      summary[id] = {
+        likes: likesMap.get(id) || 0,
+        comments: commentsMap.get(id) || 0,
+        shares: sharesMap.get(id) || 0,
+        likedByMe: likedSet.has(id)
+      };
+    }
+    return json({ ok: true, summary });
+  }
+
+  const commentLikeMatch = path.match(/^\/api\/discussions\/comments\/([^/]+)\/like$/);
+  if (commentLikeMatch && method === 'POST') {
+    const commentId = parsePositiveInt(commentLikeMatch[1]);
+    if (!commentId) return json({ ok: false, error: 'Invalid comment ID' }, 400);
+
+    const comment = await dbGet(db, 'SELECT id FROM news_comments WHERE id = ? AND is_deleted = 0', [commentId]);
+    if (!comment) return json({ ok: false, error: 'Comment not found' }, 404);
+
+    const { fields: b } = await readBody(request);
+    const likerKey = await getLikerKey(request, url, user, b);
+    const userId = user ? user.id : null;
+
+    const existing = await dbGet(
+      db,
+      'SELECT id FROM comment_likes WHERE comment_id = ? AND liker_key = ?',
+      [commentId, likerKey]
+    );
+
+    let liked = false;
+    if (existing) {
+      await dbRun(db, 'DELETE FROM comment_likes WHERE comment_id = ? AND liker_key = ?', [commentId, likerKey]);
+      liked = false;
+    } else {
+      await dbRun(
+        db,
+        'INSERT OR IGNORE INTO comment_likes (comment_id, liker_key, user_id, created_at) VALUES (?, ?, ?, ?)',
+        [commentId, likerKey, userId, new Date().toISOString()]
+      );
+      liked = true;
+    }
+
+    const countRow = await dbGet(db, 'SELECT COUNT(*) AS cnt FROM comment_likes WHERE comment_id = ?', [commentId]);
+    return json({ ok: true, liked, likes: Number(countRow ? countRow.cnt : 0) });
+  }
+
+  const commentDelMatch = path.match(/^\/api\/discussions\/comments\/([^/]+)$/);
+  if (commentDelMatch && method === 'DELETE') {
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    const commentId = parsePositiveInt(commentDelMatch[1]);
+    if (!commentId) return json({ ok: false, error: 'Invalid comment ID' }, 400);
+
+    const comment = await dbGet(db, 'SELECT id, user_id FROM news_comments WHERE id = ? AND is_deleted = 0', [commentId]);
+    if (!comment) return json({ ok: false, error: 'Comment not found' }, 404);
+    if (!canUserDelete(user, comment.user_id)) {
+      return json({ ok: false, error: 'Not authorized to delete this comment' }, 403);
+    }
+
+    // Explicitly delete comment_likes and child replies so cascading is guaranteed in D1
+    await dbRun(
+      db,
+      'DELETE FROM comment_likes WHERE comment_id = ? OR comment_id IN (SELECT id FROM news_comments WHERE parent_id = ?)',
+      [commentId, commentId]
+    );
+    await dbRun(db, 'DELETE FROM news_comments WHERE parent_id = ?', [commentId]);
+    await dbRun(db, 'DELETE FROM news_comments WHERE id = ?', [commentId]);
+    return json({ ok: true });
+  }
+
+  const discCommentsMatch = path.match(/^\/api\/discussions\/([^/]+)\/comments$/);
+  if (discCommentsMatch && method === 'POST') {
+    const noticeId = parsePositiveInt(discCommentsMatch[1]);
+    if (!noticeId) return json({ ok: false, error: 'Invalid notice ID' }, 400);
+
+    const { fields: b } = await readBody(request);
+    const cleanBody = String((b && b.body) || '').trim();
+    if (!cleanBody) return json({ ok: false, error: 'Comment text is required' }, 400);
+    if (cleanBody.length > 2000) return json({ ok: false, error: 'Comment must be 2000 characters or fewer' }, 400);
+
+    let userId = null;
+    let finalAuthorName = '';
+    let finalAuthorCategory = '';
+
+    if (user) {
+      userId = Number(user.id);
+      finalAuthorName = String(user.full_name || user.name || '').trim() || 'User';
+      finalAuthorCategory = normalizeDiscussionCategory(user.user_category || (b && b.author_category));
+    } else {
+      finalAuthorName = String((b && b.author_name) || '').trim();
+      if (finalAuthorName.length < 2) {
+        return json({ ok: false, error: 'Author name must be at least 2 characters' }, 400);
+      }
+      if (finalAuthorName.length > 100) {
+        finalAuthorName = finalAuthorName.slice(0, 100);
+      }
+      finalAuthorCategory = normalizeDiscussionCategory(b && b.author_category);
+    }
+
+    let parentId = null;
+    if (b && b.parent_id !== undefined && b.parent_id !== null && b.parent_id !== '') {
+      parentId = parsePositiveInt(b.parent_id);
+      if (!parentId) return json({ ok: false, error: 'Invalid parent_id' }, 400);
+      const parent = await dbGet(db, 'SELECT id, notice_id FROM news_comments WHERE id = ? AND is_deleted = 0', [parentId]);
+      if (!parent || Number(parent.notice_id) !== noticeId) {
+        return json({ ok: false, error: 'Parent comment not found for this notice' }, 400);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const result = await dbRun(
+      db,
+      `INSERT INTO news_comments (notice_id, parent_id, user_id, author_name, author_category, body, is_deleted, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      [noticeId, parentId, userId, finalAuthorName, finalAuthorCategory, cleanBody, now, now]
+    );
+
+    const insertedId = Number(result.lastInsertRowid);
+    const comment = {
+      id: insertedId,
+      notice_id: noticeId,
+      parent_id: parentId,
+      user_id: userId,
+      author_name: finalAuthorName,
+      author_category: finalAuthorCategory,
+      body: cleanBody,
+      created_at: now,
+      likes: 0,
+      likedByMe: false,
+      canDelete: canUserDelete(user, userId)
+    };
+    if (parentId === null) {
+      comment.replies = [];
+    }
+    return json({ ok: true, comment }, 201);
+  }
+
+  const discLikeMatch = path.match(/^\/api\/discussions\/([^/]+)\/like$/);
+  if (discLikeMatch && method === 'POST') {
+    const noticeId = parsePositiveInt(discLikeMatch[1]);
+    if (!noticeId) return json({ ok: false, error: 'Invalid notice ID' }, 400);
+
+    const { fields: b } = await readBody(request);
+    const likerKey = await getLikerKey(request, url, user, b);
+    const userId = user ? user.id : null;
+
+    const existing = await dbGet(
+      db,
+      'SELECT id FROM news_likes WHERE notice_id = ? AND liker_key = ?',
+      [noticeId, likerKey]
+    );
+
+    let liked = false;
+    if (existing) {
+      await dbRun(db, 'DELETE FROM news_likes WHERE notice_id = ? AND liker_key = ?', [noticeId, likerKey]);
+      liked = false;
+    } else {
+      await dbRun(
+        db,
+        'INSERT OR IGNORE INTO news_likes (notice_id, liker_key, user_id, created_at) VALUES (?, ?, ?, ?)',
+        [noticeId, likerKey, userId, new Date().toISOString()]
+      );
+      liked = true;
+    }
+
+    const countRow = await dbGet(db, 'SELECT COUNT(*) AS cnt FROM news_likes WHERE notice_id = ?', [noticeId]);
+    return json({ ok: true, liked, likes: Number(countRow ? countRow.cnt : 0) });
+  }
+
+  const discShareMatch = path.match(/^\/api\/discussions\/([^/]+)\/share$/);
+  if (discShareMatch && method === 'POST') {
+    const noticeId = parsePositiveInt(discShareMatch[1]);
+    if (!noticeId) return json({ ok: false, error: 'Invalid notice ID' }, 400);
+
+    const { fields: b } = await readBody(request);
+    const rawPlatform = b && b.platform ? String(b.platform) : 'link';
+    const platform = rawPlatform.trim().toLowerCase().slice(0, 32) || 'link';
+    const userId = user ? user.id : null;
+
+    await dbRun(
+      db,
+      'INSERT INTO news_shares (notice_id, platform, user_id, created_at) VALUES (?, ?, ?, ?)',
+      [noticeId, platform, userId, new Date().toISOString()]
+    );
+
+    const countRow = await dbGet(db, 'SELECT COUNT(*) AS cnt FROM news_shares WHERE notice_id = ?', [noticeId]);
+    return json({ ok: true, shares: Number(countRow ? countRow.cnt : 0) });
+  }
+
+  const discGetMatch = path.match(/^\/api\/discussions\/([^/]+)$/);
+  if (discGetMatch && method === 'GET') {
+    const noticeId = parsePositiveInt(discGetMatch[1]);
+    if (!noticeId) return json({ ok: false, error: 'Invalid notice ID' }, 400);
+
+    const likerKey = await getLikerKey(request, url, user);
+    const [likesRow, sharesRow, myLikeRow, rows, commentLikeRows, myCommentLikeRows] = await Promise.all([
+      dbGet(db, 'SELECT COUNT(*) AS cnt FROM news_likes WHERE notice_id = ?', [noticeId]),
+      dbGet(db, 'SELECT COUNT(*) AS cnt FROM news_shares WHERE notice_id = ?', [noticeId]),
+      dbGet(db, 'SELECT id FROM news_likes WHERE notice_id = ? AND liker_key = ?', [noticeId, likerKey]),
+      dbAll(
+        db,
+        `SELECT id, notice_id, parent_id, user_id, author_name, author_category, body, created_at
+         FROM news_comments
+         WHERE notice_id = ? AND is_deleted = 0
+         ORDER BY created_at ASC, id ASC`,
+        [noticeId]
+      ),
+      dbAll(
+        db,
+        `SELECT cl.comment_id, COUNT(*) AS cnt
+         FROM comment_likes cl
+         JOIN news_comments nc ON nc.id = cl.comment_id
+         WHERE nc.notice_id = ? AND nc.is_deleted = 0
+         GROUP BY cl.comment_id`,
+        [noticeId]
+      ),
+      dbAll(
+        db,
+        `SELECT cl.comment_id
+         FROM comment_likes cl
+         JOIN news_comments nc ON nc.id = cl.comment_id
+         WHERE nc.notice_id = ? AND nc.is_deleted = 0 AND cl.liker_key = ?`,
+        [noticeId, likerKey]
+      )
+    ]);
+
+    const commentLikeMap = new Map(commentLikeRows.map(r => [Number(r.comment_id), Number(r.cnt)]));
+    const myCommentLikeSet = new Set(myCommentLikeRows.map(r => Number(r.comment_id)));
+
+    const byId = new Map();
+    const formatted = rows.map(row => {
+      const item = {
+        id: Number(row.id),
+        notice_id: Number(row.notice_id),
+        parent_id: row.parent_id != null ? Number(row.parent_id) : null,
+        user_id: row.user_id != null ? Number(row.user_id) : null,
+        author_name: row.author_name,
+        author_category: row.author_category || '',
+        body: row.body,
+        created_at: row.created_at,
+        likes: commentLikeMap.get(Number(row.id)) || 0,
+        likedByMe: myCommentLikeSet.has(Number(row.id)),
+        canDelete: canUserDelete(user, row.user_id)
+      };
+      byId.set(item.id, item);
+      return item;
+    });
+
+    const topLevel = [];
+    const topLevelMap = new Map();
+
+    for (const item of formatted) {
+      if (item.parent_id === null) {
+        item.replies = [];
+        topLevel.push(item);
+        topLevelMap.set(item.id, item);
+      }
+    }
+
+    for (const item of formatted) {
+      if (item.parent_id !== null) {
+        let cursor = byId.get(item.parent_id);
+        let depth = 0;
+        while (cursor && cursor.parent_id !== null && depth < 10) {
+          cursor = byId.get(cursor.parent_id);
+          depth += 1;
+        }
+        const root = cursor ? topLevelMap.get(cursor.id) : null;
+        if (root) {
+          root.replies.push(item);
+        } else {
+          item.replies = [];
+          topLevel.push(item);
+          topLevelMap.set(item.id, item);
+        }
+      }
+    }
+
+    topLevel.reverse();
+
+    return json({
+      ok: true,
+      noticeId,
+      likes: Number(likesRow ? likesRow.cnt : 0),
+      shares: Number(sharesRow ? sharesRow.cnt : 0),
+      likedByMe: Boolean(myLikeRow),
+      totalComments: formatted.length,
+      comments: topLevel
+    });
   }
 
   return json({ ok: false, error: 'API endpoint not found' }, 404);

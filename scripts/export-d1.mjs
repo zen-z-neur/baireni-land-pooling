@@ -73,7 +73,54 @@ CREATE TABLE IF NOT EXISTS uploaded_files (
   size_bytes INTEGER NOT NULL,
   data_base64 TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);`;
+);
+
+CREATE TABLE IF NOT EXISTS news_likes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_id INTEGER NOT NULL,
+  liker_key TEXT NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(notice_id, liker_key)
+);
+
+CREATE TABLE IF NOT EXISTS news_comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_id INTEGER NOT NULL,
+  parent_id INTEGER DEFAULT NULL,
+  user_id INTEGER DEFAULT NULL,
+  author_name TEXT NOT NULL,
+  author_category TEXT DEFAULT '',
+  body TEXT NOT NULL,
+  is_deleted INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (parent_id) REFERENCES news_comments(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS comment_likes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  comment_id INTEGER NOT NULL,
+  liker_key TEXT NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(comment_id, liker_key),
+  FOREIGN KEY (comment_id) REFERENCES news_comments(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS news_shares (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_id INTEGER NOT NULL,
+  platform TEXT DEFAULT 'link',
+  user_id INTEGER DEFAULT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_news_likes_notice ON news_likes(notice_id);
+CREATE INDEX IF NOT EXISTS idx_news_comments_notice ON news_comments(notice_id);
+CREATE INDEX IF NOT EXISTS idx_news_comments_parent ON news_comments(parent_id);
+CREATE INDEX IF NOT EXISTS idx_comment_likes_comment ON comment_likes(comment_id);
+CREATE INDEX IF NOT EXISTS idx_news_shares_notice ON news_shares(notice_id);`;
 
   const statements = [];
   for (const stmt of (schemaRaw + '\n' + uploadedFilesSchema).split(';')) {
