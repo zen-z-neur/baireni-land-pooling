@@ -3212,8 +3212,14 @@ async function handleApi(request, env, url) {
 
       // Chunked Mode 2: insert a batch of rows for one validated tbl* table
       if (bundle.action === 'chunk') {
-        const table = await resolveValidLppTableD1(db, bundle.table);
-        if (!table) return json({ ok: false, error: 'Table not found in .lpp schema' }, 404);
+        const rawTable = String(bundle.table || '').trim();
+        if (!/^tbl[A-Za-z0-9_]+$/.test(rawTable)) {
+          return json({ ok: false, error: 'Invalid table name' }, 400);
+        }
+        const table = await resolveValidLppTableD1(db, rawTable);
+        if (!table) {
+          return json({ ok: true, table: rawTable, inserted: 0, skipped: true });
+        }
         const rows = Array.isArray(bundle.rows) ? bundle.rows : null;
         if (!rows) return json({ ok: false, error: 'rows array is required' }, 400);
         if (!rows.length) return json({ ok: true, table, inserted: 0 });

@@ -197,7 +197,41 @@
     const notify = (p) => { if (typeof onProgress === 'function') onProgress(p); };
     const { tables, tableNames, totalRows } = await parseLppFile(file, onProgress);
 
-    notify({ stage: 'reset', percent: 30, totalRows, doneRows: 0, message: 'Preparing target database...' });
+    // Query live target schema so auxiliary Re-Plot tables not in the web schema are skipped cleanly
+    let targetTableMap = null;
+    try {
+      const schemaRes = await window.API.request('/api/lpp/schema');
+      if (schemaRes && Array.isArray(schemaRes.tables)) {
+        targetTableMap = new Map();
+        schemaRes.tables.forEach(t => {
+          if (t && t.name) targetTableMap.set(String(t.name).toLowerCase(), t.name);
+        });
+      }
+    } catch (_) {
+      targetTableMap = null;
+    }
+
+    const syncPlan = [];
+    const skippedTables = [];
+    let uploadTotalRows = 0;
+    for (const srcTable of tableNames) {
+      const rows = tables[srcTable] || [];
+      if (!rows.length) continue;
+      if (targetTableMap) {
+        const matched = targetTableMap.get(srcTable.toLowerCase());
+        if (!matched) {
+          skippedTables.push(srcTable);
+          continue;
+        }
+        syncPlan.push({ srcTable, targetTable: matched, rows });
+        uploadTotalRows += rows.length;
+      } else {
+        syncPlan.push({ srcTable, targetTable: srcTable, rows });
+        uploadTotalRows += rows.length;
+      }
+    }
+
+    notify({ stage: 'reset', percent: 30, totalRows: uploadTotalRows, doneRows: 0, message: 'Preparing target database...' });
     await window.API.request('/api/lpp/import-json', {
       method: 'POST',
       body: { action: 'reset' }
@@ -208,36 +242,37 @@
     let importedTotal = 0;
     let tablesImported = 0;
 
-    for (const table of tableNames) {
-      const rows = tables[table] || [];
-      if (!rows.length) continue;
-
+    for (const { targetTable, rows } of syncPlan) {
       let tableInserted = 0;
       for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
         const chunk = rows.slice(i, i + CHUNK_SIZE);
         const res = await window.API.request('/api/lpp/import-json', {
           method: 'POST',
-          body: { action: 'chunk', table, rows: chunk }
+          body: { action: 'chunk', table: targetTable, rows: chunk }
         });
+        if (res && res.skipped) {
+          skippedTables.push(targetTable);
+          break;
+        }
         const inserted = Number(res && res.inserted != null ? res.inserted : chunk.length);
         tableInserted += inserted;
         doneRows += chunk.length;
         importedTotal += inserted;
 
-        const pct = totalRows > 0 ? Math.min(94, Math.round(30 + (doneRows / totalRows) * 64)) : 90;
+        const pct = uploadTotalRows > 0 ? Math.min(94, Math.round(30 + (doneRows / uploadTotalRows) * 64)) : 90;
         notify({
           stage: 'chunk',
-          table,
+          table: targetTable,
           doneRows,
-          totalRows,
+          totalRows: uploadTotalRows,
           percent: pct,
-          message: `Importing ${table} (${doneRows}/${totalRows} rows)...`
+          message: `Importing ${targetTable} (${doneRows}/${uploadTotalRows} rows)...`
         });
       }
       if (tableInserted > 0) tablesImported++;
     }
 
-    notify({ stage: 'finalize', percent: 96, doneRows, totalRows, message: 'Finalizing import session...' });
+    notify({ stage: 'finalize', percent: 96, doneRows, totalRows: uploadTotalRows, message: 'Finalizing import session...' });
     const finRes = await window.API.request('/api/lpp/import-json', {
       method: 'POST',
       body: {
@@ -253,15 +288,18 @@
       stage: 'done',
       percent: 100,
       doneRows: importedTotal,
-      totalRows,
-      message: `Completed: ${tablesImported} tables, ${importedTotal} rows imported.`
+      totalRows: uploadTotalRows,
+      message: skippedTables.length
+        ? `Imported ${importedTotal} rows across ${tablesImported} tables (${skippedTables.length} auxiliary Re-Plot tables skipped).`
+        : `Imported ${importedTotal} rows across ${tablesImported} tables.`
     });
 
     return {
       ok: true,
-      tablesImported: Number(finRes?.tablesImported ?? tablesImported),
-      totalRows: Number(finRes?.totalRowsImported ?? importedTotal),
-      sessionId: finRes?.sessionId ?? null
+      tablesImported,
+      totalRows: importedTotal,
+      skippedTables,
+      sessionId: finRes ? finRes.sessionId : null
     };
   }
 
