@@ -44,7 +44,8 @@
       plot_cs_desc: 'नापी तथा मालपोत डिजिटल एकीकरण पश्चात उपलब्ध हुनेछ। हाल यो सेवाको पूर्वावलोकन (Preview) मात्र देखाइएको छ। विस्तृत जानकारीको लागि आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।',
       plot_lookup_heading: 'साविक कित्ता तथा नयाँ घडेरी खोजी',
       plot_live_badge: 'प्रत्यक्ष खोज / Live Search',
-      plot_lookup_hint: 'आफ्नो साविक कित्ता नं., नक्सा सिट नं. वा जग्गाधनीको नाम मध्ये कम्तिमा एक विवरण हालेर खोज्नुहोस्।',
+      plot_lookup_hint: 'आफ्नो साविक कित्ता नं., नक्सा सिट नं., नयाँ घडेरी नं. वा जग्गाधनीको नाम मध्ये कम्तिमा एक विवरण हालेर खोज्नुहोस्।',
+      plot_new_plot_no: 'नयाँ घडेरी / प्लट नं. (New Plot No.)',
       plot_disabled_title: 'कित्ता तथा लालपुर्जा खोज सेवा हाल अस्थायी रूपमा बन्द छ',
       plot_disabled_desc: 'प्रशासनबाट हाल यो सेवा निष्क्रिय गरिएको छ। विस्तृत जानकारीका लागि कृपया आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।',
       plot_sabik_kitta: 'साविक कित्ता नं. (Sabik Kitta No.)',
@@ -52,7 +53,39 @@
       plot_owner_name: 'जग्गाधनीको नाम (Landowner Name)',
       plot_search_btn: 'कित्ता विवरण खोज्नुहोस्',
       plot_clear_btn: 'सफा गर्नुहोस्',
-      plot_no_query: 'खोज्नको लागि कृपया कम्तिमा एक विवरण (कित्ता नं., सिट नं. वा नाम) लेख्नुहोस्।',
+      plot_no_query: 'खोज्नको लागि कृपया कम्तिमा एक विवरण (कित्ता नं., सिट नं., नयाँ प्लट नं. वा नाम) लेख्नुहोस्।',
+      dossier_print_btn: 'प्रिन्ट / सेभ गर्नुहोस्',
+      dossier_finalized: 'अन्तिम स्वीकृत',
+      dossier_in_progress: 'प्रक्रियामा',
+      dossier_malpot: 'मालपोत स्रेस्ता',
+      dossier_moth: 'मोठ नं.',
+      dossier_paana: 'पाना नं.',
+      dossier_co_owners: 'सह-जग्गाधनीहरू',
+      dossier_area_summary: 'क्षेत्रफल तथा योगदान सारांश',
+      dossier_orig_area: 'साविक क्षेत्रफल',
+      dossier_eff_area: 'फिल्ड / कायम क्षेत्रफल',
+      dossier_total_contrib: 'कुल जग्गा योगदान',
+      dossier_net_return: 'फिर्ता पाउने खुद क्षेत्रफल',
+      dossier_assigned_area: 'बाँडफाँड गरिएको घडेरी क्षेत्रफल',
+      dossier_area_diff: 'क्षेत्रफल फरक',
+      dossier_cash_comp: 'नगद क्षतिपूर्ति / समायोजन',
+      dossier_contrib_table: 'विस्तृत योगदान तथा कटौती विवरण',
+      dossier_col_cat: 'शीर्षक',
+      dossier_col_type: 'प्रकार',
+      dossier_col_rate: 'दर (%)',
+      dossier_col_app_area: 'लागू क्षेत्रफल',
+      dossier_col_contrib_area: 'योगदान क्षेत्रफल',
+      dossier_col_note: 'कैफियत',
+      dossier_manual_override: 'म्यानुअल समायोजन',
+      dossier_replot_heading: 'बाँडफाँड गरिएको नयाँ घडेरी तथा सडक पहुँच',
+      dossier_frontages: 'सडक पहुँच (Frontage)',
+      dossier_buildings: 'संरचना / भवन विवरण',
+      dossier_bldg_code: 'कोड',
+      dossier_bldg_name: 'नाम / विवरण',
+      dossier_bldg_use: 'प्रयोजन',
+      dossier_bldg_type: 'संरचना प्रकार',
+      dossier_bldg_storey: 'तल्ला',
+      dossier_bldg_plinth: 'प्लिन्थ क्षेत्रफल',
       plot_no_results: 'तपाईंको खोज अनुसार कुनै कित्ता विवरण फेला परेन। कृपया विवरण जाँच गरी पुनः प्रयास गर्नुहोस् वा PIU बैरेनीमा सम्पर्क गर्नुहोस्।',
       plot_api_fallback: 'डिजिटल कित्ता खोज सेवा हाल अस्थायी रूपमा उपलब्ध छैन (शीघ्र आउँदैछ)। विस्तृत जानकारीको लागि PIU बैरेनीमा सम्पर्क गर्नुहोस्।',
       stage_1: 'दर्ता / विचाराधीन',
@@ -141,7 +174,8 @@
       plot_cs_desc: 'Will be available after Survey (Napi) and Land Revenue (Malpot) digital integration. Currently displaying a preview skeleton only. For immediate queries, please contact the PIU Office at Baireni.',
       plot_lookup_heading: 'Sabik Kitta & New Plot Search',
       plot_live_badge: 'Live Search / प्रत्यक्ष खोज',
-      plot_lookup_hint: 'Enter at least one field — Sabik Kitta No., Map Sheet No., or Landowner Name — to search live records.',
+      plot_lookup_hint: 'Enter at least one field — Sabik Kitta No., Map Sheet No., New Plot No., or Landowner Name — to view your transparent record.',
+      plot_new_plot_no: 'New Plot No.',
       plot_disabled_title: 'Plot & Lalpurja Lookup is currently paused',
       plot_disabled_desc: 'This lookup service has been temporarily disabled by the project administrator. Please contact the PIU Office at Baireni for inquiries.',
       plot_sabik_kitta: 'Sabik Kitta No.',
@@ -149,7 +183,39 @@
       plot_owner_name: 'Landowner Full Name',
       plot_search_btn: 'Lookup Plot Status',
       plot_clear_btn: 'Clear',
-      plot_no_query: 'Please enter at least one search filter (Sabik Kitta, Map Sheet, or Owner Name).',
+      plot_no_query: 'Please enter at least one search filter (Sabik Kitta, Map Sheet, New Plot No., or Owner Name).',
+      dossier_print_btn: 'Print / Save Sheet',
+      dossier_finalized: 'Finalized',
+      dossier_in_progress: 'In Progress',
+      dossier_malpot: 'Malpot Reference',
+      dossier_moth: 'Moth No.',
+      dossier_paana: 'Paana No.',
+      dossier_co_owners: 'Co-Owners',
+      dossier_area_summary: 'Area & Contribution Summary',
+      dossier_orig_area: 'Original Area',
+      dossier_eff_area: 'Field / Effective Area',
+      dossier_total_contrib: 'Total Contribution',
+      dossier_net_return: 'Net Returnable Area',
+      dossier_assigned_area: 'Assigned Replotted Area',
+      dossier_area_diff: 'Area Difference',
+      dossier_cash_comp: 'Cash Compensation',
+      dossier_contrib_table: 'Itemized Contributions & Deductions',
+      dossier_col_cat: 'Category',
+      dossier_col_type: 'Type',
+      dossier_col_rate: 'Rate (%)',
+      dossier_col_app_area: 'Applicable Area',
+      dossier_col_contrib_area: 'Contributed Area',
+      dossier_col_note: 'Note',
+      dossier_manual_override: 'Manual Override',
+      dossier_replot_heading: 'Assigned Replotted Plot(s) & Road Frontages',
+      dossier_frontages: 'Road Frontages',
+      dossier_buildings: 'Building Inventory',
+      dossier_bldg_code: 'Code',
+      dossier_bldg_name: 'Name / Description',
+      dossier_bldg_use: 'Use',
+      dossier_bldg_type: 'Structure Type',
+      dossier_bldg_storey: 'Storeys',
+      dossier_bldg_plinth: 'Plinth Area',
       plot_no_results: 'No matching parcel records were found. Please check your details and try again, or contact the PIU Office at Baireni.',
       plot_api_fallback: 'The digital parcel lookup service is temporarily unavailable (Coming Soon). Please contact the PIU Office at Baireni.',
       stage_1: 'Pending Review',
@@ -628,10 +694,277 @@
     });
   }
 
-  /* ==================== LIVE PARCEL & LALPURJA LOOKUP ==================== */
+  /* ==================== LIVE PARCEL & TRANSPARENCY DOSSIER LOOKUP ==================== */
   let lastParcelLookup = null;
 
   const PARCEL_STAGES = ['pending', 'survey_verified', 'shresta_matched', 'lalpurja_issued'];
+
+  function formatAreaByDisplayConfig(sqmVal, dc) {
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+    const isEn = lang() === 'en';
+    const n = Number(sqmVal);
+    if (!Number.isFinite(n)) return '-';
+    const cfg = dc && typeof dc === 'object' ? dc : {};
+    const showSqm = cfg.show_area_sqm !== false;
+    const showRapd = cfg.show_area_rapd !== false;
+    const showBkd = cfg.show_area_bkd === true;
+    const parts = [];
+    if (window.NepalArea) {
+      if (showRapd && typeof window.NepalArea.sqmToRapd === 'function') {
+        const r = window.NepalArea.sqmToRapd(n);
+        if (r) parts.push(`${isEn ? r.en : r.ne} ${isEn ? 'RAPD' : 'रो.'}`);
+      }
+      if (showBkd && typeof window.NepalArea.sqmToBkd === 'function') {
+        const bk = window.NepalArea.sqmToBkd(n);
+        if (bk) parts.push(`${isEn ? bk.en : bk.ne} ${isEn ? 'BKD' : 'बि.'}`);
+      }
+    }
+    if (showSqm || !parts.length) {
+      const formatted = n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      parts.push(`${numFn(formatted)} ${isEn ? 'sq.m.' : 'व.मि.'}`);
+    }
+    return parts.join(' / ');
+  }
+
+  function formatNprAmount(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return '';
+    const isEn = lang() === 'en';
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+    const formatted = n.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+    return `${isEn ? 'NPR' : 'रु.'} ${numFn(formatted)}`;
+  }
+
+  function renderDossierCards(dossiers, displayConfig) {
+    const isEn = lang() === 'en';
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+    const dc = displayConfig || {};
+
+    return `<div class="parcel-results-list">${dossiers.map((d) => {
+      const owner = d.owner || {};
+      const bp = d.baselineParcel || {};
+      const sum = d.summary || null;
+      const malpot = Array.isArray(d.malpotReferences) ? d.malpotReferences : [];
+      const coOwners = Array.isArray(d.coOwners) ? d.coOwners : [];
+      const frontages = Array.isArray(d.frontages) ? d.frontages : [];
+      const contributions = Array.isArray(d.contributions) ? d.contributions : [];
+      const replottedPlots = Array.isArray(d.replottedPlots) ? d.replottedPlots : [];
+      const buildings = Array.isArray(d.buildings) ? d.buildings : [];
+
+      const ownerName = isEn
+        ? (owner.FullName || owner.FullNameNe || '-')
+        : (owner.FullNameNe || owner.FullName || '-');
+      const kittaNo = bp.ParcelNo || '-';
+      const finalized = sum ? Boolean(sum.IsFinalized) : false;
+
+      const metaBits = [];
+      if (owner.CitizenshipNumberMasked) {
+        metaBits.push(`<span><i class="far fa-id-card"></i> ${esc(isEn ? 'Citizenship' : 'नागरिकता')}: <strong>${esc(numFn(owner.CitizenshipNumberMasked))}</strong></span>`);
+      }
+      if (bp.MapSheetNo) {
+        metaBits.push(`<span><i class="fas fa-map"></i> ${esc(isEn ? 'Sheet' : 'सिट')}: <strong>${esc(numFn(bp.MapSheetNo))}</strong></span>`);
+      }
+      if (bp.WardNo) {
+        metaBits.push(`<span><i class="fas fa-map-pin"></i> ${esc(pt('label_ward'))}: <strong>${esc(numFn(bp.WardNo))}</strong></span>`);
+      }
+      if (bp.LandOwnershipType) {
+        metaBits.push(`<span><i class="fas fa-file-contract"></i> <strong>${esc(bp.LandOwnershipType)}</strong></span>`);
+      } else if (bp.LandUse) {
+        metaBits.push(`<span><i class="fas fa-layer-group"></i> <strong>${esc(bp.LandUse)}</strong></span>`);
+      }
+
+      // Malpot & Co-owners strip
+      const stripItems = [];
+      if (malpot.length) {
+        const refText = malpot.map(m => `${pt('dossier_moth')}: ${numFn(m.MothNo || '-')}, ${pt('dossier_paana')}: ${numFn(m.PaanaNo || '-')}`).join(' | ');
+        stripItems.push(`<div class="dossier-strip-item"><i class="fas fa-book" style="color:#d97706;"></i> <strong>${esc(pt('dossier_malpot'))}:</strong> ${esc(refText)}</div>`);
+      }
+      if (coOwners.length) {
+        const coText = coOwners.map(co => `${co.FullName || '-'}${co.OwnershipSharePercent !== undefined && co.OwnershipSharePercent !== null ? ` (${numFn(co.OwnershipSharePercent)}%)` : ''}`).join(', ');
+        stripItems.push(`<div class="dossier-strip-item"><i class="fas fa-users" style="color:#d97706;"></i> <strong>${esc(pt('dossier_co_owners'))}:</strong> ${esc(coText)}</div>`);
+      }
+      if (bp.HasTenant && bp.TenantName) {
+        stripItems.push(`<div class="dossier-strip-item"><i class="fas fa-user-friends" style="color:#d97706;"></i> <strong>${esc(isEn ? 'Tenant' : 'मोही')}:</strong> ${esc(bp.TenantName)}</div>`);
+      }
+
+      // Area & Calculation Summary KPIs
+      const kpis = [];
+      const origSqm = sum && sum.OriginalAreaSqm !== undefined ? sum.OriginalAreaSqm : bp.OriginalAreaSqm;
+      const effSqm = sum && sum.EffectiveAreaSqm !== undefined ? sum.EffectiveAreaSqm : (bp.EffectiveAreaSqm ?? bp.FieldMeasuredAreaSqm);
+      if (origSqm !== undefined && origSqm !== null) {
+        kpis.push({ label: pt('dossier_orig_area'), val: formatAreaByDisplayConfig(origSqm, dc), cls: '' });
+      }
+      if (effSqm !== undefined && effSqm !== null) {
+        kpis.push({ label: pt('dossier_eff_area'), val: formatAreaByDisplayConfig(effSqm, dc), cls: '' });
+      }
+      if (sum) {
+        if (sum.TotalContributionSqm !== undefined && sum.TotalContributionSqm !== null) {
+          const pct = sum.TotalContributionPercent !== undefined && sum.TotalContributionPercent !== null
+            ? `${numFn(Number(sum.TotalContributionPercent).toFixed(2))}% • `
+            : '';
+          kpis.push({ label: pt('dossier_total_contrib'), val: `${pct}${formatAreaByDisplayConfig(sum.TotalContributionSqm, dc)}`, cls: 'highlight-amber' });
+        }
+        if (sum.NetReturnableAreaSqm !== undefined && sum.NetReturnableAreaSqm !== null) {
+          kpis.push({ label: pt('dossier_net_return'), val: formatAreaByDisplayConfig(sum.NetReturnableAreaSqm, dc), cls: 'highlight' });
+        }
+        if (sum.ReplottedAreaAssignedSqm !== undefined && sum.ReplottedAreaAssignedSqm !== null) {
+          kpis.push({ label: pt('dossier_assigned_area'), val: formatAreaByDisplayConfig(sum.ReplottedAreaAssignedSqm, dc), cls: 'highlight-green' });
+        }
+        if (sum.AreaDifferenceSqm !== undefined && sum.AreaDifferenceSqm !== null) {
+          const diffSign = Number(sum.AreaDifferenceSqm) > 0 ? '+' : '';
+          kpis.push({ label: pt('dossier_area_diff'), val: `${diffSign}${formatAreaByDisplayConfig(sum.AreaDifferenceSqm, dc)}`, cls: '' });
+        }
+        if (sum.CashCompensationAmount !== undefined && sum.CashCompensationAmount !== null && dc.transparency_show_cash_comp !== false) {
+          kpis.push({ label: pt('dossier_cash_comp'), val: formatNprAmount(sum.CashCompensationAmount), cls: 'highlight-amber' });
+        }
+      }
+
+      // Itemized Contributions table
+      const contribHtml = contributions.length ? `
+        <h5 class="dossier-subhead"><i class="fas fa-calculator"></i> ${esc(pt('dossier_contrib_table'))}</h5>
+        <div class="dossier-table-wrap">
+          <table class="dossier-table">
+            <thead>
+              <tr>
+                <th>${esc(pt('dossier_col_cat'))}</th>
+                <th>${esc(pt('dossier_col_type'))}</th>
+                <th>${esc(pt('dossier_col_rate'))}</th>
+                <th>${esc(pt('dossier_col_app_area'))}</th>
+                <th>${esc(pt('dossier_col_contrib_area'))}</th>
+                <th>${esc(pt('dossier_col_note'))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${contributions.map(c => {
+                const cName = isEn ? (c.CategoryName || c.CategoryNameNe || '-') : (c.CategoryNameNe || c.CategoryName || '-');
+                const cType = c.ContributionType || (c.IsDeduction ? (isEn ? 'Deduction' : 'कटौती') : (isEn ? 'General' : 'सामान्य'));
+                return `
+                  <tr>
+                    <td><strong>${esc(cName)}</strong></td>
+                    <td><span class="p-badge ${c.IsDeduction ? 'p-badge-gold' : 'p-badge-user'}">${esc(cType)}</span></td>
+                    <td>${c.RateApplied !== undefined && c.RateApplied !== null ? esc(`${numFn(c.RateApplied)}%`) : '-'}</td>
+                    <td>${c.ApplicableAreaSqm !== undefined && c.ApplicableAreaSqm !== null ? esc(formatAreaByDisplayConfig(c.ApplicableAreaSqm, dc)) : '-'}</td>
+                    <td><strong>${c.ContributionAmountSqm !== undefined && c.ContributionAmountSqm !== null ? esc(formatAreaByDisplayConfig(c.ContributionAmountSqm, dc)) : '-'}</strong></td>
+                    <td>${c.IsManualOverride ? `<span class="p-badge p-badge-neutral">${esc(pt('dossier_manual_override'))}</span>` : '-'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : '';
+
+      // Assigned Replotted Plots & Frontages
+      const frontageChipsHtml = frontages.length ? `
+        <div class="frontage-chips">
+          ${frontages.map(f => {
+            const bits = [f.RoadName || (isEn ? 'Road' : 'सडक')];
+            if (f.RoadWidth) bits.push(`${numFn(f.RoadWidth)}m`);
+            if (f.FacingDirection) bits.push(f.FacingDirection);
+            if (f.FrontageLength) bits.push(`(${numFn(f.FrontageLength)}m)`);
+            return `<span class="frontage-chip"><i class="fas fa-road"></i> ${esc(bits.join(' • '))}</span>`;
+          }).join('')}
+        </div>
+      ` : '';
+
+      const replottedHtml = (replottedPlots.length || frontages.length) ? `
+        <h5 class="dossier-subhead"><i class="fas fa-th-large"></i> ${esc(pt('dossier_replot_heading'))}</h5>
+        ${replottedPlots.map(rp => {
+          const plotLabel = rp.DerivedNumber || rp.SystemGeneratedNumber || '-';
+          const blockText = [rp.BlockName, rp.BlockCode ? `(${rp.BlockCode})` : ''].filter(Boolean).join(' ');
+          const statusKey = String(rp.LalpurjaStatus || 'pending').toLowerCase();
+          return `
+            <div class="replot-card">
+              <div class="replot-card-head">
+                <div>
+                  <strong style="color:#154360; font-size:0.98rem;"><i class="fas fa-draw-polygon" style="color:#059669;"></i> ${esc(isEn ? 'Plot' : 'घडेरी')} #${esc(numFn(plotLabel))}</strong>
+                  ${blockText ? `<span style="color:#516274; font-size:0.84rem; margin-left:8px;">${esc(blockText)}</span>` : ''}
+                  ${rp.PlotTypeName ? `<span class="p-badge p-badge-user" style="margin-left:8px;">${esc(rp.PlotTypeName)}</span>` : ''}
+                </div>
+                <div style="font-size:0.86rem; font-weight:700; color:#065f46;">
+                  ${rp.PlotAreaSqm !== undefined && rp.PlotAreaSqm !== null ? esc(formatAreaByDisplayConfig(rp.PlotAreaSqm, dc)) : ''}
+                  ${rp.LalpurjaNo ? `<span class="p-badge p-badge-resolved" style="margin-left:8px;">${esc(isEn ? 'Lalpurja' : 'लालपुर्जा')}: ${esc(numFn(rp.LalpurjaNo))}</span>` : ''}
+                </div>
+              </div>
+              ${renderParcelStageTracker(statusKey)}
+            </div>
+          `;
+        }).join('')}
+        ${frontages.length ? `<div style="margin-top:6px;"><small style="color:#64748b; font-weight:600;">${esc(pt('dossier_frontages'))}:</small>${frontageChipsHtml}</div>` : ''}
+      ` : '';
+
+      // Buildings Inventory
+      const buildingsHtml = buildings.length ? `
+        <h5 class="dossier-subhead"><i class="fas fa-building"></i> ${esc(pt('dossier_buildings'))}</h5>
+        <div class="dossier-table-wrap">
+          <table class="dossier-table">
+            <thead>
+              <tr>
+                <th>${esc(pt('dossier_bldg_code'))}</th>
+                <th>${esc(pt('dossier_bldg_name'))}</th>
+                <th>${esc(pt('dossier_bldg_use'))}</th>
+                <th>${esc(pt('dossier_bldg_type'))}</th>
+                <th>${esc(pt('dossier_bldg_storey'))}</th>
+                <th>${esc(pt('dossier_bldg_plinth'))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${buildings.map(b => `
+                <tr>
+                  <td><strong>${esc(numFn(b.BuildingCode || '-'))}</strong></td>
+                  <td>${esc(b.BuildingName || '-')}</td>
+                  <td>${esc(b.BuildingUse || '-')}</td>
+                  <td>${esc(b.ConstructionType || '-')}</td>
+                  <td>${esc(b.StoreyCount !== undefined && b.StoreyCount !== null ? numFn(b.StoreyCount) : '-')}</td>
+                  <td>${b.PlinthAreaSqm !== undefined && b.PlinthAreaSqm !== null ? esc(formatAreaByDisplayConfig(b.PlinthAreaSqm, dc)) : '-'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : '';
+
+      return `
+        <div class="dossier-card">
+          <div class="dossier-header">
+            <div>
+              <h4 class="dossier-title">
+                <i class="fas fa-user-check" style="color:#d97706;"></i>
+                <span>${esc(ownerName)}</span>
+                <span class="p-badge p-badge-neutral" style="font-size:0.78rem;">${esc(isEn ? 'Kitta' : 'कित्ता')} #${esc(numFn(kittaNo))}</span>
+              </h4>
+              ${metaBits.length ? `<div class="dossier-meta-line">${metaBits.join('')}</div>` : ''}
+            </div>
+            <div class="dossier-header-actions">
+              ${sum ? `<span class="p-badge ${finalized ? 'p-badge-resolved' : 'p-badge-gold'}">${esc(finalized ? pt('dossier_finalized') : pt('dossier_in_progress'))}</span>` : ''}
+              <button type="button" class="p-btn p-btn-outline p-btn-sm no-print dossier-print-btn">
+                <i class="fas fa-print"></i> ${esc(pt('dossier_print_btn'))}
+              </button>
+            </div>
+          </div>
+
+          ${stripItems.length ? `<div class="dossier-strip">${stripItems.join('')}</div>` : ''}
+
+          ${kpis.length ? `
+            <h5 class="dossier-subhead" style="margin-top:0;"><i class="fas fa-chart-area"></i> ${esc(pt('dossier_area_summary'))}</h5>
+            <div class="dossier-kpi-grid">
+              ${kpis.map(k => `
+                <div class="dossier-kpi ${k.cls}">
+                  <div class="dk-label">${esc(k.label)}</div>
+                  <div class="dk-val">${esc(k.val)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${contribHtml}
+          ${replottedHtml}
+          ${buildingsHtml}
+          ${bp.Remarks ? `<div class="parcel-remarks-box"><strong>${esc(isEn ? 'Remarks:' : 'कैफियत:')}</strong> ${esc(bp.Remarks)}</div>` : ''}
+        </div>
+      `;
+    }).join('')}</div>`;
+  }
 
   function parcelFieldPresent(obj, key) {
     return obj && Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== null && obj[key] !== undefined && String(obj[key]).trim() !== '';
@@ -716,6 +1049,19 @@
 
     if (lastParcelLookup.error) {
       resultsEl.innerHTML = `<div class="p-alert p-alert-info p-mt-2"><i class="fas fa-info-circle"></i><span>${esc(lastParcelLookup.error)}</span></div>`;
+      return;
+    }
+
+    if (lastParcelLookup.mode === 'transparency') {
+      const dossiers = lastParcelLookup.dossiers || [];
+      if (!dossiers.length) {
+        resultsEl.innerHTML = `<div class="p-empty p-mt-2"><i class="fas fa-search"></i><p>${esc(pt('plot_no_results'))}</p></div>`;
+        return;
+      }
+      resultsEl.innerHTML = renderDossierCards(dossiers, lastParcelLookup.displayConfig);
+      resultsEl.querySelectorAll('.dossier-print-btn').forEach(btn => {
+        btn.addEventListener('click', () => window.print());
+      });
       return;
     }
 
@@ -804,11 +1150,12 @@
   async function runParcelLookup() {
     const kitta = (document.getElementById('lookup-kitta')?.value || '').trim();
     const sheet = (document.getElementById('lookup-sheet')?.value || '').trim();
+    const plot = (document.getElementById('lookup-plot')?.value || '').trim();
     const owner = (document.getElementById('lookup-owner')?.value || '').trim();
     const resultsEl = document.getElementById('parcel-lookup-results');
     const btn = document.getElementById('lookup-search-btn');
 
-    if (!kitta && !sheet && !owner) {
+    if (!kitta && !sheet && !plot && !owner) {
       lastParcelLookup = { enabled: true, error: pt('plot_no_query') };
       renderParcelLookupResults();
       return;
@@ -819,13 +1166,40 @@
       resultsEl.innerHTML = `<div class="p-empty p-mt-2"><i class="fas fa-spinner fa-spin"></i></div>`;
     }
 
+    const qs = new URLSearchParams();
+    if (kitta) qs.set('kitta', kitta);
+    if (sheet) qs.set('sheet', sheet);
+    if (plot) qs.set('plot', plot);
+    if (owner) qs.set('owner', owner);
+
     try {
-      const qs = new URLSearchParams();
-      if (kitta) qs.set('kitta', kitta);
-      if (sheet) qs.set('sheet', sheet);
-      if (owner) qs.set('owner', owner);
+      // 1. Primary: Relational .lpp Landowner Transparency Dossier API
+      try {
+        const lppRes = await window.API.request(`/api/lpp/parcels/transparency?${qs.toString()}`);
+        if (lppRes && lppRes.enabled === false) {
+          lastParcelLookup = { enabled: false, parcels: [] };
+          renderParcelLookupResults();
+          return;
+        }
+        if (lppRes && Array.isArray(lppRes.dossiers) && lppRes.dossiers.length > 0) {
+          lastParcelLookup = {
+            mode: 'transparency',
+            enabled: true,
+            displayConfig: lppRes.displayConfig || {},
+            dossiers: lppRes.dossiers
+          };
+          renderParcelLookupResults();
+          return;
+        }
+      } catch (lppErr) {
+        // Gracefully fall back to legacy /api/public/parcels/lookup on 404 or unavailability
+        console.warn('LPP transparency lookup fallback:', lppErr && lppErr.message);
+      }
+
+      // 2. Fallback: Legacy public parcel lookup
       const res = await window.API.request(`/api/public/parcels/lookup?${qs.toString()}`);
       lastParcelLookup = {
+        mode: 'legacy',
         enabled: res.enabled !== false,
         parcels: Array.isArray(res.parcels) ? res.parcels : []
       };
@@ -904,7 +1278,7 @@
       });
     }
     document.getElementById('lookup-clear-btn')?.addEventListener('click', () => {
-      ['lookup-kitta', 'lookup-sheet', 'lookup-owner'].forEach(id => {
+      ['lookup-kitta', 'lookup-sheet', 'lookup-plot', 'lookup-owner'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });

@@ -32,7 +32,14 @@ const DEFAULT_DISPLAY_CONFIG = {
   show_mit_highlight: true,
   show_before_after: true,
   show_way_forward: true,
-  show_legal_framework: true
+  show_legal_framework: true,
+  transparency_show_contributions: true,
+  transparency_show_cash_comp: true,
+  transparency_show_malpot: true,
+  transparency_show_frontages: true,
+  transparency_show_replotted: true,
+  transparency_show_buildings: true,
+  transparency_mask_citizenship: true
 };
 
 if (!fs.existsSync(DATA_DIR)) {

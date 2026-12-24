@@ -156,8 +156,135 @@ const DEFAULT_DISPLAY_CONFIG = {
   show_mit_highlight: true,
   show_before_after: true,
   show_way_forward: true,
-  show_legal_framework: true
+  show_legal_framework: true,
+  transparency_show_contributions: true,
+  transparency_show_cash_comp: true,
+  transparency_show_malpot: true,
+  transparency_show_frontages: true,
+  transparency_show_replotted: true,
+  transparency_show_buildings: true,
+  transparency_mask_citizenship: true
 };
+
+const LPP_TABLE_IMPORT_ORDER = [
+  'tblProjectInfo',
+  'tblProjectSettings',
+  'tblPlotTypes',
+  'tblImportSessions',
+  'tblLandOwners',
+  'tblMalpotReferences',
+  'tblBlocks',
+  'tblRoads',
+  'tblBaselineParcels',
+  'tblBaselineParcelCoOwners',
+  'tblReplottedParcels',
+  'tblReplottedParcelOwners',
+  'tblOriginalToReplottedMaps',
+  'tblParcelFrontages',
+  'tblContributionCategories',
+  'tblParcelContributions',
+  'tblParcelContributionSummaries',
+  'tblBuildingInventories',
+  'tblPolicySets',
+  'tblPolicyClauses',
+  'tblPolicyParameters',
+  'tblCitizenshipConflicts',
+  'tblValidationErrors'
+];
+
+const CMS_COLLECTIONS = [
+  'notices',
+  'documents',
+  'gallery',
+  'grievances',
+  'discussions',
+  'users_profile'
+];
+
+function quoteIdent(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+function normalizeSqlValue(val) {
+  if (val === undefined) return null;
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  if (val !== null && typeof val === 'object') return JSON.stringify(val);
+  return val;
+}
+
+function maskCitizenship(raw, shouldMask) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (!shouldMask) return s;
+  let visibleLeft = 4;
+  const chars = s.split('');
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    if (/[0-9A-Za-z०-९]/.test(chars[i])) {
+      if (visibleLeft > 0) {
+        visibleLeft -= 1;
+      } else {
+        chars[i] = '*';
+      }
+    }
+  }
+  return chars.join('');
+}
+
+function getCfArchitectureStatus(env) {
+  const projectId = String((env && env.FIREBASE_PROJECT_ID) || '').trim();
+  const apiKey = String((env && env.FIREBASE_API_KEY) || '').trim();
+  const authDomain = String((env && env.FIREBASE_AUTH_DOMAIN) || '').trim();
+  const storageBucket = String((env && env.FIREBASE_STORAGE_BUCKET) || '').trim();
+  const isConfigured = Boolean(projectId && apiKey);
+  return {
+    relationalEngine: {
+      type: 'cloudflare-d1-lpp',
+      file: 'baireni-db (tbl* schema)',
+      status: 'active'
+    },
+    cmsEngine: {
+      provider: isConfigured ? 'firebase' : 'sqlite-fallback',
+      firebaseConfigured: isConfigured,
+      projectId: projectId || null,
+      authDomain: authDomain || (projectId ? `${projectId}.firebaseapp.com` : null),
+      storageBucket: storageBucket || (projectId ? `${projectId}.appspot.com` : null),
+      collections: CMS_COLLECTIONS
+    }
+  };
+}
+
+function orderLppTablesFkSafe(tableNames) {
+  const knownOrder = new Map(LPP_TABLE_IMPORT_ORDER.map((t, i) => [t, i]));
+  return [...tableNames].sort((a, b) => {
+    const ia = knownOrder.has(a) ? knownOrder.get(a) : 9999;
+    const ib = knownOrder.has(b) ? knownOrder.get(b) : 9999;
+    if (ia !== ib) return ia - ib;
+    return a.localeCompare(b);
+  });
+}
+
+async function listLppTablesD1(db) {
+  const rows = await dbAll(
+    db,
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'tbl%' ORDER BY name ASC"
+  );
+  return rows.map((r) => r.name);
+}
+
+async function resolveValidLppTableD1(db, rawName) {
+  const name = String(rawName || '').trim();
+  const validTables = await listLppTablesD1(db);
+  return validTables.find((t) => t.toLowerCase() === name.toLowerCase()) || null;
+}
+
+async function getLppTableColumnsD1(db, tableName) {
+  return dbAll(db, `PRAGMA table_info(${quoteIdent(tableName)})`);
+}
+
+function getPrimaryKeyColumn(cols) {
+  const pk = cols.find((c) => Number(c.pk) === 1);
+  return pk ? pk.name : 'Id';
+}
 
 function mergeDisplayConfig(raw) {
   let parsed = raw;
@@ -2390,6 +2517,577 @@ async function handleApi(request, env, url) {
       }
       return json({ ok: true, settings: await getSettingsMap(db) });
     }
+  }
+
+  // ---------------- .LPP RELATIONAL LAND POOLING ----------------
+  if (path.startsWith('/api/lpp/')) {
+    // Public transparency lookup endpoint
+    if (path === '/api/lpp/parcels/transparency' && method === 'GET') {
+      const displayConfig = await getDisplayConfig(db);
+      if (!displayConfig.show_parcel_lookup) {
+        return json({ ok: true, enabled: false, displayConfig, dossiers: [] });
+      }
+      const kitta = NepalArea.toAsciiDigits(String(url.searchParams.get('kitta') || '')).trim();
+      const sheet = NepalArea.toAsciiDigits(String(url.searchParams.get('sheet') || '')).trim();
+      const owner = String(url.searchParams.get('owner') || '').trim();
+      const plot = NepalArea.toAsciiDigits(String(url.searchParams.get('plot') || '')).trim();
+      const citizenship = NepalArea.toAsciiDigits(String(url.searchParams.get('citizenship') || '')).trim();
+      if (!kitta && !sheet && !owner && !plot && !citizenship) {
+        return json({ ok: true, enabled: true, displayConfig, dossiers: [] });
+      }
+
+      let sql = `
+        SELECT DISTINCT bp.*,
+          lo.FullName AS OwnerFullName,
+          lo.FullNameNe AS OwnerFullNameNe,
+          lo.FatherOrSpouseName AS OwnerFatherOrSpouseName,
+          lo.CitizenshipNumber AS OwnerCitizenshipNumber,
+          lo.PermanentAddress AS OwnerPermanentAddress
+        FROM tblBaselineParcels bp
+        JOIN tblLandOwners lo ON lo.Id = bp.LandOwnerId
+        LEFT JOIN tblOriginalToReplottedMaps m ON m.BaselineParcelId = bp.Id
+        LEFT JOIN tblReplottedParcels rp ON rp.Id = m.ReplottedParcelId
+        WHERE 1=1
+      `;
+      const params = [];
+      if (kitta) {
+        const like = `%${kitta}%`;
+        sql += ' AND (bp.ParcelNo LIKE ? OR bp.FullUniqueParcelCode LIKE ?)';
+        params.push(like, like);
+      }
+      if (sheet) {
+        sql += ' AND bp.MapSheetNo LIKE ?';
+        params.push(`%${sheet}%`);
+      }
+      if (owner) {
+        const like = `%${owner}%`;
+        sql += ' AND (lo.FullName LIKE ? OR lo.FullNameNe LIKE ?)';
+        params.push(like, like);
+      }
+      if (plot) {
+        const like = `%${plot}%`;
+        sql += ' AND (rp.SystemGeneratedNumber LIKE ? OR rp.DerivedNumber LIKE ? OR CAST(rp.BlockSequenceNumber AS TEXT) LIKE ?)';
+        params.push(like, like, like);
+      }
+      if (citizenship) {
+        sql += ' AND lo.CitizenshipNumber LIKE ?';
+        params.push(`%${citizenship}%`);
+      }
+      sql += ' ORDER BY bp.ParcelNo ASC, bp.Id ASC LIMIT 30';
+      const rows = await dbAll(db, sql, params);
+
+      const showMalpot = displayConfig.transparency_show_malpot !== false;
+      const showFrontages = displayConfig.transparency_show_frontages !== false;
+      const showContrib = displayConfig.transparency_show_contributions !== false;
+      const showCashComp = displayConfig.transparency_show_cash_comp !== false;
+      const showReplotted = displayConfig.transparency_show_replotted !== false;
+      const showBuildings = displayConfig.transparency_show_buildings !== false;
+      const maskCit = displayConfig.transparency_mask_citizenship !== false;
+
+      const dossiers = await Promise.all(rows.map(async (bp) => {
+        const [malpotReferences, coOwners, frontages, contributions, summaryRow, replottedPlots, buildings] = await Promise.all([
+          showMalpot
+            ? dbAll(db, 'SELECT MothNo, PaanaNo FROM tblMalpotReferences WHERE LandOwnerId = ? OR Id = ? ORDER BY Id ASC', [bp.LandOwnerId, bp.MalpotReferenceId || -1])
+            : Promise.resolve(null),
+          dbAll(
+            db,
+            `SELECT lo.FullName, lo.FullNameNe, co.OwnershipSharePercent
+             FROM tblBaselineParcelCoOwners co
+             JOIN tblLandOwners lo ON lo.Id = co.LandOwnerId
+             WHERE co.BaselineParcelId = ?
+             ORDER BY co.Id ASC`,
+            [bp.Id]
+          ),
+          showFrontages
+            ? dbAll(
+                db,
+                `SELECT r.RoadName, r.RoadWidth, f.FacingDirection, f.FrontageLength
+                 FROM tblParcelFrontages f
+                 JOIN tblRoads r ON r.Id = f.RoadId
+                 WHERE f.BaselineParcelId = ?
+                 ORDER BY f.Id ASC`,
+                [bp.Id]
+              )
+            : Promise.resolve(null),
+          showContrib
+            ? dbAll(
+                db,
+                `SELECT cc.CategoryName, cc.CategoryNameNe, cc.ContributionType, cc.IsDeduction,
+                        pc.RateApplied, pc.ApplicableAreaSqm, pc.ContributionAmountSqm,
+                        pc.IsManualOverride, pc.ManualOverrideReason
+                 FROM tblParcelContributions pc
+                 JOIN tblContributionCategories cc ON cc.Id = pc.ContributionCategoryId
+                 WHERE pc.BaselineParcelId = ?
+                 ORDER BY cc.DisplayOrder ASC, pc.Id ASC`,
+                [bp.Id]
+              )
+            : Promise.resolve(null),
+          dbGet(db, 'SELECT * FROM tblParcelContributionSummaries WHERE BaselineParcelId = ? ORDER BY Id DESC LIMIT 1', [bp.Id]),
+          showReplotted
+            ? dbAll(
+                db,
+                `SELECT rp.SystemGeneratedNumber, rp.DerivedNumber, rp.BlockSequenceNumber,
+                        b.BlockName, b.BlockCode,
+                        pt.TypeName AS PlotTypeName, pt.TypeCode AS PlotTypeCode,
+                        rp.PlotAreaSqm, m.ContributedAreaSqm,
+                        rp.LalpurjaStatus, rp.LalpurjaNo
+                 FROM tblOriginalToReplottedMaps m
+                 JOIN tblReplottedParcels rp ON rp.Id = m.ReplottedParcelId
+                 LEFT JOIN tblBlocks b ON b.Id = rp.BlockId
+                 LEFT JOIN tblPlotTypes pt ON pt.Id = rp.PlotTypeId
+                 WHERE m.BaselineParcelId = ?
+                 ORDER BY rp.Id ASC`,
+                [bp.Id]
+              )
+            : Promise.resolve(null),
+          showBuildings
+            ? dbAll(
+                db,
+                `SELECT BuildingCode, BuildingName, BuildingUse, ConstructionType, StoreyCount, PlinthAreaSqm, BuildingCondition
+                 FROM tblBuildingInventories
+                 WHERE BaselineParcelId = ?
+                 ORDER BY Id ASC`,
+                [bp.Id]
+              )
+            : Promise.resolve(null)
+        ]);
+
+        const summary = summaryRow
+          ? {
+              OriginalAreaSqm: summaryRow.OriginalAreaSqm,
+              EffectiveAreaSqm: summaryRow.EffectiveAreaSqm,
+              TotalGeneralContributionSqm: summaryRow.TotalGeneralContributionSqm,
+              TotalSpecificContributionSqm: summaryRow.TotalSpecificContributionSqm,
+              TotalDeductionSqm: summaryRow.TotalDeductionSqm,
+              TotalContributionSqm: summaryRow.TotalContributionSqm,
+              TotalContributionPercent: summaryRow.TotalContributionPercent,
+              NetReturnableAreaSqm: summaryRow.NetReturnableAreaSqm,
+              ReplottedAreaAssignedSqm: summaryRow.ReplottedAreaAssignedSqm,
+              AreaDifferenceSqm: summaryRow.AreaDifferenceSqm,
+              ...(showCashComp ? { CashCompensationAmount: summaryRow.CashCompensationAmount } : {}),
+              IsFinalized: summaryRow.IsFinalized,
+              FinalizedDate: summaryRow.FinalizedDate
+            }
+          : null;
+
+        return {
+          owner: {
+            FullName: bp.OwnerFullName,
+            FullNameNe: bp.OwnerFullNameNe,
+            FatherOrSpouseName: bp.OwnerFatherOrSpouseName,
+            CitizenshipNumberMasked: maskCitizenship(bp.OwnerCitizenshipNumber, maskCit),
+            PermanentAddress: bp.OwnerPermanentAddress
+          },
+          malpotReferences,
+          baselineParcel: {
+            Id: bp.Id,
+            ParcelNo: bp.ParcelNo,
+            MapSheetNo: bp.MapSheetNo,
+            FullUniqueParcelCode: bp.FullUniqueParcelCode,
+            WardNo: bp.WardNo,
+            OriginalAreaSqm: bp.OriginalAreaSqm,
+            FieldMeasuredAreaSqm: bp.FieldMeasuredAreaSqm,
+            EffectiveAreaSqm: bp.EffectiveAreaSqm,
+            LandUse: bp.LandUse,
+            LandOwnershipType: bp.LandOwnershipType,
+            HasTenant: bp.HasTenant,
+            TenantName: bp.TenantName,
+            Remarks: bp.Remarks
+          },
+          coOwners,
+          frontages,
+          contributions,
+          summary,
+          replottedPlots,
+          buildings
+        };
+      }));
+
+      return json({ ok: true, enabled: true, displayConfig, dossiers });
+    }
+
+    // Remaining /api/lpp/* endpoints require staff (admin or officer)
+    if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
+    if (user.role !== 'admin' && user.role !== 'officer') {
+      return json({ ok: false, error: 'Staff access required' }, 403);
+    }
+    const lppIsAdmin = user.role === 'admin';
+
+    if (path === '/api/lpp/overview' && method === 'GET') {
+      const [
+        owners, baselineParcels, replottedParcels, blocks, roads,
+        contributionCategories, summaries, buildings, policies,
+        conflicts, validationErrors, agg
+      ] = await Promise.all([
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblLandOwners"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblBaselineParcels"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblReplottedParcels"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblBlocks"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblRoads"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblContributionCategories"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblParcelContributionSummaries"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblBuildingInventories"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblPolicySets"'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblCitizenshipConflicts" WHERE IsResolved = 0'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblValidationErrors" WHERE IsResolved = 0'),
+        dbGet(db, `
+          SELECT
+            COALESCE(SUM(OriginalAreaSqm), 0) AS originalAreaSqm,
+            COALESCE(SUM(EffectiveAreaSqm), 0) AS effectiveAreaSqm,
+            COALESCE(SUM(TotalContributionSqm), 0) AS totalContributionSqm,
+            COALESCE(SUM(NetReturnableAreaSqm), 0) AS netReturnableAreaSqm,
+            COALESCE(SUM(CashCompensationAmount), 0) AS totalCashCompensation
+          FROM "tblParcelContributionSummaries"
+        `)
+      ]);
+      const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+      const a = agg || {};
+      return json({
+        ok: true,
+        counts: {
+          owners: Number(owners?.c || 0),
+          baselineParcels: Number(baselineParcels?.c || 0),
+          replottedParcels: Number(replottedParcels?.c || 0),
+          blocks: Number(blocks?.c || 0),
+          roads: Number(roads?.c || 0),
+          contributionCategories: Number(contributionCategories?.c || 0),
+          summaries: Number(summaries?.c || 0),
+          buildings: Number(buildings?.c || 0),
+          policies: Number(policies?.c || 0),
+          conflicts: Number(conflicts?.c || 0),
+          validationErrors: Number(validationErrors?.c || 0)
+        },
+        totals: {
+          originalAreaSqm: round2(a.originalAreaSqm),
+          effectiveAreaSqm: round2(a.effectiveAreaSqm),
+          totalContributionSqm: round2(a.totalContributionSqm),
+          netReturnableAreaSqm: round2(a.netReturnableAreaSqm),
+          totalCashCompensation: round2(a.totalCashCompensation)
+        },
+        file: {
+          name: 'baireni-project.lpp (Cloudflare D1)',
+          sizeBytes: 0,
+          exists: true
+        },
+        architectureStatus: getCfArchitectureStatus(env)
+      });
+    }
+
+    if (path === '/api/lpp/architecture-status' && method === 'GET') {
+      return json({ ok: true, ...getCfArchitectureStatus(env) });
+    }
+
+    if (path === '/api/lpp/schema' && method === 'GET') {
+      const tableNames = await listLppTablesD1(db);
+      const tables = await Promise.all(tableNames.map(async (name) => {
+        const q = quoteIdent(name);
+        const [columns, foreignKeys, countRow] = await Promise.all([
+          dbAll(db, `PRAGMA table_info(${q})`),
+          dbAll(db, `PRAGMA foreign_key_list(${q})`),
+          dbGet(db, `SELECT COUNT(*) AS c FROM ${q}`)
+        ]);
+        return {
+          name,
+          rowCount: Number(countRow ? countRow.c : 0),
+          columns: columns.map((c) => ({
+            cid: c.cid,
+            name: c.name,
+            type: c.type || 'TEXT',
+            notnull: Number(c.notnull || 0),
+            dflt_value: c.dflt_value,
+            pk: Number(c.pk || 0)
+          })),
+          foreignKeys: foreignKeys.map((fk) => ({
+            id: fk.id,
+            seq: fk.seq,
+            table: fk.table,
+            from: fk.from,
+            to: fk.to
+          }))
+        };
+      }));
+      return json({ ok: true, tables });
+    }
+
+    const ownerDossierMatch = path.match(/^\/api\/lpp\/owners\/(\d+)\/dossier$/);
+    if (ownerDossierMatch && method === 'GET') {
+      const ownerId = Number(ownerDossierMatch[1]);
+      const owner = await dbGet(db, 'SELECT * FROM tblLandOwners WHERE Id = ?', [ownerId]);
+      if (!owner) return json({ ok: false, error: 'Landowner not found' }, 404);
+
+      const [malpotReferences, baselineRows, replottedParcels] = await Promise.all([
+        dbAll(db, 'SELECT * FROM tblMalpotReferences WHERE LandOwnerId = ? ORDER BY Id ASC', [ownerId]),
+        dbAll(db, 'SELECT * FROM tblBaselineParcels WHERE LandOwnerId = ? ORDER BY Id ASC', [ownerId]),
+        dbAll(
+          db,
+          `SELECT rp.*, rpo.OwnershipSharePercent, b.BlockName, b.BlockCode,
+                  pt.TypeName AS PlotTypeName, pt.TypeCode AS PlotTypeCode
+           FROM tblReplottedParcelOwners rpo
+           JOIN tblReplottedParcels rp ON rp.Id = rpo.ReplottedParcelId
+           LEFT JOIN tblBlocks b ON b.Id = rp.BlockId
+           LEFT JOIN tblPlotTypes pt ON pt.Id = rp.PlotTypeId
+           WHERE rpo.LandOwnerId = ?
+           ORDER BY rp.Id ASC`,
+          [ownerId]
+        )
+      ]);
+
+      const baselineParcels = await Promise.all(baselineRows.map(async (bp) => {
+        const [coOwners, frontages, contributions, summary, replottedMappings] = await Promise.all([
+          dbAll(
+            db,
+            `SELECT co.*, lo.FullName, lo.FullNameNe, lo.CitizenshipNumber
+             FROM tblBaselineParcelCoOwners co
+             JOIN tblLandOwners lo ON lo.Id = co.LandOwnerId
+             WHERE co.BaselineParcelId = ?
+             ORDER BY co.Id ASC`,
+            [bp.Id]
+          ),
+          dbAll(
+            db,
+            `SELECT f.*, r.RoadName, r.RoadCode, r.RoadWidth, r.SurfaceType
+             FROM tblParcelFrontages f
+             JOIN tblRoads r ON r.Id = f.RoadId
+             WHERE f.BaselineParcelId = ?
+             ORDER BY f.Id ASC`,
+            [bp.Id]
+          ),
+          dbAll(
+            db,
+            `SELECT pc.*, cc.CategoryName, cc.CategoryNameNe, cc.ContributionType, cc.IsDeduction, cc.RateType
+             FROM tblParcelContributions pc
+             JOIN tblContributionCategories cc ON cc.Id = pc.ContributionCategoryId
+             WHERE pc.BaselineParcelId = ?
+             ORDER BY cc.DisplayOrder ASC, pc.Id ASC`,
+            [bp.Id]
+          ),
+          dbGet(db, 'SELECT * FROM tblParcelContributionSummaries WHERE BaselineParcelId = ? ORDER BY Id DESC LIMIT 1', [bp.Id]),
+          dbAll(
+            db,
+            `SELECT m.*, rp.SystemGeneratedNumber, rp.DerivedNumber, rp.PlotAreaSqm,
+                    rp.LalpurjaStatus, rp.LalpurjaNo, b.BlockName, b.BlockCode,
+                    pt.TypeName AS PlotTypeName, pt.TypeCode AS PlotTypeCode
+             FROM tblOriginalToReplottedMaps m
+             JOIN tblReplottedParcels rp ON rp.Id = m.ReplottedParcelId
+             LEFT JOIN tblBlocks b ON b.Id = rp.BlockId
+             LEFT JOIN tblPlotTypes pt ON pt.Id = rp.PlotTypeId
+             WHERE m.BaselineParcelId = ?
+             ORDER BY rp.Id ASC`,
+            [bp.Id]
+          )
+        ]);
+        return { ...bp, coOwners, frontages, contributions, summary: summary || null, replottedMappings };
+      }));
+
+      const baselineIds = baselineRows.map((b) => b.Id);
+      let buildings = [];
+      if (baselineIds.length > 0) {
+        const ph = baselineIds.map(() => '?').join(', ');
+        buildings = await dbAll(db, `SELECT * FROM tblBuildingInventories WHERE BaselineParcelId IN (${ph}) ORDER BY Id ASC`, baselineIds);
+      }
+
+      return json({ ok: true, owner, malpotReferences, baselineParcels, replottedParcels, buildings });
+    }
+
+    // Generic schema-adaptive CRUD: /api/lpp/table/:tableName[/:id]
+    const lppTableIdMatch = path.match(/^\/api\/lpp\/table\/([^/]+)\/([^/]+)$/);
+    if (lppTableIdMatch) {
+      const table = await resolveValidLppTableD1(db, decodeURIComponent(lppTableIdMatch[1]));
+      if (!table) return json({ ok: false, error: 'Table not found in .lpp schema' }, 404);
+      const idParam = decodeURIComponent(lppTableIdMatch[2]);
+      const cols = await getLppTableColumnsD1(db, table);
+      const validCols = new Set(cols.map((c) => c.name));
+      const pkCol = getPrimaryKeyColumn(cols);
+      const qIdent = quoteIdent(table);
+
+      if (method === 'PUT') {
+        const existing = await dbGet(db, `SELECT * FROM ${qIdent} WHERE ${quoteIdent(pkCol)} = ?`, [idParam]);
+        if (!existing) return json({ ok: false, error: 'Record not found' }, 404);
+        const { fields: body } = await readBody(request);
+        const data = body && typeof body === 'object' ? body : {};
+        const updateCols = Object.keys(data).filter((k) => validCols.has(k) && k !== pkCol);
+        if (validCols.has('LastModifiedDate') && !updateCols.includes('LastModifiedDate')) {
+          updateCols.push('LastModifiedDate');
+          data.LastModifiedDate = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        }
+        if (!updateCols.length) return json({ ok: true, row: existing });
+        const setClause = updateCols.map((k) => `${quoteIdent(k)} = ?`).join(', ');
+        const values = updateCols.map((k) => normalizeSqlValue(data[k]));
+        try {
+          await dbRun(db, `UPDATE ${qIdent} SET ${setClause} WHERE ${quoteIdent(pkCol)} = ?`, [...values, idParam]);
+        } catch (err) {
+          return json({ ok: false, error: err?.message || 'Failed to update row' }, 400);
+        }
+        const row = await dbGet(db, `SELECT * FROM ${qIdent} WHERE ${quoteIdent(pkCol)} = ?`, [idParam]);
+        return json({ ok: true, row });
+      }
+
+      if (method === 'DELETE') {
+        if (!lppIsAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+        try {
+          const r = await dbRun(db, `DELETE FROM ${qIdent} WHERE ${quoteIdent(pkCol)} = ?`, [idParam]);
+          if (!r.changes) return json({ ok: false, error: 'Record not found' }, 404);
+        } catch (err) {
+          return json({ ok: false, error: err?.message || 'Failed to delete row' }, 400);
+        }
+        return json({ ok: true });
+      }
+    }
+
+    const lppTableMatch = path.match(/^\/api\/lpp\/table\/([^/]+)$/);
+    if (lppTableMatch) {
+      const table = await resolveValidLppTableD1(db, decodeURIComponent(lppTableMatch[1]));
+      if (!table) return json({ ok: false, error: 'Table not found in .lpp schema' }, 404);
+      const qIdent = quoteIdent(table);
+      const cols = await getLppTableColumnsD1(db, table);
+      const pkCol = getPrimaryKeyColumn(cols);
+
+      if (method === 'GET') {
+        const q = String(url.searchParams.get('q') || '').trim();
+        const limitRaw = Number(url.searchParams.get('limit'));
+        const offsetRaw = Number(url.searchParams.get('offset'));
+        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.floor(limitRaw)) : 100;
+        const offset = Number.isFinite(offsetRaw) && offsetRaw >= 0 ? Math.floor(offsetRaw) : 0;
+        let where = '';
+        const params = [];
+        if (q) {
+          const searchCols = cols.map((c) => `CAST(${quoteIdent(c.name)} AS TEXT) LIKE ?`);
+          if (searchCols.length) {
+            where = ` WHERE (${searchCols.join(' OR ')})`;
+            for (let i = 0; i < searchCols.length; i += 1) params.push(`%${q}%`);
+          }
+        }
+        const [totalRow, rows] = await Promise.all([
+          dbGet(db, `SELECT COUNT(*) AS c FROM ${qIdent}${where}`, params),
+          dbAll(db, `SELECT * FROM ${qIdent}${where} ORDER BY ${quoteIdent(pkCol)} ASC LIMIT ? OFFSET ?`, [...params, limit, offset])
+        ]);
+        return json({ ok: true, table, columns: cols, rows, total: Number(totalRow ? totalRow.c : 0) });
+      }
+
+      if (method === 'POST') {
+        const validCols = new Set(cols.map((c) => c.name));
+        const { fields: body } = await readBody(request);
+        const data = body && typeof body === 'object' ? body : {};
+        const insertCols = Object.keys(data).filter(
+          (k) => validCols.has(k) && !(k === pkCol && (data[k] === '' || data[k] === null || data[k] === undefined))
+        );
+        if (!insertCols.length) {
+          return json({ ok: false, error: 'No valid columns provided for insert' }, 400);
+        }
+        const ph = insertCols.map(() => '?').join(', ');
+        const values = insertCols.map((k) => normalizeSqlValue(data[k]));
+        let result;
+        try {
+          result = await dbRun(db, `INSERT INTO ${qIdent} (${insertCols.map(quoteIdent).join(', ')}) VALUES (${ph})`, values);
+        } catch (err) {
+          return json({ ok: false, error: err?.message || 'Failed to insert row' }, 400);
+        }
+        const id = data[pkCol] !== undefined && data[pkCol] !== '' && data[pkCol] !== null
+          ? data[pkCol]
+          : Number(result.lastInsertRowid);
+        const row = await dbGet(db, `SELECT * FROM ${qIdent} WHERE ${quoteIdent(pkCol)} = ?`, [id]);
+        return json({ ok: true, id, row }, 201);
+      }
+    }
+
+    // Export / Import JSON & binary .lpp notices
+    if (path === '/api/lpp/export-json' && method === 'GET') {
+      const tableNames = orderLppTablesFkSafe(await listLppTablesD1(db));
+      const tables = {};
+      for (const name of tableNames) {
+        tables[name] = await dbAll(db, `SELECT * FROM ${quoteIdent(name)}`);
+      }
+      const bundle = {
+        format: 'baireni-lpp-json',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        tables
+      };
+      return new Response(JSON.stringify(bundle, null, 2), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="baireni-project-lpp.json"'
+        }
+      });
+    }
+
+    if (path === '/api/lpp/import-json' && method === 'POST') {
+      if (!lppIsAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+      const { fields: bundle } = await readBody(request);
+      if (!bundle || typeof bundle !== 'object' || !bundle.tables || typeof bundle.tables !== 'object') {
+        return json({ ok: false, error: 'Invalid .lpp JSON bundle: expected { tables: { ... } }' }, 400);
+      }
+      const replaceExisting = bundle.replaceExisting !== false;
+      const destTablesSet = new Set(await listLppTablesD1(db));
+      const matchingTables = orderLppTablesFkSafe(
+        Object.keys(bundle.tables).filter((t) => destTablesSet.has(t) && Array.isArray(bundle.tables[t]))
+      );
+      let totalRowsInFile = 0;
+      let totalRowsImported = 0;
+      let tablesImported = 0;
+      const details = [];
+
+      if (replaceExisting && matchingTables.length > 0) {
+        for (const table of [...matchingTables].reverse()) {
+          if (table === 'tblImportSessions') continue;
+          await dbRun(db, `DELETE FROM ${quoteIdent(table)}`);
+        }
+      }
+
+      for (const table of matchingTables) {
+        if (table === 'tblImportSessions') continue;
+        const rows = bundle.tables[table];
+        totalRowsInFile += rows.length;
+        if (!rows.length) {
+          details.push({ table, rowsImported: 0 });
+          continue;
+        }
+        const q = quoteIdent(table);
+        const colInfo = await getLppTableColumnsD1(db, table);
+        const validCols = new Set(colInfo.map((c) => c.name));
+        let importedHere = 0;
+        for (const row of rows) {
+          if (!row || typeof row !== 'object') continue;
+          const cols = Object.keys(row).filter((k) => validCols.has(k));
+          if (!cols.length) continue;
+          const ph = cols.map(() => '?').join(', ');
+          await dbRun(
+            db,
+            `INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`,
+            cols.map((c) => normalizeSqlValue(row[c]))
+          );
+          importedHere += 1;
+        }
+        totalRowsImported += importedHere;
+        tablesImported += 1;
+        details.push({ table, rowsImported: importedHere });
+      }
+
+      const sessionRes = await dbRun(
+        db,
+        `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
+         VALUES (?, '', ?, ?, 0, ?, ?)`,
+        [
+          String(bundle.sourceName || 'cf-json-sync.json'),
+          totalRowsInFile,
+          totalRowsImported,
+          replaceExisting ? 1 : 0,
+          `Imported ${tablesImported} tables via JSON bundle sync (Cloudflare D1)`
+        ]
+      );
+      return json({ ok: true, tablesImported, totalRows: totalRowsImported, sessionId: Number(sessionRes.lastInsertRowid), details });
+    }
+
+    if ((path === '/api/lpp/import-lpp' && method === 'POST') || (path === '/api/lpp/export-lpp' && method === 'GET')) {
+      if (!lppIsAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+      return json({
+        ok: false,
+        error: 'Binary .lpp SQLite file upload/download is not supported on Cloudflare Workers runtime. Please use Export/Import JSON on Cloudflare Workers, or run .lpp binary sync on the local Node.js server.'
+      }, 501);
+    }
+
+    return json({ ok: false, error: 'LPP API endpoint not found' }, 404);
   }
 
   // ---------------- DISCUSSIONS ----------------

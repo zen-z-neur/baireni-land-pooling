@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/main.css?v=7" />
-  <link rel="stylesheet" href="/css/portal.css?v=7" />
+  <link rel="stylesheet" href="/css/portal.css?v=8" />
   <link rel="icon" type="image/png" href="/images/vyas-municipality-logo.png?v=2" />
   <link rel="apple-touch-icon" href="/images/vyas-municipality-logo.png?v=2" />
 </head>
@@ -36,6 +36,10 @@
         <button type="button" class="admin-nav-btn active" data-admin-tab="overview">
           <i class="fas fa-gauge-high"></i>
           <span data-a-i18n="nav_overview">ड्यासबोर्ड सारांश</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="lpp">
+          <i class="fas fa-diagram-project"></i>
+          <span data-a-i18n="nav_lpp">रिलेसनल हब (.lpp)</span>
         </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="profile">
           <i class="fas fa-landmark"></i>
@@ -170,6 +174,33 @@
                 </button>
               </div>
               <div class="p-card-body" id="overview-notices-list">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1b. Relational Land Pooling Hub (.lpp) -->
+        <section class="admin-section p-hidden" id="admin-sec-lpp">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-diagram-project"></i> <span data-a-i18n="nav_lpp">रिलेसनल हब (.lpp)</span></h3>
+              <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-refresh-lpp">
+                <i class="fas fa-rotate"></i> <span data-a-i18n="btn_refresh">रिफ्रेस</span>
+              </button>
+            </div>
+            <div class="p-card-body">
+              <div class="subtabs" id="lpp-subtabs">
+                <button type="button" class="subtab-btn active" data-lpp-tab="hub" data-a-i18n="lpp_tab_hub">सिङ्क र आर्किटेक्चर</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="owners" data-a-i18n="lpp_tab_owners">जग्गाधनी र मालपोत</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="baseline" data-a-i18n="lpp_tab_baseline">साविक कित्ताहरू</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="replotted" data-a-i18n="lpp_tab_replotted">पुनःप्लटिङ र नक्सा</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="spatial" data-a-i18n="lpp_tab_spatial">ब्लक, सडक र फ्रन्टेज</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="contributions" data-a-i18n="lpp_tab_contributions">योगदान र लङ सिट</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="policies" data-a-i18n="lpp_tab_policies">भवन र नीति नियम</button>
+                <button type="button" class="subtab-btn" data-lpp-tab="schema" data-a-i18n="lpp_tab_schema">डाइनामिक स्किमा ब्राउजर</button>
+              </div>
+              <div id="lpp-subtab-content">
                 <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
               </div>
             </div>
@@ -513,6 +544,7 @@
   <script src="/js/i18n.js?v=6"></script>
   <script src="/js/api.js?v=9"></script>
   <script src="/js/nepal-area.js?v=1"></script>
-  <script src="/js/admin.js?v=8"></script>
+  <script src="/js/firebase-bridge.js?v=1"></script>
+  <script src="/js/admin.js?v=9"></script>
 </body>
 </html>

@@ -335,7 +335,16 @@
             'docs.catGazette': 'राजपत्र',
             'docs.catDirective': 'निर्देशिका',
             'common.sqm': 'व.मि.',
-            'common.plots': 'कित्ता'
+            'common.plots': 'कित्ता',
+            'dossier.title': 'जग्गाधनी पारदर्शिता विवरण (Transparency Dossier)',
+            'dossier.print': 'प्रिन्ट / सेभ गर्नुहोस्',
+            'dossier.finalized': 'अन्तिम स्वीकृत',
+            'dossier.inProgress': 'प्रक्रियामा',
+            'dossier.malpot': 'मालपोत स्रेस्ता',
+            'dossier.coOwners': 'सह-जग्गाधनीहरू',
+            'dossier.contributions': 'विस्तृत योगदान तथा कटौती विवरण',
+            'dossier.replotted': 'बाँडफाँड गरिएको नयाँ घडेरी',
+            'dossier.buildings': 'संरचना / भवन विवरण'
         },
         en: {
             // Header & Branding
@@ -663,7 +672,16 @@
             'docs.catGazette': 'Gazette',
             'docs.catDirective': 'Directives',
             'common.sqm': 'sq.m.',
-            'common.plots': 'plots'
+            'common.plots': 'plots',
+            'dossier.title': 'Landowner Transparency Dossier',
+            'dossier.print': 'Print / Save Sheet',
+            'dossier.finalized': 'Finalized',
+            'dossier.inProgress': 'In Progress',
+            'dossier.malpot': 'Malpot Reference',
+            'dossier.coOwners': 'Co-Owners',
+            'dossier.contributions': 'Itemized Contributions & Deductions',
+            'dossier.replotted': 'Assigned Replotted Plot(s)',
+            'dossier.buildings': 'Building Inventory'
         }
     };
 

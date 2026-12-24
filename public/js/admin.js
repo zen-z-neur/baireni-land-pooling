@@ -14,6 +14,17 @@
       grp_content: 'सूचना तथा सामग्री',
       grp_system: 'प्रणाली तथा पहुँच',
       nav_overview: 'ड्यासबोर्ड सारांश',
+      nav_lpp: 'रिलेसनल हब (.lpp)',
+      lpp_tab_hub: 'सिङ्क र आर्किटेक्चर',
+      lpp_tab_owners: 'जग्गाधनी र मालपोत',
+      lpp_tab_baseline: 'साविक कित्ताहरू',
+      lpp_tab_replotted: 'पुनःप्लटिङ र नक्सा',
+      lpp_tab_spatial: 'ब्लक, सडक र फ्रन्टेज',
+      lpp_tab_contributions: 'योगदान र लङ सिट',
+      lpp_tab_policies: 'भवन र नीति नियम',
+      lpp_tab_schema: 'डाइनामिक स्किमा ब्राउजर',
+      btn_refresh: 'रिफ्रेस',
+      btn_dossier: 'पारदर्शी विवरण',
       nav_profile: 'आयोजना प्रोफाइल',
       nav_parcels: 'कित्ता दर्ता (Long Sheet)',
       nav_financials: 'वित्तीय तथा योगदान नियम',
@@ -123,6 +134,17 @@
       grp_content: 'Content & Inbox',
       grp_system: 'System & Access',
       nav_overview: 'Dashboard Overview',
+      nav_lpp: 'Relational Hub (.lpp)',
+      lpp_tab_hub: 'Sync & Architecture',
+      lpp_tab_owners: 'Landowners & Malpot',
+      lpp_tab_baseline: 'Baseline Parcels',
+      lpp_tab_replotted: 'Replotted Plots & Maps',
+      lpp_tab_spatial: 'Blocks, Roads & Frontages',
+      lpp_tab_contributions: 'Contributions & Long Sheet',
+      lpp_tab_policies: 'Buildings & Policies',
+      lpp_tab_schema: 'Dynamic Schema Browser',
+      btn_refresh: 'Refresh',
+      btn_dossier: 'Transparency Dossier',
       nav_profile: 'Project Profile',
       nav_parcels: 'Parcels (Long Sheet)',
       nav_financials: 'Financials & Rules',
@@ -280,6 +302,18 @@
         { key: 'parcel_show_area_rapd', ne: 'क्षेत्रफल (RAPD)', en: 'Area (RAPD)' },
         { key: 'parcel_show_area_bkd', ne: 'क्षेत्रफल (BKD)', en: 'Area (BKD)' }
       ]
+    },
+    {
+      id: 'transparency', icon: 'fas fa-file-shield', title_ne: 'जग्गाधनी पारदर्शी विवरण नियन्त्रण (Dossier)', title_en: 'Landowner Transparency Dossier Controls',
+      items: [
+        { key: 'transparency_show_contributions', ne: 'योगदान र कटौती विवरण देखाउने', en: 'Show Itemized Contributions & Deductions' },
+        { key: 'transparency_show_cash_comp', ne: 'नगद क्षतिपूर्ति रकम देखाउने', en: 'Show Cash Compensation Amount' },
+        { key: 'transparency_show_malpot', ne: 'मालपोत मोठ / पाना सन्दर्भ देखाउने', en: 'Show Malpot Moth / Paana References' },
+        { key: 'transparency_show_frontages', ne: 'सडक पहुँच र फ्रन्टेज देखाउने', en: 'Show Road Access & Frontages' },
+        { key: 'transparency_show_replotted', ne: 'नयाँ पुनःप्लटिङ प्लट विवरण देखाउने', en: 'Show Replotted Plot Assignments' },
+        { key: 'transparency_show_buildings', ne: 'भवन तथा संरचना विवरण देखाउने', en: 'Show Building Inventory Details' },
+        { key: 'transparency_mask_citizenship', ne: 'नागरिकता नं. गोप्य/मास्क गर्ने (Privacy)', en: 'Mask Citizenship Number for Privacy' }
+      ]
     }
   ];
 
@@ -288,10 +322,22 @@
   let activeProjTab = 'stats';
   let activeFinTab = 'records';
   let activeDispTab = 'visibility';
+  let activeLppTab = 'hub';
   let isRedirectingAdmin = false;
 
   const state = {
     overview: null,
+    lppOverview: null,
+    lppSchema: [],
+    lppSelectedTable: '',
+    lppSubTable: {
+      replotted: 'tblReplottedParcels',
+      spatial: 'tblBlocks',
+      contributions: 'tblParcelContributionSummaries',
+      policies: 'tblBuildingInventories'
+    },
+    lppSearchQ: {},
+    lppTableCache: {},
     profile: {},
     parcels: [],
     financials: [],
@@ -596,6 +642,604 @@
           </div>
         `).join('');
       }
+    }
+  }
+
+  /* ==================== 1b. RELATIONAL LAND POOLING HUB (.lpp) ==================== */
+  async function ensureLppSchema(force = false) {
+    if (!force && state.lppSchema && state.lppSchema.length) return state.lppSchema;
+    const res = await window.API.request('/api/lpp/schema');
+    state.lppSchema = Array.isArray(res.tables) ? res.tables : [];
+    return state.lppSchema;
+  }
+
+  function getLppTableMeta(tableName) {
+    return (state.lppSchema || []).find(t => t.name === tableName) || null;
+  }
+
+  function fmtAreaTriple(sqm) {
+    const n = parseSqmSafe(sqm);
+    if (!n) return '-';
+    const r = sqmToRapdSafe(n).en || '-';
+    const b = sqmToBkdSafe(n).en || '-';
+    return `${fmtSqm(n)} m² | ${r} | ${b}`;
+  }
+
+  function fmtBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (!b) return '0 B';
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function getPkColumn(meta) {
+    if (meta && Array.isArray(meta.columns)) {
+      const pk = meta.columns.find(c => Number(c.pk) > 0);
+      if (pk) return pk.name;
+    }
+    return 'Id';
+  }
+
+  async function loadLppSubtab(subtab) {
+    activeLppTab = subtab || 'hub';
+    document.querySelectorAll('[data-lpp-tab]').forEach(b => b.classList.toggle('active', b.dataset.lppTab === activeLppTab));
+    const box = document.getElementById('lpp-subtab-content');
+    if (!box) return;
+    box.innerHTML = `<div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>`;
+
+    try {
+      if (activeLppTab === 'hub') {
+        const res = await window.API.request('/api/lpp/overview');
+        state.lppOverview = res;
+        if (window.FirebaseBridge && res.architectureStatus) window.FirebaseBridge.setStatus(res.architectureStatus);
+        renderLppHub(box, res);
+      } else if (activeLppTab === 'owners') {
+        await ensureLppSchema();
+        await renderLppTablePanel(box, 'tblLandOwners', {
+          title: bi('जग्गाधनी तथा मालपोत विवरण (tblLandOwners)', 'Landowners & Malpot (tblLandOwners)'),
+          withDossierBtn: true,
+          columnsOverride: ['Id', 'FullName', 'FullNameNe', 'FatherOrSpouseName', 'CitizenshipNumber', 'ContactNumber', 'PermanentAddress']
+        });
+      } else if (activeLppTab === 'baseline') {
+        await ensureLppSchema();
+        await renderLppTablePanel(box, 'tblBaselineParcels', {
+          title: bi('साविक कित्ताहरू (tblBaselineParcels)', 'Baseline Parcels (tblBaselineParcels)'),
+          areaColumns: ['OriginalAreaSqm', 'FieldMeasuredAreaSqm', 'EffectiveAreaSqm'],
+          columnsOverride: ['Id', 'MapSheetNo', 'ParcelNo', 'WardNo', 'LandOwnerId', 'OriginalAreaSqm', 'EffectiveAreaSqm', 'LandUse', 'LandOwnershipType']
+        });
+      } else if (activeLppTab === 'replotted') {
+        await ensureLppSchema();
+        renderLppGroupedTables(box, 'replotted', [
+          { name: 'tblReplottedParcels', label: bi('पुनःप्लटिङ कित्ता (Plots)', 'Replotted Parcels') },
+          { name: 'tblOriginalToReplottedMaps', label: bi('साविक→नयाँ लिङ्क (Mappings)', 'Parcel Mappings') },
+          { name: 'tblPlotTypes', label: bi('प्लट प्रकार (Plot Types)', 'Plot Types') },
+          { name: 'tblReplottedParcelOwners', label: bi('नयाँ प्लट धनी', 'Plot Owners') }
+        ]);
+      } else if (activeLppTab === 'spatial') {
+        await ensureLppSchema();
+        renderLppGroupedTables(box, 'spatial', [
+          { name: 'tblBlocks', label: bi('ब्लकहरू (Blocks)', 'Blocks') },
+          { name: 'tblRoads', label: bi('सडकहरू (Roads)', 'Roads') },
+          { name: 'tblParcelFrontages', label: bi('सडक फ्रन्टेज (Frontages)', 'Parcel Frontages') }
+        ]);
+      } else if (activeLppTab === 'contributions') {
+        await ensureLppSchema();
+        renderLppGroupedTables(box, 'contributions', [
+          { name: 'tblParcelContributionSummaries', label: bi('लङ सिट सारांश (Summaries)', 'Long Sheet Summaries') },
+          { name: 'tblParcelContributions', label: bi('कित्ता योगदान विवरण', 'Parcel Contributions') },
+          { name: 'tblContributionCategories', label: bi('योगदान वर्गहरू', 'Contribution Categories') }
+        ]);
+      } else if (activeLppTab === 'policies') {
+        await ensureLppSchema();
+        renderLppGroupedTables(box, 'policies', [
+          { name: 'tblBuildingInventories', label: bi('भवन विवरण (Buildings)', 'Building Inventories') },
+          { name: 'tblPolicySets', label: bi('नीति सेट (Policy Sets)', 'Policy Sets') },
+          { name: 'tblPolicyClauses', label: bi('नीति दफा (Clauses)', 'Policy Clauses') },
+          { name: 'tblPolicyParameters', label: bi('नीति मापदण्ड (Params)', 'Policy Parameters') }
+        ]);
+      } else if (activeLppTab === 'schema') {
+        await ensureLppSchema(true);
+        await renderLppSchemaBrowser(box);
+      }
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) { await handleAdminError(err); return; }
+      box.innerHTML = `<div class="p-alert p-alert-error"><i class="fas fa-triangle-exclamation"></i><div>${esc(err.message || 'Failed to load .lpp database')}</div></div>`;
+    }
+  }
+
+  function renderLppHub(box, res) {
+    const c = res.counts || {};
+    const t = res.totals || {};
+    const f = res.file || {};
+    const arch = res.architectureStatus || {};
+    const canAdmin = isAdminOnly();
+    const origSqm = parseSqmSafe(t.originalAreaSqm);
+    const retSqm = parseSqmSafe(t.netReturnableAreaSqm);
+
+    box.innerHTML = `
+      <div class="lpp-kpi-grid">
+        <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-users"></i></div><div><div class="kpi-value">${esc(num(c.owners || 0))}</div><div class="kpi-label">${bi('जग्गाधनी (Owners)', 'Landowners')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon gold"><i class="fas fa-draw-polygon"></i></div><div><div class="kpi-value">${esc(num(c.baselineParcels || 0))}</div><div class="kpi-label">${bi('साविक कित्ता', 'Baseline Parcels')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-border-all"></i></div><div><div class="kpi-value">${esc(num(c.replottedParcels || 0))}</div><div class="kpi-label">${bi('पुनःप्लटिङ प्लट', 'Replotted Plots')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon purple"><i class="fas fa-cubes"></i></div><div><div class="kpi-value">${esc(num(c.blocks || 0))} / ${esc(num(c.roads || 0))}</div><div class="kpi-label">${bi('ब्लक / सडक', 'Blocks / Roads')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-ruler-combined"></i></div><div><div class="kpi-value" style="font-size:1.1rem;">${esc(fmtSqm(origSqm))} m²</div><div class="kpi-label">${esc(sqmToRapdSafe(origSqm).en || '-')} · ${esc(sqmToBkdSafe(origSqm).en || '-')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-maximize"></i></div><div><div class="kpi-value" style="font-size:1.1rem;">${esc(fmtSqm(retSqm))} m²</div><div class="kpi-label">${bi('खुद फिर्ता क्षेत्रफल', 'Net Returnable')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon gold"><i class="fas fa-money-bill-wave"></i></div><div><div class="kpi-value" style="font-size:1.05rem;">${esc(fmtNpr(t.totalCashCompensation || 0))}</div><div class="kpi-label">${bi('कुल नगद क्षतिपूर्ति', 'Cash Compensation')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon red"><i class="fas fa-triangle-exclamation"></i></div><div><div class="kpi-value">${esc(num((c.conflicts || 0) + (c.validationErrors || 0)))}</div><div class="kpi-label">${bi('द्वन्द्व / त्रुटि', 'Conflicts / Errors')}</div></div></div>
+      </div>
+
+      <div class="admin-summary-strip">
+        <span class="admin-summary-pill"><i class="fas fa-file-code" style="color:var(--p-primary)"></i> <strong>${esc(f.name || 'baireni-project.lpp')}</strong> (${esc(fmtBytes(f.sizeBytes))})</span>
+        <span class="admin-summary-pill">${bi('प्रभावी क्षेत्रफल', 'Effective')}: <strong>${esc(fmtSqm(t.effectiveAreaSqm || 0))} m²</strong></span>
+        <span class="admin-summary-pill">${bi('कुल योगदान', 'Total Contribution')}: <strong>${esc(fmtSqm(t.totalContributionSqm || 0))} m²</strong></span>
+        <span class="admin-summary-pill">${bi('भवन', 'Buildings')}: <strong>${esc(num(c.buildings || 0))}</strong></span>
+        <span class="admin-summary-pill">${bi('नीति नियम', 'Policies')}: <strong>${esc(num(c.policies || 0))}</strong></span>
+      </div>
+
+      <div class="admin-form-section">
+        <h4 class="admin-form-section-title"><i class="fas fa-rotate"></i> ${bi('.lpp डेटाबेस सिङ्क तथा ब्याकअप', '.lpp Database Sync & Backup')}</h4>
+        <p class="p-text-muted p-text-sm" style="margin:0;">${bi(
+          'Re-Plot Land Readjustment सफ्टवेयरबाट .lpp / .db / .sqlite फाइल आयात गर्नुहोस्, वा Cloudflare D1 सँग सिङ्क गर्न JSON निर्यात/आयात गर्नुहोस्।',
+          'Import .lpp / .db / .sqlite directly from Re-Plot Land Readjustment Software, or export/import portable JSON for Cloudflare D1 sync.'
+        )}</p>
+        <div class="lpp-sync-grid">
+          <div class="lpp-sync-box">
+            <strong><i class="fas fa-upload"></i> ${bi('.lpp फाइल अपलोड (Re-Plot)', 'Upload .lpp File (Re-Plot)')}</strong>
+            ${canAdmin ? `
+              <input type="file" id="lpp-import-file" class="p-input" accept=".lpp,.db,.sqlite,.sqlite3" />
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-lpp-import"><i class="fas fa-file-import"></i> ${bi('आयात सुरु गर्नुहोस्', 'Import .lpp')}</button>
+            ` : `<span class="p-text-muted p-text-sm">${bi('प्रशासक (Admin) मात्र अनुमति प्राप्त', 'Admin role required')}</span>`}
+          </div>
+
+          <div class="lpp-sync-box">
+            <strong><i class="fas fa-download"></i> ${bi('.lpp डाउनलोड / ब्याकअप', 'Download .lpp Database')}</strong>
+            <p class="p-text-muted p-text-sm" style="margin:0;">${bi('हालको baireni-project.lpp SQLite फाइल डाउनलोड गर्नुहोस्।', 'Download the live SQLite .lpp file.')}</p>
+            ${canAdmin ? `
+              <a href="/api/lpp/export-lpp" class="p-btn p-btn-outline p-btn-sm" id="btn-lpp-export-file"><i class="fas fa-file-arrow-down"></i> ${bi('.lpp डाउनलोड', 'Export .lpp')}</a>
+            ` : `<span class="p-text-muted p-text-sm">${bi('प्रशासक (Admin) मात्र अनुमति प्राप्त', 'Admin role required')}</span>`}
+          </div>
+
+          <div class="lpp-sync-box">
+            <strong><i class="fas fa-code"></i> ${bi('JSON निर्यात (Cloudflare D1)', 'Export JSON Bundle')}</strong>
+            <p class="p-text-muted p-text-sm" style="margin:0;">${bi('सबै tbl* तालिकाहरूको पोर्टेबल JSON बन्डल।', 'Portable JSON dump of all tbl* tables.')}</p>
+            <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-lpp-export-json"><i class="fas fa-download"></i> ${bi('JSON निर्यात', 'Export JSON')}</button>
+          </div>
+
+          <div class="lpp-sync-box">
+            <strong><i class="fas fa-cloud-arrow-up"></i> ${bi('JSON आयात / सिङ्क', 'Import JSON Bundle')}</strong>
+            ${canAdmin ? `
+              <input type="file" id="lpp-import-json-file" class="p-input" accept=".json,application/json" />
+              <button type="button" class="p-btn p-btn-secondary p-btn-sm" id="btn-lpp-import-json"><i class="fas fa-sync"></i> ${bi('JSON सिङ्क गर्नुहोस्', 'Import JSON')}</button>
+            ` : `<span class="p-text-muted p-text-sm">${bi('प्रशासक (Admin) मात्र अनुमति प्राप्त', 'Admin role required')}</span>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-form-section">
+        <h4 class="admin-form-section-title"><i class="fas fa-layer-group"></i> ${bi('हाइब्रिड डेटा आर्किटेक्चर स्थिति', 'Hybrid Data Architecture Status')}</h4>
+        <div id="lpp-arch-cards">${window.FirebaseBridge ? window.FirebaseBridge.renderArchitectureCards(arch, lang()) : ''}</div>
+      </div>`;
+
+    const importBtn = document.getElementById('btn-lpp-import');
+    if (importBtn) {
+      importBtn.onclick = async () => {
+        const inp = document.getElementById('lpp-import-file');
+        const file = inp && inp.files && inp.files[0];
+        if (!file) { toast(bi('कृपया .lpp / .db फाइल छान्नुहोस्।', 'Select a .lpp / .db file first.'), 'error'); return; }
+        if (!confirm(bi('यसले हालको .lpp डेटा अद्यावधिक/आयात गर्नेछ। जारी राख्ने?', 'Import this .lpp database into the live project?'))) return;
+        const fd = new FormData();
+        fd.append('lppFile', file);
+        importBtn.disabled = true;
+        try {
+          const r = await window.API.request('/api/lpp/import-lpp', { method: 'POST', body: fd });
+          toast(bi(`${num(r.tablesImported || 0)} तालिका र ${num(r.totalRows || 0)} पङ्क्ति आयात भयो।`, `Imported ${r.tablesImported || 0} tables (${r.totalRows || 0} rows).`), 'success');
+          await loadLppSubtab('hub');
+        } catch (err) { await handleAdminError(err); }
+        finally { importBtn.disabled = false; }
+      };
+    }
+
+    const expJsonBtn = document.getElementById('btn-lpp-export-json');
+    if (expJsonBtn) {
+      expJsonBtn.onclick = async () => {
+        expJsonBtn.disabled = true;
+        try {
+          const data = await window.API.request('/api/lpp/export-json');
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `baireni-lpp-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast(bi('JSON निर्यात भयो।', 'JSON bundle downloaded.'), 'success');
+        } catch (err) { await handleAdminError(err); }
+        finally { expJsonBtn.disabled = false; }
+      };
+    }
+
+    const impJsonBtn = document.getElementById('btn-lpp-import-json');
+    if (impJsonBtn) {
+      impJsonBtn.onclick = async () => {
+        const inp = document.getElementById('lpp-import-json-file');
+        const file = inp && inp.files && inp.files[0];
+        if (!file) { toast(bi('कृपया JSON फाइल छान्नुहोस्।', 'Select a JSON file first.'), 'error'); return; }
+        if (!confirm(bi('JSON बन्डल आयात गर्ने?', 'Import this JSON bundle into the .lpp store?'))) return;
+        impJsonBtn.disabled = true;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          await window.API.request('/api/lpp/import-json', { method: 'POST', body: parsed });
+          toast(bi('JSON सफलतापूर्वक सिङ्क गरियो।', 'JSON bundle imported successfully.'), 'success');
+          await loadLppSubtab('hub');
+        } catch (err) { await handleAdminError(err); }
+        finally { impJsonBtn.disabled = false; }
+      };
+    }
+  }
+
+  function renderLppGroupedTables(box, groupKey, items) {
+    const active = state.lppSubTable[groupKey] || items[0].name;
+    state.lppSubTable[groupKey] = active;
+    box.innerHTML = `
+      <div class="lpp-sub-pills">
+        ${items.map(it => {
+          const meta = getLppTableMeta(it.name);
+          return `<button type="button" class="lpp-sub-pill ${it.name === active ? 'active' : ''}" data-lpp-sub="${esc(it.name)}">${esc(it.label)} ${meta ? `(${esc(num(meta.rowCount || 0))})` : ''}</button>`;
+        }).join('')}
+      </div>
+      <div id="lpp-grouped-table-panel"><div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div></div>`;
+
+    box.querySelectorAll('[data-lpp-sub]').forEach(btn => {
+      btn.onclick = () => {
+        state.lppSubTable[groupKey] = btn.dataset.lppSub;
+        renderLppGroupedTables(box, groupKey, items);
+      };
+    });
+
+    const panel = document.getElementById('lpp-grouped-table-panel');
+    const summaryAreaCols = active === 'tblParcelContributionSummaries'
+      ? ['OriginalAreaSqm', 'EffectiveAreaSqm', 'NetReturnableAreaSqm', 'ReplottedAreaAssignedSqm']
+      : (active === 'tblReplottedParcels' ? ['PlotAreaSqm'] : (active === 'tblBuildingInventories' ? ['PlinthAreaSqm'] : []));
+    renderLppTablePanel(panel, active, { areaColumns: summaryAreaCols });
+  }
+
+  async function renderLppTablePanel(container, tableName, opts = {}) {
+    if (!container) return;
+    const q = state.lppSearchQ[tableName] || '';
+    const params = new URLSearchParams({ limit: '100', offset: '0' });
+    if (q) params.set('q', q);
+
+    const res = await window.API.request(`/api/lpp/table/${encodeURIComponent(tableName)}?${params.toString()}`);
+    const rows = Array.isArray(res.rows) ? res.rows : [];
+    const meta = getLppTableMeta(tableName);
+    const allCols = Array.isArray(res.columns) && res.columns.length
+      ? res.columns.map(c => (typeof c === 'string' ? c : c.name))
+      : (meta ? meta.columns.map(c => c.name) : (rows[0] ? Object.keys(rows[0]) : []));
+    const displayCols = Array.isArray(opts.columnsOverride) && opts.columnsOverride.length
+      ? opts.columnsOverride.filter(c => allCols.includes(c))
+      : allCols.slice(0, 9);
+    const pkCol = getPkColumn(meta);
+    const areaCols = new Set(opts.areaColumns || []);
+    const canDel = isAdminOnly();
+    state.lppTableCache[tableName] = rows;
+
+    container.innerHTML = `
+      <div class="admin-toolbar">
+        <strong style="color:var(--p-primary-dark); font-size:0.9rem;"><code>${esc(tableName)}</code> <span class="p-text-muted">(${esc(num(res.total ?? rows.length))})</span></strong>
+        <div class="admin-search-wrap">
+          <i class="fas fa-search"></i>
+          <input type="text" class="p-input" id="lpp-q-${esc(tableName)}" value="${esc(q)}" placeholder="${bi('खोज्नुहोस्...', 'Search rows...')}" />
+        </div>
+        <button type="button" class="p-btn p-btn-outline p-btn-sm" id="lpp-rf-${esc(tableName)}"><i class="fas fa-rotate"></i></button>
+        <button type="button" class="p-btn p-btn-primary p-btn-sm" id="lpp-add-${esc(tableName)}"><i class="fas fa-plus"></i> ${bi('नयाँ थप्नुहोस्', 'Add Row')}</button>
+      </div>
+      <div class="p-table-wrap">
+        <table class="p-table p-table-compact">
+          <thead>
+            <tr>
+              ${displayCols.map(col => `<th>${esc(col)}</th>`).join('')}
+              <th>${esc(at('col_actions'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.length ? rows.map(row => {
+              const idVal = row[pkCol] ?? row.Id ?? row.id;
+              return `
+                <tr>
+                  ${displayCols.map(col => {
+                    const val = row[col];
+                    if (val == null || val === '') return `<td><span class="p-text-muted">-</span></td>`;
+                    if (areaCols.has(col)) {
+                      const sqm = parseSqmSafe(val);
+                      return `<td><strong>${esc(fmtSqm(sqm))} m²</strong><div class="p-text-muted p-text-sm">${esc(sqmToRapdSafe(sqm).en || '')}</div></td>`;
+                    }
+                    if (/CashCompensation/i.test(col)) return `<td><strong>${esc(fmtNpr(val))}</strong></td>`;
+                    if (/Status$/i.test(col)) return `<td>${statusBadge(String(val).toLowerCase())}</td>`;
+                    const str = String(val);
+                    return `<td title="${esc(str)}">${esc(str.length > 48 ? str.slice(0, 48) + '…' : str)}</td>`;
+                  }).join('')}
+                  <td>
+                    <div class="p-actions">
+                      ${opts.withDossierBtn ? `<button type="button" class="p-btn p-btn-secondary p-btn-sm" data-lpp-dossier="${esc(idVal)}" title="${esc(at('btn_dossier'))}"><i class="fas fa-file-shield"></i></button>` : ''}
+                      <button type="button" class="p-btn p-btn-outline p-btn-sm" data-lpp-edit="${esc(idVal)}" title="${esc(at('btn_edit'))}"><i class="fas fa-edit"></i></button>
+                      ${canDel ? `<button type="button" class="p-btn p-btn-danger p-btn-sm" data-lpp-del="${esc(idVal)}" title="${esc(at('btn_delete'))}"><i class="fas fa-trash"></i></button>` : ''}
+                    </div>
+                  </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="${displayCols.length + 1}" class="p-empty">${bi('कुनै डेटा फेला परेन।', 'No rows found.')}</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+      ${allCols.length > displayCols.length ? `<div class="p-text-muted p-text-sm p-mt-1">${bi('सबै स्तम्भहरू हेर्न वा सम्पादन गर्न "सम्पादन" बटन थिच्नुहोस्।', `Showing ${displayCols.length} of ${allCols.length} columns. Click Edit to view/update all columns.`)}</div>` : ''}`;
+
+    const qInput = document.getElementById(`lpp-q-${tableName}`);
+    if (qInput) {
+      qInput.addEventListener('input', debounce(() => {
+        state.lppSearchQ[tableName] = qInput.value.trim();
+        renderLppTablePanel(container, tableName, opts);
+      }, 300));
+    }
+    const rfBtn = document.getElementById(`lpp-rf-${tableName}`);
+    if (rfBtn) rfBtn.onclick = () => renderLppTablePanel(container, tableName, opts);
+
+    const addBtn = document.getElementById(`lpp-add-${tableName}`);
+    if (addBtn) addBtn.onclick = () => openLppRowModal(tableName, null, () => renderLppTablePanel(container, tableName, opts));
+
+    container.querySelectorAll('[data-lpp-edit]').forEach(btn => {
+      btn.onclick = () => {
+        const idVal = btn.dataset.lppEdit;
+        const row = rows.find(r => String(r[pkCol] ?? r.Id ?? r.id) === String(idVal));
+        if (row) openLppRowModal(tableName, row, () => renderLppTablePanel(container, tableName, opts));
+      };
+    });
+    container.querySelectorAll('[data-lpp-del]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm(at('confirm_delete'))) return;
+        try {
+          await window.API.request(`/api/lpp/table/${encodeURIComponent(tableName)}/${encodeURIComponent(btn.dataset.lppDel)}`, { method: 'DELETE' });
+          toast(at('deleted_ok'), 'success');
+          await renderLppTablePanel(container, tableName, opts);
+        } catch (err) { await handleAdminError(err); }
+      };
+    });
+    container.querySelectorAll('[data-lpp-dossier]').forEach(btn => {
+      btn.onclick = () => openOwnerDossierModal(btn.dataset.lppDossier);
+    });
+  }
+
+  async function openLppRowModal(tableName, row = null, onSaved = null) {
+    await ensureLppSchema();
+    const meta = getLppTableMeta(tableName);
+    const cols = meta ? meta.columns : [];
+    const pkCol = getPkColumn(meta);
+    const isEdit = !!row;
+    const editableCols = cols.filter(c => {
+      if (Number(c.pk) > 0 && !isEdit && /INT/i.test(c.type || '')) return false;
+      if (/^(CreatedDate|LastModifiedDate|LastCalculatedDate|CalculatedDate)$/.test(c.name) && !isEdit) return false;
+      return true;
+    });
+
+    const fkMap = {};
+    (meta?.foreignKeys || []).forEach(fk => { fkMap[fk.from] = `${fk.table}.${fk.to}`; });
+
+    const body = `
+      <div class="p-form-grid">
+        ${editableCols.map(c => {
+          const val = isEdit ? (row[c.name] ?? '') : (c.dflt_value != null ? String(c.dflt_value).replace(/^'|'$/g, '') : '');
+          const isPk = Number(c.pk) > 0;
+          const isLong = /Notes|Description|Remarks|GeoJson|Address|Text|Clause/i.test(c.name);
+          const isNum = /INT|REAL|NUM|DOUBLE|FLOAT/i.test(c.type || '');
+          const isArea = /Sqm|Area/i.test(c.name) && isNum;
+          const hint = fkMap[c.name] ? `FK → ${fkMap[c.name]}` : (c.type || '');
+          if (isLong) {
+            return `
+              <div class="p-field p-field-full">
+                <label class="p-label">${esc(c.name)} <span class="p-text-muted p-text-sm">(${esc(hint)})</span></label>
+                <textarea class="p-textarea" style="min-height:64px;" data-lpp-field="${esc(c.name)}" data-lpp-type="${esc(c.type || 'TEXT')}">${esc(val)}</textarea>
+              </div>`;
+          }
+          return `
+            <div class="p-field">
+              <label class="p-label">${esc(c.name)} ${c.notnull && !isPk ? '<span class="req">*</span>' : ''} <span class="p-text-muted p-text-sm">(${esc(hint)})</span></label>
+              <input ${isNum ? 'type="number" step="any"' : 'type="text"'} class="p-input" data-lpp-field="${esc(c.name)}" data-lpp-type="${esc(c.type || 'TEXT')}" ${isPk ? 'readonly' : ''} value="${esc(val)}" />
+              ${isArea ? `<div class="p-text-muted p-text-sm" data-lpp-area-hint="${esc(c.name)}"></div>` : ''}
+            </div>`;
+        }).join('')}
+      </div>`;
+
+    const footer = `
+      <button type="button" class="p-btn p-btn-outline" id="modal-cancel-btn">${esc(at('btn_cancel'))}</button>
+      <button type="button" class="p-btn p-btn-primary" id="modal-save-lpp-row"><i class="fas fa-save"></i> ${esc(at('btn_save'))}</button>`;
+    openModal(`${isEdit ? bi('सम्पादन', 'Edit') : bi('नयाँ', 'Add')} · ${tableName}${isEdit ? ` #${row[pkCol]}` : ''}`, body, footer, 'p-modal-lg');
+
+    document.querySelectorAll('[data-lpp-area-hint]').forEach(hint => {
+      const colName = hint.dataset.lppAreaHint;
+      const inp = document.querySelector(`[data-lpp-field="${colName}"]`);
+      if (!inp) return;
+      const upd = () => {
+        const sqm = parseSqmSafe(inp.value);
+        hint.textContent = sqm > 0 ? `RAPD: ${sqmToRapdSafe(sqm).en || '-'} | BKD: ${sqmToBkdSafe(sqm).en || '-'}` : '';
+      };
+      upd();
+      inp.addEventListener('input', upd);
+    });
+
+    document.getElementById('modal-cancel-btn').onclick = closeModal;
+    document.getElementById('modal-save-lpp-row').onclick = async () => {
+      const payload = {};
+      document.querySelectorAll('[data-lpp-field]').forEach(el => {
+        if (el.readOnly) return;
+        const name = el.dataset.lppField;
+        const type = el.dataset.lppType || '';
+        const raw = el.value;
+        if (raw === '' && !isEdit) return;
+        if (/INT|REAL|NUM|DOUBLE|FLOAT/i.test(type)) {
+          payload[name] = raw === '' ? null : Number(raw);
+        } else {
+          payload[name] = raw;
+        }
+      });
+      const btn = document.getElementById('modal-save-lpp-row');
+      btn.disabled = true;
+      try {
+        const url = isEdit
+          ? `/api/lpp/table/${encodeURIComponent(tableName)}/${encodeURIComponent(row[pkCol] ?? row.Id ?? row.id)}`
+          : `/api/lpp/table/${encodeURIComponent(tableName)}`;
+        await window.API.request(url, { method: isEdit ? 'PUT' : 'POST', body: payload });
+        closeModal();
+        toast(at('saved_ok'), 'success');
+        if (typeof onSaved === 'function') await onSaved();
+      } catch (err) { await handleAdminError(err); }
+      finally { btn.disabled = false; }
+    };
+  }
+
+  async function renderLppSchemaBrowser(box) {
+    const tables = state.lppSchema || [];
+    if (!tables.length) {
+      box.innerHTML = `<div class="p-empty">${bi('कुनै tbl* तालिका फेला परेन।', 'No tbl* tables found in .lpp schema.')}</div>`;
+      return;
+    }
+    if (!state.lppSelectedTable || !tables.some(t => t.name === state.lppSelectedTable)) {
+      state.lppSelectedTable = tables[0].name;
+    }
+    const selMeta = getLppTableMeta(state.lppSelectedTable) || tables[0];
+
+    box.innerHTML = `
+      <div class="lpp-schema-layout">
+        <div class="lpp-table-list">
+          ${tables.map(t => `
+            <button type="button" class="lpp-table-item ${t.name === selMeta.name ? 'active' : ''}" data-schema-tbl="${esc(t.name)}">
+              <code>${esc(t.name)}</code>
+              <span class="p-badge p-badge-neutral">${esc(num(t.rowCount || 0))}</span>
+            </button>`).join('')}
+        </div>
+        <div>
+          <div class="lpp-schema-meta">
+            <div class="p-between p-mb-1">
+              <strong><i class="fas fa-table"></i> <code>${esc(selMeta.name)}</code></strong>
+              <span class="p-text-muted p-text-sm">${esc(num((selMeta.columns || []).length))} columns · ${esc(num(selMeta.rowCount || 0))} rows</span>
+            </div>
+            <div class="lpp-col-chips" style="margin-bottom:8px;">
+              ${(selMeta.columns || []).map(c => `<span class="lpp-fk-pill">${c.pk ? '<i class="fas fa-key"></i>' : ''} ${esc(c.name)} <span style="opacity:0.7;">${esc(c.type || '')}</span></span>`).join('')}
+            </div>
+            ${(selMeta.foreignKeys || []).length ? `
+              <div class="p-text-sm"><strong>${bi('Foreign Keys:', 'Foreign Keys:')}</strong>
+                ${selMeta.foreignKeys.map(fk => `<span class="lpp-fk-pill" style="background:#fffbeb; border-color:#f6dc8d;">${esc(fk.from)} → ${esc(fk.table)}.${esc(fk.to)}</span>`).join(' ')}
+              </div>` : ''}
+          </div>
+          <div id="lpp-schema-data-panel"><div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div></div>
+        </div>
+      </div>`;
+
+    box.querySelectorAll('[data-schema-tbl]').forEach(btn => {
+      btn.onclick = () => {
+        state.lppSelectedTable = btn.dataset.schemaTbl;
+        renderLppSchemaBrowser(box);
+      };
+    });
+    await renderLppTablePanel(document.getElementById('lpp-schema-data-panel'), selMeta.name);
+  }
+
+  async function openOwnerDossierModal(ownerId) {
+    openModal(bi('जग्गाधनी पारदर्शी विवरण लोड हुँदैछ...', 'Loading Owner Transparency Dossier...'), `<div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>`, '', 'p-modal-xl');
+    try {
+      const res = await window.API.request(`/api/lpp/owners/${encodeURIComponent(ownerId)}/dossier`);
+      const o = res.owner || {};
+      const malpot = res.malpotReferences || [];
+      const bParcels = res.baselineParcels || [];
+      const rParcels = res.replottedParcels || [];
+      const buildings = res.buildings || [];
+
+      const body = `
+        <div class="lpp-dossier-hero">
+          <h4><i class="fas fa-user-check"></i> ${esc(o.FullNameNe || '')} ${o.FullName ? `(${esc(o.FullName)})` : ''}</h4>
+          <div class="meta">
+            ${o.FatherOrSpouseName ? `<span><i class="fas fa-users"></i> ${esc(o.FatherOrSpouseName)}</span>` : ''}
+            ${o.CitizenshipNumber ? `<span><i class="fas fa-id-card"></i> ${esc(o.CitizenshipNumber)} ${o.CitizenshipIssueDistrict ? `(${esc(o.CitizenshipIssueDistrict)})` : ''}</span>` : ''}
+            ${o.ContactNumber ? `<span><i class="fas fa-phone"></i> ${esc(o.ContactNumber)}</span>` : ''}
+            ${o.PermanentAddress ? `<span><i class="fas fa-location-dot"></i> ${esc(o.PermanentAddress)}</span>` : ''}
+          </div>
+        </div>
+
+        <div class="lpp-dossier-section">
+          <h5><i class="fas fa-book-bookmark"></i> ${bi('मालपोत मोठ / पाना सन्दर्भ', 'Malpot Moth / Paana References')} (${malpot.length})</h5>
+          ${malpot.length ? malpot.map(m => `<span class="lpp-fk-pill" style="margin-right:6px;">Moth: <strong>${esc(m.MothNo || '-')}</strong> · Paana: <strong>${esc(m.PaanaNo || '-')}</strong></span>`).join('') : `<span class="p-text-muted p-text-sm">-</span>`}
+        </div>
+
+        ${bParcels.map(bp => {
+          const sum = bp.summary || {};
+          const contribs = bp.contributions || [];
+          const fronts = bp.frontages || [];
+          const maps = bp.replottedMappings || [];
+          const coOwners = bp.coOwners || [];
+          return `
+            <div class="lpp-dossier-section">
+              <h5><i class="fas fa-draw-polygon"></i> ${bi('साविक कित्ता नं.', 'Baseline Kitta')} #${esc(bp.ParcelNo || bp.Id)} · ${bi('सिट', 'Sheet')}: ${esc(bp.MapSheetNo || '-')} · ${bi('वडा', 'Ward')}: ${esc(bp.WardNo || '-')} <span class="p-badge p-badge-neutral">${esc(bp.LandOwnershipType || '')}</span></h5>
+              <div class="lpp-dossier-metrics">
+                <div class="lpp-metric-tile"><div class="m-lbl">${bi('साविक क्षेत्रफल', 'Original Area')}</div><div class="m-val">${esc(fmtSqm(sum.OriginalAreaSqm ?? bp.OriginalAreaSqm))} m²</div><div class="p-text-muted p-text-sm">${esc(sqmToRapdSafe(sum.OriginalAreaSqm ?? bp.OriginalAreaSqm).en || '-')}</div></div>
+                <div class="lpp-metric-tile"><div class="m-lbl">${bi('प्रभावी क्षेत्रफल', 'Effective Area')}</div><div class="m-val">${esc(fmtSqm(sum.EffectiveAreaSqm ?? bp.EffectiveAreaSqm))} m²</div></div>
+                <div class="lpp-metric-tile is-gold"><div class="m-lbl">${bi('कुल योगदान', 'Total Contribution')}</div><div class="m-val">${esc(fmtSqm(sum.TotalContributionSqm || 0))} m² (${esc(Number(sum.TotalContributionPercent || 0).toFixed(2))}%)</div></div>
+                <div class="lpp-metric-tile is-green"><div class="m-lbl">${bi('खुद फिर्ता क्षेत्रफल', 'Net Returnable')}</div><div class="m-val">${esc(fmtSqm(sum.NetReturnableAreaSqm || 0))} m²</div></div>
+                <div class="lpp-metric-tile"><div class="m-lbl">${bi('नयाँ प्राप्त क्षेत्रफल', 'Assigned Replotted')}</div><div class="m-val">${esc(fmtSqm(sum.ReplottedAreaAssignedSqm || 0))} m²</div></div>
+                <div class="lpp-metric-tile is-gold"><div class="m-lbl">${bi('नगद क्षतिपूर्ति', 'Cash Compensation')}</div><div class="m-val">${esc(fmtNpr(sum.CashCompensationAmount || 0))}</div></div>
+              </div>
+              ${coOwners.length ? `<div class="p-text-sm p-mb-1"><strong>${bi('सह-धनीहरू:', 'Co-Owners:')}</strong> ${coOwners.map(co => `${esc(co.FullName || co.LandOwnerId)} (${esc(co.OwnershipSharePercent)}%)`).join(', ')}</div>` : ''}
+              ${fronts.length ? `<div class="p-text-sm p-mb-1"><strong>${bi('सडक फ्रन्टेज:', 'Road Frontages:')}</strong> ${fronts.map(fr => `${esc(fr.RoadName || 'Road')} ${esc(fr.RoadWidth || '')}m (${esc(fr.FacingDirection || '-')}, ${esc(fr.FrontageLength || '-')}m)`).join(' · ')}</div>` : ''}
+              ${contribs.length ? `
+                <div class="p-table-wrap p-mt-1">
+                  <table class="p-table p-table-compact">
+                    <thead><tr><th>${bi('योगदान वर्ग', 'Category')}</th><th>${bi('प्रकार', 'Type')}</th><th>Rate</th><th>Applicable m²</th><th>Amount m²</th></tr></thead>
+                    <tbody>${contribs.map(ct => `
+                      <tr>
+                        <td>${esc(lang() === 'ne' ? (ct.CategoryNameNe || ct.CategoryName) : (ct.CategoryName || ct.CategoryNameNe))}</td>
+                        <td>${esc(ct.ContributionType || '-')} ${ct.IsDeduction ? '<span class="p-badge p-badge-gold">Deduct</span>' : ''}</td>
+                        <td>${esc(ct.RateApplied ?? '-')}</td>
+                        <td>${esc(fmtSqm(ct.ApplicableAreaSqm))}</td>
+                        <td><strong>${esc(fmtSqm(ct.ContributionAmountSqm))}</strong></td>
+                      </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>` : ''}
+              ${maps.length ? `<div class="p-text-sm p-mt-1"><strong>${bi('लिङ्क गरिएका नयाँ प्लट:', 'Mapped Replotted Plots:')}</strong> ${maps.map(mp => `<span class="lpp-fk-pill">${esc(mp.SystemGeneratedNumber || mp.DerivedNumber || mp.ReplottedParcelId)} · ${esc(fmtSqm(mp.ContributedAreaSqm))} m²</span>`).join(' ')}</div>` : ''}
+            </div>`;
+        }).join('') || `<div class="lpp-dossier-section"><span class="p-text-muted">${bi('कुनै साविक कित्ता लिङ्क छैन।', 'No baseline parcels linked.')}</span></div>`}
+
+        <div class="lpp-dossier-section">
+          <h5><i class="fas fa-border-all"></i> ${bi('प्राप्त पुनःप्लटिङ प्लटहरू', 'Assigned Replotted Parcels')} (${rParcels.length})</h5>
+          ${rParcels.length ? `
+            <div class="p-table-wrap">
+              <table class="p-table p-table-compact">
+                <thead><tr><th>Plot No.</th><th>Block</th><th>Type</th><th>Area (Sq.m. / RAPD)</th><th>Lalpurja</th></tr></thead>
+                <tbody>${rParcels.map(rp => `
+                  <tr>
+                    <td><strong>${esc(rp.SystemGeneratedNumber || rp.DerivedNumber || rp.Id)}</strong></td>
+                    <td>${esc(rp.BlockName || rp.BlockCode || rp.BlockId || '-')}</td>
+                    <td>${esc(rp.PlotTypeName || rp.TypeCode || rp.PlotTypeId || '-')}</td>
+                    <td>${esc(fmtSqm(rp.PlotAreaSqm))} m² (${esc(sqmToRapdSafe(rp.PlotAreaSqm).en || '-')})</td>
+                    <td>${statusBadge(String(rp.LalpurjaStatus || 'pending').toLowerCase())} ${rp.LalpurjaNo ? `#${esc(rp.LalpurjaNo)}` : ''}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>` : `<span class="p-text-muted p-text-sm">${bi('कुनै नयाँ प्लट छैन।', 'No replotted parcels linked.')}</span>`}
+        </div>
+
+        ${buildings.length ? `
+          <div class="lpp-dossier-section">
+            <h5><i class="fas fa-building"></i> ${bi('भवन तथा संरचना विवरण', 'Building Inventory')} (${buildings.length})</h5>
+            ${buildings.map(b => `<div class="p-text-sm" style="padding:4px 0;"><strong>${esc(b.BuildingName || b.BuildingCode)}</strong> · ${esc(b.BuildingUse || '-')} · ${esc(b.ConstructionType || '-')} · ${esc(b.StoreyCount || '-')} storey · ${esc(fmtSqm(b.PlinthAreaSqm))} m²</div>`).join('')}
+          </div>` : ''}`;
+
+      const footer = `
+        <button type="button" class="p-btn p-btn-outline" onclick="window.print()"><i class="fas fa-print"></i> ${bi('प्रिन्ट', 'Print')}</button>
+        <button type="button" class="p-btn p-btn-primary" id="modal-cancel-btn">${bi('बन्द गर्नुहोस्', 'Close')}</button>`;
+      openModal(`${bi('जग्गाधनी पारदर्शी विवरण', 'Owner Transparency Dossier')} #${ownerId}`, body, footer, 'p-modal-xl');
+      document.getElementById('modal-cancel-btn').onclick = closeModal;
+    } catch (err) {
+      closeModal();
+      await handleAdminError(err);
     }
   }
 
@@ -3304,6 +3948,7 @@
 
     try {
       if (tab === 'overview') await loadOverview();
+      else if (tab === 'lpp') await loadLppSubtab(activeLppTab);
       else if (tab === 'profile') await loadProfile();
       else if (tab === 'parcels') await loadParcels();
       else if (tab === 'financials') await loadFinancialsSubtab(activeFinTab);
@@ -3394,6 +4039,9 @@
     document.getElementById('btn-refresh-users').onclick = loadUsers;
 
     // Subtabs
+    document.querySelectorAll('[data-lpp-tab]').forEach(b => b.addEventListener('click', () => loadLppSubtab(b.dataset.lppTab)));
+    const refreshLppBtn = document.getElementById('btn-refresh-lpp');
+    if (refreshLppBtn) refreshLppBtn.onclick = () => { state.lppSchema = []; loadLppSubtab(activeLppTab); };
     document.querySelectorAll('[data-proj-tab]').forEach(b => b.addEventListener('click', () => loadProjectSubtab(b.dataset.projTab)));
     document.querySelectorAll('[data-fin-tab]').forEach(b => b.addEventListener('click', () => loadFinancialsSubtab(b.dataset.finTab)));
     document.querySelectorAll('[data-disp-tab]').forEach(b => b.addEventListener('click', () => loadDisplaySubtab(b.dataset.dispTab)));

@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "seed": "node db/seed.js",
+    "seed:lpp": "node db/lpp-seed.js",
     "cf:build": "node scripts/export-d1.mjs && node scripts/build-cf-output.mjs",
     "cf:deploy": "npm run cf:build && cf deploy --prebuilt"
   },

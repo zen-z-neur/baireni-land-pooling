@@ -1,0 +1,342 @@
+const fs = require('fs');
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
+
+const DATA_DIR = path.join(__dirname, '..', 'data');
+const LPP_DB_PATH = path.join(DATA_DIR, 'baireni-project.lpp');
+const LPP_SCHEMA_PATH = path.join(__dirname, 'lpp-schema.sql');
+
+// FK-safe insertion order across all 23 relational .lpp tables
+const LPP_TABLE_IMPORT_ORDER = [
+  'tblProjectInfo',
+  'tblProjectSettings',
+  'tblPlotTypes',
+  'tblImportSessions',
+  'tblLandOwners',
+  'tblMalpotReferences',
+  'tblBlocks',
+  'tblRoads',
+  'tblBaselineParcels',
+  'tblBaselineParcelCoOwners',
+  'tblReplottedParcels',
+  'tblReplottedParcelOwners',
+  'tblOriginalToReplottedMaps',
+  'tblParcelFrontages',
+  'tblContributionCategories',
+  'tblParcelContributions',
+  'tblParcelContributionSummaries',
+  'tblBuildingInventories',
+  'tblPolicySets',
+  'tblPolicyClauses',
+  'tblPolicyParameters',
+  'tblCitizenshipConflicts',
+  'tblValidationErrors'
+];
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+let lppDbInstance = null;
+
+function quoteIdent(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+function getLppDb() {
+  if (!lppDbInstance) {
+    lppDbInstance = new DatabaseSync(LPP_DB_PATH);
+    lppDbInstance.exec('PRAGMA foreign_keys = ON;');
+    lppDbInstance.exec('PRAGMA journal_mode = WAL;');
+    initLppSchema(lppDbInstance);
+  }
+  return lppDbInstance;
+}
+
+function initLppSchema(db) {
+  const schemaSql = fs.readFileSync(LPP_SCHEMA_PATH, 'utf8');
+  db.exec(schemaSql);
+}
+
+function lppAll(sql, params = []) {
+  return getLppDb().prepare(sql).all(...params);
+}
+
+function lppGet(sql, params = []) {
+  return getLppDb().prepare(sql).get(...params);
+}
+
+function lppRun(sql, params = []) {
+  return getLppDb().prepare(sql).run(...params);
+}
+
+function closeLppDb() {
+  if (lppDbInstance) {
+    lppDbInstance.close();
+    lppDbInstance = null;
+  }
+}
+
+function listLppTables(db) {
+  const conn = db || getLppDb();
+  return conn
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'tbl%' ORDER BY name ASC")
+    .all()
+    .map((r) => r.name);
+}
+
+function getLppSchemaIntrospection(db) {
+  const conn = db || getLppDb();
+  const tableNames = listLppTables(conn);
+  const tables = tableNames.map((name) => {
+    const q = quoteIdent(name);
+    const columns = conn.prepare(`PRAGMA table_info(${q})`).all();
+    const foreignKeys = conn.prepare(`PRAGMA foreign_key_list(${q})`).all();
+    const countRow = conn.prepare(`SELECT COUNT(*) AS c FROM ${q}`).get();
+    return {
+      name,
+      rowCount: Number(countRow ? countRow.c : 0),
+      columns: columns.map((c) => ({
+        cid: c.cid,
+        name: c.name,
+        type: c.type || 'TEXT',
+        notnull: Number(c.notnull || 0),
+        dflt_value: c.dflt_value,
+        pk: Number(c.pk || 0)
+      })),
+      foreignKeys: foreignKeys.map((fk) => ({
+        id: fk.id,
+        seq: fk.seq,
+        table: fk.table,
+        from: fk.from,
+        to: fk.to
+      }))
+    };
+  });
+  return { tables };
+}
+
+function orderTablesFkSafe(tableNames) {
+  const knownOrder = new Map(LPP_TABLE_IMPORT_ORDER.map((t, i) => [t, i]));
+  return [...tableNames].sort((a, b) => {
+    const ia = knownOrder.has(a) ? knownOrder.get(a) : 9999;
+    const ib = knownOrder.has(b) ? knownOrder.get(b) : 9999;
+    if (ia !== ib) return ia - ib;
+    return a.localeCompare(b);
+  });
+}
+
+function normalizeSqlValue(val) {
+  if (val === undefined) return null;
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  if (val !== null && typeof val === 'object') return JSON.stringify(val);
+  return val;
+}
+
+/**
+ * Import matching tbl* tables and intersecting columns from an uploaded .lpp / .db / .sqlite file
+ * into data/baireni-project.lpp transactionally in FK-safe order.
+ */
+function importFromLppSqliteFile(filePath, sourceName = 'uploaded.lpp', options = {}) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    throw new Error('Source .lpp SQLite file does not exist');
+  }
+  const srcDb = new DatabaseSync(filePath, { readOnly: true });
+  const destDb = getLppDb();
+  const replaceExisting = options.replaceExisting !== false;
+
+  try {
+    const srcTables = listLppTables(srcDb);
+    const destTablesSet = new Set(listLppTables(destDb));
+    const matchingTables = orderTablesFkSafe(srcTables.filter((t) => destTablesSet.has(t)));
+
+    let totalRowsInFile = 0;
+    let totalRowsImported = 0;
+    let tablesImported = 0;
+    const details = [];
+
+    destDb.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      destDb.exec('BEGIN;');
+
+      if (replaceExisting && matchingTables.length > 0) {
+        for (const table of [...matchingTables].reverse()) {
+          if (table === 'tblImportSessions') continue;
+          destDb.exec(`DELETE FROM ${quoteIdent(table)};`);
+        }
+      }
+
+      for (const table of matchingTables) {
+        if (table === 'tblImportSessions') continue;
+        const q = quoteIdent(table);
+        const srcCols = new Set(srcDb.prepare(`PRAGMA table_info(${q})`).all().map((c) => c.name));
+        const destColsInfo = destDb.prepare(`PRAGMA table_info(${q})`).all();
+        const sharedCols = destColsInfo.map((c) => c.name).filter((name) => srcCols.has(name));
+        if (!sharedCols.length) continue;
+
+        const selectSql = `SELECT ${sharedCols.map(quoteIdent).join(', ')} FROM ${q}`;
+        const rows = srcDb.prepare(selectSql).all();
+        totalRowsInFile += rows.length;
+        if (!rows.length) {
+          details.push({ table, rowsImported: 0, columnsMatched: sharedCols.length });
+          continue;
+        }
+
+        const placeholders = sharedCols.map(() => '?').join(', ');
+        const insertSql = `INSERT OR REPLACE INTO ${q} (${sharedCols.map(quoteIdent).join(', ')}) VALUES (${placeholders})`;
+        const insertStmt = destDb.prepare(insertSql);
+
+        for (const row of rows) {
+          insertStmt.run(...sharedCols.map((col) => normalizeSqlValue(row[col])));
+        }
+        totalRowsImported += rows.length;
+        tablesImported += 1;
+        details.push({ table, rowsImported: rows.length, columnsMatched: sharedCols.length });
+      }
+
+      const sessionRes = destDb
+        .prepare(
+          `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
+           VALUES (?, ?, ?, ?, 0, ?, ?)`
+        )
+        .run(
+          String(sourceName || 'uploaded.lpp'),
+          String(path.basename(filePath)),
+          totalRowsInFile,
+          totalRowsImported,
+          replaceExisting ? 1 : 0,
+          `Imported ${tablesImported} matching tbl* tables via SQLite .lpp engine`
+        );
+
+      destDb.exec('COMMIT;');
+      return {
+        ok: true,
+        tablesImported,
+        totalRows: totalRowsImported,
+        totalRowsInFile,
+        sessionId: Number(sessionRes.lastInsertRowid),
+        details
+      };
+    } catch (err) {
+      try { destDb.exec('ROLLBACK;'); } catch (_) {}
+      throw err;
+    } finally {
+      destDb.exec('PRAGMA foreign_keys = ON;');
+    }
+  } finally {
+    srcDb.close();
+  }
+}
+
+function exportLppAsJson(db) {
+  const conn = db || getLppDb();
+  const tableNames = orderTablesFkSafe(listLppTables(conn));
+  const tables = {};
+  for (const name of tableNames) {
+    tables[name] = conn.prepare(`SELECT * FROM ${quoteIdent(name)}`).all();
+  }
+  return {
+    format: 'baireni-lpp-json',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tables
+  };
+}
+
+function importLppFromJson(bundle, options = {}) {
+  if (!bundle || typeof bundle !== 'object' || !bundle.tables || typeof bundle.tables !== 'object') {
+    throw new Error('Invalid .lpp JSON bundle: expected { tables: { ... } }');
+  }
+  const destDb = getLppDb();
+  const replaceExisting = options.replaceExisting !== false;
+  const destTablesSet = new Set(listLppTables(destDb));
+  const matchingTables = orderTablesFkSafe(
+    Object.keys(bundle.tables).filter((t) => destTablesSet.has(t) && Array.isArray(bundle.tables[t]))
+  );
+
+  let totalRowsInFile = 0;
+  let totalRowsImported = 0;
+  let tablesImported = 0;
+  const details = [];
+
+  destDb.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    destDb.exec('BEGIN;');
+
+    if (replaceExisting && matchingTables.length > 0) {
+      for (const table of [...matchingTables].reverse()) {
+        if (table === 'tblImportSessions') continue;
+        destDb.exec(`DELETE FROM ${quoteIdent(table)};`);
+      }
+    }
+
+    for (const table of matchingTables) {
+      if (table === 'tblImportSessions') continue;
+      const rows = bundle.tables[table];
+      totalRowsInFile += rows.length;
+      if (!rows.length) {
+        details.push({ table, rowsImported: 0 });
+        continue;
+      }
+      const q = quoteIdent(table);
+      const validCols = new Set(destDb.prepare(`PRAGMA table_info(${q})`).all().map((c) => c.name));
+      let importedHere = 0;
+      for (const row of rows) {
+        if (!row || typeof row !== 'object') continue;
+        const cols = Object.keys(row).filter((k) => validCols.has(k));
+        if (!cols.length) continue;
+        const placeholders = cols.map(() => '?').join(', ');
+        destDb
+          .prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders})`)
+          .run(...cols.map((c) => normalizeSqlValue(row[c])));
+        importedHere += 1;
+      }
+      totalRowsImported += importedHere;
+      tablesImported += 1;
+      details.push({ table, rowsImported: importedHere });
+    }
+
+    const sessionRes = destDb
+      .prepare(
+        `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
+         VALUES (?, '', ?, ?, 0, ?, ?)`
+      )
+      .run(
+        String(options.sourceName || 'json-sync-bundle.json'),
+        totalRowsInFile,
+        totalRowsImported,
+        replaceExisting ? 1 : 0,
+        `Imported ${tablesImported} tables via JSON bundle sync`
+      );
+
+    destDb.exec('COMMIT;');
+    return {
+      ok: true,
+      tablesImported,
+      totalRows: totalRowsImported,
+      sessionId: Number(sessionRes.lastInsertRowid),
+      details
+    };
+  } catch (err) {
+    try { destDb.exec('ROLLBACK;'); } catch (_) {}
+    throw err;
+  } finally {
+    destDb.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+module.exports = {
+  LPP_DB_PATH,
+  LPP_TABLE_IMPORT_ORDER,
+  getLppDb,
+  initLppSchema,
+  lppAll,
+  lppGet,
+  lppRun,
+  closeLppDb,
+  listLppTables,
+  getLppSchemaIntrospection,
+  importFromLppSqliteFile,
+  exportLppAsJson,
+  importLppFromJson
+};
