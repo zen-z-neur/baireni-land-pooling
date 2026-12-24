@@ -291,6 +291,8 @@ router.get('/overview', requireStaff, (req, res) => {
     const countOf = (t) => Number((lppGet(`SELECT COUNT(*) AS c FROM ${quoteIdent(t)}`) || {}).c || 0);
     const counts = {
       owners: countOf('tblLandOwners'),
+      namedOwners: Number((lppGet(`SELECT COUNT(*) AS c FROM "tblLandOwners" WHERE ("IdentificationMethod" IS NULL OR "IdentificationMethod" != 'AnonymousOwner') AND ("FullName" IS NULL OR "FullName" NOT LIKE 'Anonymous Owner%')`) || {}).c || 0),
+      malpotReferences: countOf('tblMalpotReferences'),
       baselineParcels: countOf('tblBaselineParcels'),
       replottedParcels: countOf('tblReplottedParcels'),
       blocks: countOf('tblBlocks'),
@@ -455,7 +457,17 @@ router.get('/owners/:id/dossier', requireStaff, (req, res) => {
 });
 
 // ======================== GENERIC SCHEMA-ADAPTIVE TABLE CRUD ========================
-// GET /api/lpp/table/:tableName?q=&limit=&offset=
+const TABLE_FILTER_COLUMNS = {
+  tblLandOwners: ['IdentificationMethod', 'NeedsManualReview', 'Gender'],
+  tblBaselineParcels: ['MapSheetNo', 'WardNo', 'LandUse', 'LandOwnershipType'],
+  tblReplottedParcels: ['BlockId', 'PlotTypeId', 'LalpurjaStatus'],
+  tblBlocks: ['BlockLandUse'],
+  tblRoads: ['RoadWidth', 'RoadStatus', 'SurfaceType'],
+  tblContributionCategories: ['ContributionType'],
+  tblParcelContributionSummaries: ['IsFinalized']
+};
+
+// GET /api/lpp/table/:tableName?q=&limit=&offset=&sortBy=&sortDir=&filters=<json>
 router.get('/table/:tableName', requireStaff, (req, res) => {
   try {
     const table = resolveValidTable(req.params.tableName);
@@ -463,37 +475,116 @@ router.get('/table/:tableName', requireStaff, (req, res) => {
 
     const qIdent = quoteIdent(table);
     const columns = getTableColumns(table);
+    const validCols = new Set(columns.map((c) => c.name));
     const pkCol = getPrimaryKeyColumn(columns);
+
     const q = String(req.query.q || '').trim();
     const limitRaw = Number(req.query.limit);
     const offsetRaw = Number(req.query.offset);
-    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.floor(limitRaw)) : 100;
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.floor(limitRaw)) : 50;
     const offset = Number.isFinite(offsetRaw) && offsetRaw >= 0 ? Math.floor(offsetRaw) : 0;
 
-    let where = '';
+    const reqSortBy = String(req.query.sortBy || '').trim();
+    const sortBy = validCols.has(reqSortBy) ? reqSortBy : pkCol;
+    const sortDir = String(req.query.sortDir || 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+
+    const whereParts = [];
     const params = [];
+
     if (q) {
-      const searchCols = columns.map((c) => `CAST(${quoteIdent(c.name)} AS TEXT) LIKE ?`);
-      if (searchCols.length) {
-        where = ` WHERE (${searchCols.join(' OR ')})`;
-        for (let i = 0; i < searchCols.length; i += 1) {
-          params.push(`%${q}%`);
+      const qAscii = NepalArea.toAsciiDigits(q);
+      const qNepali = NepalArea.toNepaliDigits(q);
+      const searchableCols = columns.filter((c) => !/BLOB/i.test(String(c.type || '')));
+      if (searchableCols.length) {
+        const terms = [q];
+        if (qAscii !== q) terms.push(qAscii);
+        if (qNepali !== q && qNepali !== qAscii) terms.push(qNepali);
+        const orClauses = [];
+        for (const c of searchableCols) {
+          const cq = quoteIdent(c.name);
+          for (const term of terms) {
+            orClauses.push(`CAST(${cq} AS TEXT) LIKE ?`);
+            params.push(`%${term}%`);
+          }
+        }
+        whereParts.push(`(${orClauses.join(' OR ')})`);
+      }
+    }
+
+    // Dynamic JSON filters
+    if (req.query.filters) {
+      let parsedFilters = null;
+      try {
+        parsedFilters = typeof req.query.filters === 'string'
+          ? JSON.parse(req.query.filters)
+          : req.query.filters;
+      } catch (_) {
+        parsedFilters = null;
+      }
+      if (parsedFilters && typeof parsedFilters === 'object' && !Array.isArray(parsedFilters)) {
+        for (const [col, val] of Object.entries(parsedFilters)) {
+          if (val === undefined || val === null || val === '') continue;
+          const strVal = String(val);
+          if (strVal === '__not_anonymous') {
+            if (validCols.has('IdentificationMethod') && validCols.has('FullName')) {
+              whereParts.push(`(("IdentificationMethod" IS NULL OR "IdentificationMethod" != 'AnonymousOwner') AND ("FullName" IS NULL OR "FullName" NOT LIKE 'Anonymous Owner%'))`);
+            } else if (validCols.has('IdentificationMethod')) {
+              whereParts.push(`("IdentificationMethod" IS NULL OR "IdentificationMethod" != 'AnonymousOwner')`);
+            } else if (validCols.has('FullName')) {
+              whereParts.push(`("FullName" IS NULL OR "FullName" NOT LIKE 'Anonymous Owner%')`);
+            }
+            continue;
+          }
+          if (strVal === '__anonymous') {
+            if (validCols.has('IdentificationMethod') && validCols.has('FullName')) {
+              whereParts.push(`("IdentificationMethod" = 'AnonymousOwner' OR "FullName" LIKE 'Anonymous Owner%')`);
+            } else if (validCols.has('IdentificationMethod')) {
+              whereParts.push(`"IdentificationMethod" = 'AnonymousOwner'`);
+            } else if (validCols.has('FullName')) {
+              whereParts.push(`"FullName" LIKE 'Anonymous Owner%'`);
+            }
+            continue;
+          }
+          if (!validCols.has(col)) continue;
+          const cq = quoteIdent(col);
+          if (strVal === '__non_empty') {
+            whereParts.push(`(${cq} IS NOT NULL AND TRIM(CAST(${cq} AS TEXT)) != '')`);
+          } else if (strVal === '__empty') {
+            whereParts.push(`(${cq} IS NULL OR TRIM(CAST(${cq} AS TEXT)) = '')`);
+          } else {
+            whereParts.push(`CAST(${cq} AS TEXT) = ?`);
+            params.push(strVal);
+          }
         }
       }
     }
 
+    const where = whereParts.length ? ` WHERE ${whereParts.join(' AND ')}` : '';
     const totalRow = lppGet(`SELECT COUNT(*) AS c FROM ${qIdent}${where}`, params);
     const rows = lppAll(
-      `SELECT * FROM ${qIdent}${where} ORDER BY ${quoteIdent(pkCol)} ASC LIMIT ? OFFSET ?`,
+      `SELECT * FROM ${qIdent}${where} ORDER BY ${quoteIdent(sortBy)} ${sortDir} LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
+
+    const filterOptions = {};
+    const candidateCols = (TABLE_FILTER_COLUMNS[table] || []).filter((c) => validCols.has(c));
+    for (const col of candidateCols) {
+      const cq = quoteIdent(col);
+      const distinctRows = lppAll(
+        `SELECT DISTINCT CAST(${cq} AS TEXT) AS v FROM ${qIdent} WHERE ${cq} IS NOT NULL AND TRIM(CAST(${cq} AS TEXT)) != '' ORDER BY v ASC LIMIT 60`
+      );
+      filterOptions[col] = distinctRows.map((r) => r.v);
+    }
 
     res.json({
       ok: true,
       table,
       columns,
       rows,
-      total: Number(totalRow ? totalRow.c : 0)
+      total: Number(totalRow ? totalRow.c : 0),
+      limit,
+      offset,
+      filterOptions
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to query .lpp table' });

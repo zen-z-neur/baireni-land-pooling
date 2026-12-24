@@ -126,6 +126,70 @@ function orderTablesFkSafe(tableNames) {
   });
 }
 
+function isNumericSqlType(sqlType) {
+  return /INT|REAL|FLOA|DOUB|NUM|DEC/i.test(String(sqlType || ''));
+}
+
+function defaultForNotNull(colInfo) {
+  if (isNumericSqlType(colInfo.type)) return 0;
+  if (/Date$/i.test(colInfo.name)) {
+    return new Date().toISOString().replace('T', ' ').slice(0, 19);
+  }
+  return '';
+}
+
+function prepareRowForInsert(table, rawRow, colsInfo, allowedColNames) {
+  const cols = [];
+  const values = [];
+  for (const colInfo of colsInfo) {
+    const colName = colInfo.name;
+    if (allowedColNames && !allowedColNames.has(colName)) continue;
+    const hasKey = Object.prototype.hasOwnProperty.call(rawRow, colName);
+    let rawVal = hasKey ? rawRow[colName] : undefined;
+
+    // Skip BLOBs / TypedArrays / nested non-primitive objects by treating as null
+    if (rawVal !== null && rawVal !== undefined) {
+      const t = typeof rawVal;
+      if (t !== 'string' && t !== 'number' && t !== 'boolean') {
+        rawVal = null;
+      } else if (t === 'number' && !Number.isFinite(rawVal)) {
+        rawVal = null;
+      }
+    }
+
+    // Defensive fallback for unique/non-empty codes on real Re-Plot .lpp files
+    if (table === 'tblBlocks' && colName === 'BlockCode' && (rawVal === null || rawVal === undefined || String(rawVal).trim() === '')) {
+      if (rawRow.Id !== undefined && rawRow.Id !== null && rawRow.Id !== '') {
+        rawVal = `BLK-${rawRow.Id}`;
+      }
+    } else if (table === 'tblRoads' && colName === 'RoadCode' && (rawVal === null || rawVal === undefined || String(rawVal).trim() === '')) {
+      if (rawRow.Id !== undefined && rawRow.Id !== null && rawRow.Id !== '') {
+        rawVal = `RD-${rawRow.Id}`;
+      }
+    }
+
+    const isMissing = rawVal === null || rawVal === undefined || (rawVal === '' && isNumericSqlType(colInfo.type));
+    if (Number(colInfo.notnull) === 1 && isMissing) {
+      if (Number(colInfo.pk) === 1) continue;
+      if (colInfo.dflt_value !== null && colInfo.dflt_value !== undefined) {
+        // Omit column so SQLite uses its declared DEFAULT value
+        continue;
+      }
+      cols.push(colName);
+      values.push(defaultForNotNull(colInfo));
+      continue;
+    }
+
+    if (!hasKey && !(table === 'tblBlocks' && colName === 'BlockCode' && rawVal !== undefined) && !(table === 'tblRoads' && colName === 'RoadCode' && rawVal !== undefined)) {
+      continue;
+    }
+
+    cols.push(colName);
+    values.push(sanitizeChunkValue(rawVal));
+  }
+  return { cols, values };
+}
+
 function normalizeSqlValue(val) {
   if (val === undefined) return null;
   if (typeof val === 'boolean') return val ? 1 : 0;
@@ -182,12 +246,14 @@ function importFromLppSqliteFile(filePath, sourceName = 'uploaded.lpp', options 
           continue;
         }
 
-        const placeholders = sharedCols.map(() => '?').join(', ');
-        const insertSql = `INSERT OR REPLACE INTO ${q} (${sharedCols.map(quoteIdent).join(', ')}) VALUES (${placeholders})`;
-        const insertStmt = destDb.prepare(insertSql);
-
+        const sharedSet = new Set(sharedCols);
         for (const row of rows) {
-          insertStmt.run(...sharedCols.map((col) => normalizeSqlValue(row[col])));
+          const { cols, values } = prepareRowForInsert(table, row, destColsInfo, sharedSet);
+          if (!cols.length) continue;
+          const placeholders = cols.map(() => '?').join(', ');
+          destDb
+            .prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders})`)
+            .run(...values);
         }
         totalRowsImported += rows.length;
         tablesImported += 1;
@@ -279,16 +345,16 @@ function importLppFromJson(bundle, options = {}) {
         continue;
       }
       const q = quoteIdent(table);
-      const validCols = new Set(destDb.prepare(`PRAGMA table_info(${q})`).all().map((c) => c.name));
+      const destColsInfo = destDb.prepare(`PRAGMA table_info(${q})`).all();
       let importedHere = 0;
       for (const row of rows) {
         if (!row || typeof row !== 'object') continue;
-        const cols = Object.keys(row).filter((k) => validCols.has(k));
+        const { cols, values } = prepareRowForInsert(table, row, destColsInfo, null);
         if (!cols.length) continue;
         const placeholders = cols.map(() => '?').join(', ');
         destDb
           .prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders})`)
-          .run(...cols.map((c) => normalizeSqlValue(row[c])));
+          .run(...values);
         importedHere += 1;
       }
       totalRowsImported += importedHere;
@@ -369,7 +435,7 @@ function importLppChunk(tableName, rows) {
   }
 
   const q = quoteIdent(table);
-  const validCols = new Set(destDb.prepare(`PRAGMA table_info(${q})`).all().map((c) => c.name));
+  const colsInfo = destDb.prepare(`PRAGMA table_info(${q})`).all();
   let inserted = 0;
 
   destDb.exec('PRAGMA foreign_keys = OFF;');
@@ -377,18 +443,12 @@ function importLppChunk(tableName, rows) {
     destDb.exec('BEGIN;');
     for (const row of rows) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
-      const cols = Object.keys(row).filter((k) => {
-        if (!validCols.has(k)) return false;
-        const v = row[k];
-        if (v === null || v === undefined) return true;
-        const t = typeof v;
-        return t === 'string' || t === 'number' || t === 'boolean';
-      });
+      const { cols, values } = prepareRowForInsert(table, row, colsInfo, null);
       if (!cols.length) continue;
       const ph = cols.map(() => '?').join(', ');
       destDb
         .prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
-        .run(...cols.map((c) => sanitizeChunkValue(row[c])));
+        .run(...values);
       inserted += 1;
     }
     destDb.exec('COMMIT;');

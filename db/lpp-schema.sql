@@ -115,14 +115,14 @@ CREATE TABLE IF NOT EXISTS tblBaselineParcelCoOwners (
   Id INTEGER PRIMARY KEY AUTOINCREMENT,
   BaselineParcelId INTEGER NOT NULL REFERENCES tblBaselineParcels(Id) ON DELETE CASCADE,
   LandOwnerId INTEGER NOT NULL REFERENCES tblLandOwners(Id) ON DELETE CASCADE,
-  OwnershipSharePercent REAL NOT NULL DEFAULT 0,
+  OwnershipSharePercent REAL DEFAULT 0,
   CreatedDate TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS tblBlocks (
   Id INTEGER PRIMARY KEY AUTOINCREMENT,
   BlockName TEXT NOT NULL,
-  BlockCode TEXT UNIQUE NOT NULL,
+  BlockCode TEXT DEFAULT '',
   BlockDepth REAL DEFAULT 0,
   BlockLength REAL DEFAULT 0,
   BlockLandUse TEXT DEFAULT 'Residential',
@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS tblBlocks (
 CREATE TABLE IF NOT EXISTS tblRoads (
   Id INTEGER PRIMARY KEY AUTOINCREMENT,
   RoadName TEXT NOT NULL,
-  RoadCode TEXT UNIQUE NOT NULL,
+  RoadCode TEXT DEFAULT '',
   RoadStatus TEXT DEFAULT 'under_construction',
   SurfaceType TEXT DEFAULT 'Blacktopped',
   RoadWidth REAL DEFAULT 0,
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS tblReplottedParcels (
   PlotTypeId INTEGER REFERENCES tblPlotTypes(Id) ON DELETE SET NULL,
   SystemGeneratedNumber TEXT DEFAULT '',
   DerivedNumber TEXT DEFAULT '',
-  BlockSequenceNumber INTEGER DEFAULT 0,
+  BlockSequenceNumber TEXT DEFAULT '',
   ActiveNumberType TEXT DEFAULT 'DerivedNumber',
   PlotAreaSqm REAL DEFAULT 0,
   LalpurjaStatus TEXT NOT NULL DEFAULT 'pending',

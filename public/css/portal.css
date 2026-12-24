@@ -1703,6 +1703,66 @@ body.admin-body {
   border-radius: 999px;
   transition: width 0.2s ease;
 }
+.lpp-sync-progress.is-error {
+  background: var(--p-danger-bg);
+  border-color: #f5b7b1;
+}
+.lpp-sync-progress.is-error .lpp-sync-progress-head {
+  color: var(--p-danger);
+}
+.lpp-sync-progress.is-error .lpp-sync-progress-fill {
+  background: var(--p-danger);
+}
+
+/* LPP Filter Bar & Pagination */
+.lpp-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  background: #f4f8fc;
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-radius-sm);
+}
+.lpp-filter-bar .p-select {
+  width: auto;
+  min-width: 135px;
+  max-width: 210px;
+  padding: 6px 9px;
+  font-size: 0.82rem;
+}
+.lpp-filter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--p-muted);
+}
+.lpp-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #fafcfe;
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-radius-sm);
+  font-size: 0.83rem;
+  color: var(--p-muted);
+}
+.lpp-pagination-bar strong { color: var(--p-primary-dark); }
+.lpp-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lpp-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .lpp-sub-pills {
   display: flex;
   flex-wrap: wrap;

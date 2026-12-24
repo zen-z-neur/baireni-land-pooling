@@ -2715,11 +2715,13 @@ async function handleApi(request, env, url) {
 
     if (path === '/api/lpp/overview' && method === 'GET') {
       const [
-        owners, baselineParcels, replottedParcels, blocks, roads,
+        owners, namedOwners, malpotReferences, baselineParcels, replottedParcels, blocks, roads,
         contributionCategories, summaries, buildings, policies,
         conflicts, validationErrors, agg
       ] = await Promise.all([
         dbGet(db, 'SELECT COUNT(*) AS c FROM "tblLandOwners"'),
+        dbGet(db, `SELECT COUNT(*) AS c FROM "tblLandOwners" WHERE ("IdentificationMethod" IS NULL OR "IdentificationMethod" != 'AnonymousOwner') AND ("FullName" NOT LIKE 'Anonymous Owner%')`),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM "tblMalpotReferences"'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM "tblBaselineParcels"'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM "tblReplottedParcels"'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM "tblBlocks"'),
@@ -2746,6 +2748,8 @@ async function handleApi(request, env, url) {
         ok: true,
         counts: {
           owners: Number(owners?.c || 0),
+          namedOwners: Number(namedOwners?.c || 0),
+          malpotReferences: Number(malpotReferences?.c || 0),
           baselineParcels: Number(baselineParcels?.c || 0),
           replottedParcels: Number(replottedParcels?.c || 0),
           blocks: Number(blocks?.c || 0),
@@ -2943,25 +2947,109 @@ async function handleApi(request, env, url) {
       const pkCol = getPrimaryKeyColumn(cols);
 
       if (method === 'GET') {
+        const validColMap = new Map(cols.map((c) => [c.name, c]));
         const q = String(url.searchParams.get('q') || '').trim();
         const limitRaw = Number(url.searchParams.get('limit'));
         const offsetRaw = Number(url.searchParams.get('offset'));
-        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.floor(limitRaw)) : 100;
+        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.floor(limitRaw)) : 50;
         const offset = Number.isFinite(offsetRaw) && offsetRaw >= 0 ? Math.floor(offsetRaw) : 0;
-        let where = '';
+        const rawSortBy = String(url.searchParams.get('sortBy') || '').trim();
+        const sortBy = validColMap.has(rawSortBy) ? rawSortBy : pkCol;
+        const sortDir = String(url.searchParams.get('sortDir') || 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+
+        const whereParts = [];
         const params = [];
+
         if (q) {
-          const searchCols = cols.map((c) => `CAST(${quoteIdent(c.name)} AS TEXT) LIKE ?`);
-          if (searchCols.length) {
-            where = ` WHERE (${searchCols.join(' OR ')})`;
-            for (let i = 0; i < searchCols.length; i += 1) params.push(`%${q}%`);
+          const qAscii = NepalArea.toAsciiDigits(q);
+          const qNep = NepalArea.toNepaliDigits(q);
+          const terms = Array.from(new Set([q, qAscii, qNep].filter(Boolean)));
+          const searchClauses = [];
+          for (const c of cols) {
+            if (/blob/i.test(c.type || '')) continue;
+            const cIdent = quoteIdent(c.name);
+            for (const term of terms) {
+              searchClauses.push(`CAST(${cIdent} AS TEXT) LIKE ?`);
+              params.push(`%${term}%`);
+            }
+          }
+          if (searchClauses.length) {
+            whereParts.push(`(${searchClauses.join(' OR ')})`);
           }
         }
-        const [totalRow, rows] = await Promise.all([
+
+        const rawFilters = url.searchParams.get('filters');
+        if (rawFilters) {
+          const parsedFilters = safeJsonParse(rawFilters, null);
+          if (parsedFilters && typeof parsedFilters === 'object' && !Array.isArray(parsedFilters)) {
+            for (const [colKey, val] of Object.entries(parsedFilters)) {
+              if (val === undefined || val === null || val === '') continue;
+              const strVal = String(val);
+              if (strVal === '__not_anonymous') {
+                if (validColMap.has('IdentificationMethod') && validColMap.has('FullName')) {
+                  whereParts.push(`(("IdentificationMethod" IS NULL OR "IdentificationMethod" != 'AnonymousOwner') AND ("FullName" NOT LIKE 'Anonymous Owner%'))`);
+                }
+                continue;
+              }
+              if (strVal === '__anonymous') {
+                if (validColMap.has('IdentificationMethod') && validColMap.has('FullName')) {
+                  whereParts.push(`("IdentificationMethod" = 'AnonymousOwner' OR "FullName" LIKE 'Anonymous Owner%')`);
+                }
+                continue;
+              }
+              if (!validColMap.has(colKey)) continue;
+              const cIdent = quoteIdent(colKey);
+              if (strVal === '__non_empty') {
+                whereParts.push(`(${cIdent} IS NOT NULL AND TRIM(CAST(${cIdent} AS TEXT)) != '')`);
+              } else if (strVal === '__empty') {
+                whereParts.push(`(${cIdent} IS NULL OR TRIM(CAST(${cIdent} AS TEXT)) = '')`);
+              } else {
+                whereParts.push(`CAST(${cIdent} AS TEXT) = ?`);
+                params.push(strVal);
+              }
+            }
+          }
+        }
+
+        const where = whereParts.length ? ` WHERE ${whereParts.join(' AND ')}` : '';
+        const filterColsMap = {
+          tblLandOwners: ['IdentificationMethod', 'NeedsManualReview', 'Gender'],
+          tblBaselineParcels: ['MapSheetNo', 'WardNo', 'LandUse', 'LandOwnershipType'],
+          tblReplottedParcels: ['BlockId', 'PlotTypeId', 'LalpurjaStatus'],
+          tblBlocks: ['BlockLandUse'],
+          tblRoads: ['RoadWidth', 'RoadStatus', 'SurfaceType'],
+          tblContributionCategories: ['ContributionType'],
+          tblParcelContributionSummaries: ['IsFinalized']
+        };
+        const fCols = (filterColsMap[table] || []).filter((fc) => validColMap.has(fc));
+
+        const [totalRow, rows, ...filterResults] = await Promise.all([
           dbGet(db, `SELECT COUNT(*) AS c FROM ${qIdent}${where}`, params),
-          dbAll(db, `SELECT * FROM ${qIdent}${where} ORDER BY ${quoteIdent(pkCol)} ASC LIMIT ? OFFSET ?`, [...params, limit, offset])
+          dbAll(db, `SELECT * FROM ${qIdent}${where} ORDER BY ${quoteIdent(sortBy)} ${sortDir}, ${quoteIdent(pkCol)} ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
+          ...fCols.map((fc) => {
+            const cIdent = quoteIdent(fc);
+            return dbAll(
+              db,
+              `SELECT DISTINCT CAST(${cIdent} AS TEXT) AS v FROM ${qIdent} WHERE ${cIdent} IS NOT NULL AND TRIM(CAST(${cIdent} AS TEXT)) != '' ORDER BY v ASC LIMIT 60`
+            );
+          })
         ]);
-        return json({ ok: true, table, columns: cols, rows, total: Number(totalRow ? totalRow.c : 0) });
+
+        const filterOptions = {};
+        fCols.forEach((fc, idx) => {
+          filterOptions[fc] = (filterResults[idx] || []).map((r) => r.v);
+        });
+
+        return json({
+          ok: true,
+          table,
+          columns: cols,
+          rows,
+          total: Number(totalRow ? totalRow.c : 0),
+          limit,
+          offset,
+          filterOptions
+        });
       }
 
       if (method === 'POST') {
@@ -3056,6 +3144,72 @@ async function handleApi(request, env, url) {
         return json({ ok: true });
       }
 
+      const buildInsertStmt = (table, colInfo, row, idx) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+        const q = quoteIdent(table);
+        const cols = [];
+        const vals = [];
+        const nowSql = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+        for (const c of colInfo) {
+          const name = c.name;
+          const hasKey = Object.prototype.hasOwnProperty.call(row, name);
+          let raw = hasKey ? row[name] : undefined;
+          let forcedCode = false;
+          if (!isPrimitiveSqlVal(raw)) raw = null;
+
+          // Ensure UNIQUE NOT NULL code columns never fail on live D1 when real .lpp files omit them
+          if (table === 'tblBlocks' && name === 'BlockCode' && (raw === null || raw === undefined || String(raw).trim() === '')) {
+            raw = `BLK-${row.Id ?? (idx + 1)}`;
+            forcedCode = true;
+          } else if (table === 'tblRoads' && name === 'RoadCode' && (raw === null || raw === undefined || String(raw).trim() === '')) {
+            raw = `RD-${row.Id ?? (idx + 1)}`;
+            forcedCode = true;
+          } else if (table === 'tblPlotTypes' && name === 'TypeCode' && (raw === null || raw === undefined || String(raw).trim() === '')) {
+            raw = `PT-${row.Id ?? (idx + 1)}`;
+            forcedCode = true;
+          } else if (table === 'tblPolicySets' && name === 'PolicyCode' && (raw === null || raw === undefined || String(raw).trim() === '')) {
+            raw = `POL-${row.Id ?? (idx + 1)}`;
+            forcedCode = true;
+          }
+
+          if (Number(c.pk) === 1) {
+            if (raw !== undefined && raw !== null && raw !== '') {
+              cols.push(name);
+              vals.push(toPrimitiveSqlVal(raw));
+            }
+            continue;
+          }
+
+          const isNullish = raw === undefined || raw === null;
+          if (Number(c.notnull) === 1 && isNullish) {
+            if (c.dflt_value !== null && c.dflt_value !== undefined) {
+              continue; // let SQLite apply column DEFAULT
+            }
+            if (/date/i.test(name)) {
+              cols.push(name);
+              vals.push(nowSql);
+            } else if (/int|real|float|double|num/i.test(c.type || '')) {
+              cols.push(name);
+              vals.push(0);
+            } else {
+              cols.push(name);
+              vals.push('');
+            }
+            continue;
+          }
+
+          if (hasKey || forcedCode) {
+            cols.push(name);
+            vals.push(toPrimitiveSqlVal(raw));
+          }
+        }
+
+        if (!cols.length) return null;
+        const ph = cols.map(() => '?').join(', ');
+        return db.prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`).bind(...vals);
+      };
+
       // Chunked Mode 2: insert a batch of rows for one validated tbl* table
       if (bundle.action === 'chunk') {
         const table = await resolveValidLppTableD1(db, bundle.table);
@@ -3064,19 +3218,11 @@ async function handleApi(request, env, url) {
         if (!rows) return json({ ok: false, error: 'rows array is required' }, 400);
         if (!rows.length) return json({ ok: true, table, inserted: 0 });
 
-        const q = quoteIdent(table);
         const colInfo = await getLppTableColumnsD1(db, table);
-        const validCols = new Set(colInfo.map((c) => c.name));
         const stmts = [];
-        for (const row of rows) {
-          if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
-          const cols = Object.keys(row).filter((k) => validCols.has(k) && isPrimitiveSqlVal(row[k]));
-          if (!cols.length) continue;
-          const ph = cols.map(() => '?').join(', ');
-          stmts.push(
-            db.prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
-              .bind(...cols.map((c) => toPrimitiveSqlVal(row[c])))
-          );
+        for (let i = 0; i < rows.length; i += 1) {
+          const s = buildInsertStmt(table, colInfo, rows[i], i);
+          if (s) stmts.push(s);
         }
         await runBatchChunked(stmts, 80);
         return json({ ok: true, table, inserted: stmts.length });
@@ -3137,19 +3283,11 @@ async function handleApi(request, env, url) {
           details.push({ table, rowsImported: 0 });
           continue;
         }
-        const q = quoteIdent(table);
         const colInfo = await getLppTableColumnsD1(db, table);
-        const validCols = new Set(colInfo.map((c) => c.name));
         const stmts = [];
-        for (const row of rows) {
-          if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
-          const cols = Object.keys(row).filter((k) => validCols.has(k) && isPrimitiveSqlVal(row[k]));
-          if (!cols.length) continue;
-          const ph = cols.map(() => '?').join(', ');
-          stmts.push(
-            db.prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
-              .bind(...cols.map((c) => toPrimitiveSqlVal(row[c])))
-          );
+        for (let i = 0; i < rows.length; i += 1) {
+          const s = buildInsertStmt(table, colInfo, rows[i], i);
+          if (s) stmts.push(s);
         }
         await runBatchChunked(stmts, 80);
         totalRowsImported += stmts.length;

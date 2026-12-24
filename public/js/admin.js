@@ -337,6 +337,7 @@
       policies: 'tblBuildingInventories'
     },
     lppSearchQ: {},
+    lppTableState: {},
     lppTableCache: {},
     profile: {},
     parcels: [],
@@ -757,9 +758,16 @@
     const origSqm = parseSqmSafe(t.originalAreaSqm);
     const retSqm = parseSqmSafe(t.netReturnableAreaSqm);
 
+    const ownersNamed = c.namedOwners != null ? Number(c.namedOwners) : null;
+    const ownersTotal = Number(c.owners || 0);
+    const ownersSub = ownersNamed != null
+      ? `${num(ownersNamed)} ${bi('नामधारी', 'Named')} / ${num(ownersTotal)} ${bi('कुल', 'Total')}`
+      : bi('जग्गाधनी (Owners)', 'Landowners');
+
     box.innerHTML = `
       <div class="lpp-kpi-grid">
-        <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-users"></i></div><div><div class="kpi-value">${esc(num(c.owners || 0))}</div><div class="kpi-label">${bi('जग्गाधनी (Owners)', 'Landowners')}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-users"></i></div><div><div class="kpi-value">${esc(num(ownersNamed != null ? ownersNamed : ownersTotal))}</div><div class="kpi-label">${esc(ownersSub)}</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon purple"><i class="fas fa-book-bookmark"></i></div><div><div class="kpi-value">${esc(num(c.malpotReferences || 0))}</div><div class="kpi-label">${bi('मालपोत सन्दर्भ', 'Malpot Refs')}</div></div></div>
         <div class="kpi-card"><div class="kpi-icon gold"><i class="fas fa-draw-polygon"></i></div><div><div class="kpi-value">${esc(num(c.baselineParcels || 0))}</div><div class="kpi-label">${bi('साविक कित्ता', 'Baseline Parcels')}</div></div></div>
         <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-border-all"></i></div><div><div class="kpi-value">${esc(num(c.replottedParcels || 0))}</div><div class="kpi-label">${bi('पुनःप्लटिङ प्लट', 'Replotted Plots')}</div></div></div>
         <div class="kpi-card"><div class="kpi-icon purple"><i class="fas fa-cubes"></i></div><div><div class="kpi-value">${esc(num(c.blocks || 0))} / ${esc(num(c.roads || 0))}</div><div class="kpi-label">${bi('ब्लक / सडक', 'Blocks / Roads')}</div></div></div>
@@ -828,18 +836,21 @@
         <div id="lpp-arch-cards">${window.FirebaseBridge ? window.FirebaseBridge.renderArchitectureCards(arch, lang()) : ''}</div>
       </div>`;
 
+    let lastSyncTable = '';
     const setSyncProgress = (p) => {
       const wrap = document.getElementById('lpp-sync-progress');
       const msgEl = document.getElementById('lpp-sync-progress-msg');
       const pctEl = document.getElementById('lpp-sync-progress-pct');
       const fillEl = document.getElementById('lpp-sync-progress-fill');
       if (!wrap) return;
-      if (!p) { wrap.classList.add('p-hidden'); return; }
+      if (!p) { wrap.classList.add('p-hidden'); wrap.classList.remove('is-error'); return; }
       wrap.classList.remove('p-hidden');
+      wrap.classList.toggle('is-error', !!p.error);
+      if (p.table) lastSyncTable = p.table;
       const pct = Math.min(100, Math.max(0, Number(p.percent || 0)));
       if (msgEl) msgEl.textContent = p.message || '';
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = p.error ? bi('त्रुटि', 'ERROR') : `${pct}%`;
+      if (fillEl) fillEl.style.width = `${p.error ? 100 : pct}%`;
     };
 
     const importBtn = document.getElementById('btn-lpp-import');
@@ -849,6 +860,7 @@
         const file = inp && inp.files && inp.files[0];
         if (!file) { toast(bi('कृपया .lpp / .db फाइल छान्नुहोस्।', 'Select a .lpp / .db file first.'), 'error'); return; }
         if (!confirm(bi('यसले हालको .lpp डेटा अद्यावधिक/आयात गर्नेछ। जारी राख्ने?', 'Import this .lpp database into the live project?'))) return;
+        lastSyncTable = '';
         importBtn.disabled = true;
         try {
           let r;
@@ -861,9 +873,15 @@
           }
           toast(bi(`${num(r.tablesImported || 0)} तालिका र ${num(r.totalRows || 0)} पङ्क्ति आयात भयो।`, `Imported ${r.tablesImported || 0} tables (${r.totalRows || 0} rows).`), 'success');
           state.lppSchema = [];
+          state.lppTableState = {};
           await loadLppSubtab('hub');
         } catch (err) {
-          setSyncProgress(null);
+          const tableNote = lastSyncTable ? `[${lastSyncTable}] ` : '';
+          setSyncProgress({
+            error: true,
+            percent: 100,
+            message: `${tableNote}${err && err.message ? err.message : 'Import failed.'}`
+          });
           await handleAdminError(err);
         } finally {
           importBtn.disabled = false;
@@ -956,37 +974,132 @@
     renderLppTablePanel(panel, active, { areaColumns: summaryAreaCols });
   }
 
+  function getLppTableUiState(tableName) {
+    if (!state.lppTableState[tableName]) {
+      const isOwners = tableName === 'tblLandOwners';
+      state.lppTableState[tableName] = {
+        q: state.lppSearchQ[tableName] || '',
+        limit: 50,
+        offset: 0,
+        sortBy: 'Id',
+        sortDir: 'asc',
+        filters: isOwners ? { IdentificationMethod: '__not_anonymous' } : {},
+        ownersPreset: isOwners ? 'named' : ''
+      };
+    }
+    return state.lppTableState[tableName];
+  }
+
   async function renderLppTablePanel(container, tableName, opts = {}) {
     if (!container) return;
-    const q = state.lppSearchQ[tableName] || '';
-    const params = new URLSearchParams({ limit: '100', offset: '0' });
-    if (q) params.set('q', q);
+    const ui = getLppTableUiState(tableName);
+    const meta = getLppTableMeta(tableName);
+    const pkCol = getPkColumn(meta);
+    if (!ui.sortBy) ui.sortBy = pkCol;
+
+    const params = new URLSearchParams({
+      limit: String(ui.limit),
+      offset: String(ui.offset),
+      sortBy: ui.sortBy,
+      sortDir: ui.sortDir
+    });
+    if (ui.q) params.set('q', ui.q);
+    const activeFilters = {};
+    Object.entries(ui.filters || {}).forEach(([k, v]) => {
+      if (v !== '' && v !== null && v !== undefined) activeFilters[k] = v;
+    });
+    if (Object.keys(activeFilters).length) {
+      params.set('filters', JSON.stringify(activeFilters));
+    }
 
     const res = await window.API.request(`/api/lpp/table/${encodeURIComponent(tableName)}?${params.toString()}`);
     const rows = Array.isArray(res.rows) ? res.rows : [];
-    const meta = getLppTableMeta(tableName);
+    const total = Number(res.total != null ? res.total : rows.length);
+    const limit = Number(res.limit || ui.limit || 50);
+    const offset = Number(res.offset != null ? res.offset : ui.offset || 0);
+    const filterOptions = res.filterOptions && typeof res.filterOptions === 'object' ? res.filterOptions : {};
+
     const allCols = Array.isArray(res.columns) && res.columns.length
       ? res.columns.map(c => (typeof c === 'string' ? c : c.name))
       : (meta ? meta.columns.map(c => c.name) : (rows[0] ? Object.keys(rows[0]) : []));
     const displayCols = Array.isArray(opts.columnsOverride) && opts.columnsOverride.length
       ? opts.columnsOverride.filter(c => allCols.includes(c))
       : allCols.slice(0, 9);
-    const pkCol = getPkColumn(meta);
     const areaCols = new Set(opts.areaColumns || []);
     const canDel = isAdminOnly();
     state.lppTableCache[tableName] = rows;
 
+    const startRec = total > 0 ? offset + 1 : 0;
+    const endRec = Math.min(total, offset + rows.length);
+    const currentPage = Math.floor(offset / limit) + 1;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const hasPrev = offset > 0;
+    const hasNext = offset + limit < total;
+
+    const paginationHtml = (pos) => `
+      <div class="lpp-pagination-bar" data-pag-pos="${pos}">
+        <span>${bi(
+          `<strong>${esc(num(startRec))}–${esc(num(endRec))}</strong> / कुल <strong>${esc(num(total))}</strong> रेकर्ड`,
+          `Showing <strong>${startRec.toLocaleString('en-IN')}–${endRec.toLocaleString('en-IN')}</strong> of <strong>${total.toLocaleString('en-IN')}</strong> records`
+        )}</span>
+        <div class="lpp-pagination-controls">
+          <button type="button" class="p-btn p-btn-outline p-btn-sm" data-lpp-prev ${hasPrev ? '' : 'disabled'}><i class="fas fa-chevron-left"></i> ${bi('अघिल्लो', 'Prev')}</button>
+          <span style="padding:0 6px; font-weight:600;">${bi(`पृष्ठ ${num(currentPage)} / ${num(totalPages)}`, `Page ${currentPage} of ${totalPages}`)}</span>
+          <button type="button" class="p-btn p-btn-outline p-btn-sm" data-lpp-next ${hasNext ? '' : 'disabled'}>${bi('अर्को', 'Next')} <i class="fas fa-chevron-right"></i></button>
+        </div>
+      </div>`;
+
+    const isOwners = tableName === 'tblLandOwners';
+    const filterKeys = Object.keys(filterOptions).filter(col => Array.isArray(filterOptions[col]) && filterOptions[col].length > 0);
+    const hasAnyFilter = !!(ui.q || Object.keys(activeFilters).length);
+
     container.innerHTML = `
-      <div class="admin-toolbar">
-        <strong style="color:var(--p-primary-dark); font-size:0.9rem;"><code>${esc(tableName)}</code> <span class="p-text-muted">(${esc(num(res.total ?? rows.length))})</span></strong>
+      ${isOwners ? `
+        <div class="lpp-sub-pills" style="margin-bottom:10px;">
+          <button type="button" class="lpp-sub-pill ${ui.ownersPreset === 'named' ? 'active' : ''}" data-owner-preset="named"><i class="fas fa-user-check"></i> ${bi('नामधारी जग्गाधनी', 'Named Owners')}</button>
+          <button type="button" class="lpp-sub-pill ${ui.ownersPreset === 'all' ? 'active' : ''}" data-owner-preset="all"><i class="fas fa-users"></i> ${bi('सबै (All)', 'All Owners')}</button>
+          <button type="button" class="lpp-sub-pill ${ui.ownersPreset === 'anon' ? 'active' : ''}" data-owner-preset="anon"><i class="fas fa-user-secret"></i> ${bi('अज्ञात (Anonymous)', 'Anonymous')}</button>
+        </div>` : ''}
+
+      <div class="admin-toolbar" style="margin-bottom:10px;">
+        <strong style="color:var(--p-primary-dark); font-size:0.88rem;"><code>${esc(tableName)}</code> <span class="p-text-muted">(${esc(num(total))})</span></strong>
         <div class="admin-search-wrap">
           <i class="fas fa-search"></i>
-          <input type="text" class="p-input" id="lpp-q-${esc(tableName)}" value="${esc(q)}" placeholder="${bi('खोज्नुहोस्...', 'Search rows...')}" />
+          <input type="text" class="p-input" id="lpp-q-${esc(tableName)}" value="${esc(ui.q)}" placeholder="${bi('खोज्नुहोस् (नाम, कित्ता, सिट, नेपाली/English अंक)...', 'Search (name, kitta, sheet, Nepali/ASCII digits)...')}" />
         </div>
-        <button type="button" class="p-btn p-btn-outline p-btn-sm" id="lpp-rf-${esc(tableName)}"><i class="fas fa-rotate"></i></button>
+        <button type="button" class="p-btn p-btn-outline p-btn-sm" id="lpp-search-go-${esc(tableName)}"><i class="fas fa-search"></i> ${bi('खोज', 'Search')}</button>
+        ${hasAnyFilter ? `<button type="button" class="p-btn p-btn-outline p-btn-sm" id="lpp-clear-${esc(tableName)}"><i class="fas fa-filter-circle-xmark"></i> ${bi('फिल्टर हटाउनुहोस्', 'Clear')}</button>` : ''}
+        <button type="button" class="p-btn p-btn-outline p-btn-sm" id="lpp-rf-${esc(tableName)}" title="${esc(at('btn_refresh'))}"><i class="fas fa-rotate"></i></button>
         <button type="button" class="p-btn p-btn-primary p-btn-sm" id="lpp-add-${esc(tableName)}"><i class="fas fa-plus"></i> ${bi('नयाँ थप्नुहोस्', 'Add Row')}</button>
       </div>
-      <div class="p-table-wrap">
+
+      <div class="lpp-filter-bar">
+        ${filterKeys.map(col => {
+          const curVal = activeFilters[col] !== undefined ? String(activeFilters[col]) : '';
+          const vals = filterOptions[col];
+          return `
+            <select class="p-select" data-lpp-filter-col="${esc(col)}" aria-label="${esc(col)}">
+              <option value="">${esc(col)}: ${bi('सबै', 'All')}</option>
+              <option value="__non_empty" ${curVal === '__non_empty' ? 'selected' : ''}>${bi('मान भएको', 'Has Value')}</option>
+              <option value="__empty" ${curVal === '__empty' ? 'selected' : ''}>${bi('खाली', 'Empty')}</option>
+              ${vals.map(v => `<option value="${esc(v)}" ${curVal === String(v) ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select>`;
+        }).join('')}
+        <span class="lpp-filter-label" style="margin-left:auto;">${bi('क्रम:', 'Sort:')}</span>
+        <select class="p-select" id="lpp-sort-${esc(tableName)}" style="min-width:125px;">
+          ${allCols.map(c => `<option value="${esc(c)}" ${ui.sortBy === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
+        <button type="button" class="p-btn p-btn-outline p-btn-sm lpp-sort-btn" id="lpp-sortdir-${esc(tableName)}" title="Toggle Asc/Desc">
+          <i class="fas fa-arrow-${ui.sortDir === 'desc' ? 'down-wide-short' : 'up-short-wide'}"></i> ${ui.sortDir.toUpperCase()}
+        </button>
+        <select class="p-select" id="lpp-limit-${esc(tableName)}" style="min-width:92px;" aria-label="Rows per page">
+          ${[25, 50, 100, 250].map(n => `<option value="${n}" ${limit === n ? 'selected' : ''}>${n} / ${bi('पृष्ठ', 'page')}</option>`).join('')}
+        </select>
+      </div>
+
+      ${paginationHtml('top')}
+
+      <div class="p-table-wrap p-mt-1 p-mb-1">
         <table class="p-table p-table-compact">
           <thead>
             <tr>
@@ -1019,30 +1132,101 @@
                     </div>
                   </td>
                 </tr>`;
-            }).join('') : `<tr><td colspan="${displayCols.length + 1}" class="p-empty">${bi('कुनै डेटा फेला परेन।', 'No rows found.')}</td></tr>`}
+            }).join('') : `<tr><td colspan="${displayCols.length + 1}" class="p-empty">${bi('कुनै डेटा फेला परेन।', 'No matching rows found.')}${isOwners && ui.ownersPreset === 'named' ? ` <button type="button" class="p-btn p-btn-outline p-btn-sm p-mt-1" id="lpp-show-all-owners-fallback">${bi('सबै जग्गाधनी देखाउनुहोस्', 'Show All Owners')}</button>` : ''}</td></tr>`}
           </tbody>
         </table>
       </div>
+
+      ${paginationHtml('bottom')}
       ${allCols.length > displayCols.length ? `<div class="p-text-muted p-text-sm p-mt-1">${bi('सबै स्तम्भहरू हेर्न वा सम्पादन गर्न "सम्पादन" बटन थिच्नुहोस्।', `Showing ${displayCols.length} of ${allCols.length} columns. Click Edit to view/update all columns.`)}</div>` : ''}`;
 
-    const qInput = document.getElementById(`lpp-q-${tableName}`);
-    if (qInput) {
-      qInput.addEventListener('input', debounce(() => {
-        state.lppSearchQ[tableName] = qInput.value.trim();
-        renderLppTablePanel(container, tableName, opts);
-      }, 300));
+    const reload = () => renderLppTablePanel(container, tableName, opts);
+
+    container.querySelectorAll('[data-owner-preset]').forEach(btn => {
+      btn.onclick = () => {
+        const preset = btn.dataset.ownerPreset;
+        ui.ownersPreset = preset;
+        ui.offset = 0;
+        if (preset === 'named') ui.filters.IdentificationMethod = '__not_anonymous';
+        else if (preset === 'anon') ui.filters.IdentificationMethod = '__anonymous';
+        else delete ui.filters.IdentificationMethod;
+        reload();
+      };
+    });
+    const fbOwners = document.getElementById('lpp-show-all-owners-fallback');
+    if (fbOwners) {
+      fbOwners.onclick = () => {
+        ui.ownersPreset = 'all';
+        delete ui.filters.IdentificationMethod;
+        ui.offset = 0;
+        reload();
+      };
     }
+
+    const qInput = document.getElementById(`lpp-q-${tableName}`);
+    const runSearch = () => {
+      const nextQ = qInput ? qInput.value.trim() : '';
+      ui.q = nextQ;
+      state.lppSearchQ[tableName] = nextQ;
+      ui.offset = 0;
+      reload();
+    };
+    if (qInput) {
+      qInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } });
+    }
+    const goBtn = document.getElementById(`lpp-search-go-${tableName}`);
+    if (goBtn) goBtn.onclick = runSearch;
+
+    const clearBtn = document.getElementById(`lpp-clear-${tableName}`);
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        ui.q = '';
+        state.lppSearchQ[tableName] = '';
+        ui.filters = {};
+        ui.ownersPreset = isOwners ? 'all' : '';
+        ui.offset = 0;
+        reload();
+      };
+    }
+
+    container.querySelectorAll('[data-lpp-filter-col]').forEach(sel => {
+      sel.onchange = () => {
+        const col = sel.dataset.lppFilterCol;
+        if (sel.value) ui.filters[col] = sel.value;
+        else delete ui.filters[col];
+        if (isOwners && col === 'IdentificationMethod') {
+          ui.ownersPreset = sel.value === '__not_anonymous' ? 'named' : (sel.value === '__anonymous' ? 'anon' : 'all');
+        }
+        ui.offset = 0;
+        reload();
+      };
+    });
+
+    const sortSel = document.getElementById(`lpp-sort-${tableName}`);
+    if (sortSel) sortSel.onchange = () => { ui.sortBy = sortSel.value; ui.offset = 0; reload(); };
+    const sortDirBtn = document.getElementById(`lpp-sortdir-${tableName}`);
+    if (sortDirBtn) sortDirBtn.onclick = () => { ui.sortDir = ui.sortDir === 'desc' ? 'asc' : 'desc'; ui.offset = 0; reload(); };
+    const limitSel = document.getElementById(`lpp-limit-${tableName}`);
+    if (limitSel) limitSel.onchange = () => { ui.limit = Number(limitSel.value) || 50; ui.offset = 0; reload(); };
+
+    container.querySelectorAll('[data-lpp-prev]').forEach(btn => {
+      btn.onclick = () => { ui.offset = Math.max(0, offset - limit); reload(); };
+    });
+    container.querySelectorAll('[data-lpp-next]').forEach(btn => {
+      btn.onclick = () => { ui.offset = offset + limit; reload(); };
+    });
+
     const rfBtn = document.getElementById(`lpp-rf-${tableName}`);
-    if (rfBtn) rfBtn.onclick = () => renderLppTablePanel(container, tableName, opts);
+    if (rfBtn) rfBtn.onclick = reload;
 
     const addBtn = document.getElementById(`lpp-add-${tableName}`);
-    if (addBtn) addBtn.onclick = () => openLppRowModal(tableName, null, () => renderLppTablePanel(container, tableName, opts));
+    if (addBtn) addBtn.onclick = () => openLppRowModal(tableName, null, reload);
 
     container.querySelectorAll('[data-lpp-edit]').forEach(btn => {
       btn.onclick = () => {
         const idVal = btn.dataset.lppEdit;
         const row = rows.find(r => String(r[pkCol] ?? r.Id ?? r.id) === String(idVal));
-        if (row) openLppRowModal(tableName, row, () => renderLppTablePanel(container, tableName, opts));
+        if (row) openLppRowModal(tableName, row, reload);
       };
     });
     container.querySelectorAll('[data-lpp-del]').forEach(btn => {
@@ -1051,7 +1235,7 @@
         try {
           await window.API.request(`/api/lpp/table/${encodeURIComponent(tableName)}/${encodeURIComponent(btn.dataset.lppDel)}`, { method: 'DELETE' });
           toast(at('deleted_ok'), 'success');
-          await renderLppTablePanel(container, tableName, opts);
+          await reload();
         } catch (err) { await handleAdminError(err); }
       };
     });
