@@ -402,7 +402,7 @@
                         <a href="/index.html" class="logo-section">
                             <div class="logo-pair">
                                 <img src="/images/nepal-emblem.svg" alt="Government of Nepal Emblem" class="gov-logo" width="68" height="78" decoding="sync" fetchpriority="high">
-                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Official Logo" class="vyas-logo-img" width="74" height="74" decoding="sync" fetchpriority="high">
+                                <img src="/images/vyas-municipality-logo.png" alt="Vyas Municipality Official Logo" class="vyas-logo-img" width="74" height="74" decoding="sync" fetchpriority="high">
                             </div>
                             <div class="title-section">
                                 <p class="gov-title">${escapeHtml(I18N.t('gov.line1'))}</p>
@@ -478,7 +478,7 @@
                         <div class="footer-about">
                             <div class="footer-brand">
                                 <img src="/images/nepal-emblem.svg" alt="Nepal Emblem">
-                                <img src="/images/vyas-municipality-logo.jpg" alt="Vyas Municipality Logo" class="footer-vyas">
+                                <img src="/images/vyas-municipality-logo.png" alt="Vyas Municipality Logo" class="footer-vyas">
                                 <h3>${escapeHtml(I18N.t('gov.siteTitle'))}</h3>
                             </div>
                             <p>${escapeHtml(I18N.t('footer.aboutDesc'))}</p>
