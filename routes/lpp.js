@@ -12,7 +12,10 @@ const {
   getLppSchemaIntrospection,
   importFromLppSqliteFile,
   exportLppAsJson,
-  importLppFromJson
+  importLppFromJson,
+  resetLppTablesForChunkImport,
+  importLppChunk,
+  finalizeLppChunkImport
 } = require('../db/lpp-database');
 const { getArchitectureStatus } = require('../db/firebase-adapter');
 const { requireStaff, requireAdmin } = require('./auth');
@@ -621,12 +624,27 @@ router.get('/export-json', requireStaff, (req, res) => {
   }
 });
 
-// POST /api/lpp/import-json (Admin only)
+// POST /api/lpp/import-json (Admin only — supports single-shot AND chunked mode)
 router.post('/import-json', requireAdmin, (req, res) => {
   try {
-    const result = importLppFromJson(req.body, {
-      replaceExisting: req.body && req.body.replaceExisting !== false,
-      sourceName: (req.body && req.body.sourceName) || 'admin-json-sync.json'
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    if (b.action === 'reset') {
+      return res.json(resetLppTablesForChunkImport());
+    }
+    if (b.action === 'chunk') {
+      return res.json(importLppChunk(b.table, b.rows));
+    }
+    if (b.action === 'finalize') {
+      return res.json(finalizeLppChunkImport({
+        sourceFileName: b.sourceFileName || b.sourceName,
+        totalRowsInFile: b.totalRowsInFile,
+        totalRowsImported: b.totalRowsImported,
+        tablesImported: b.tablesImported
+      }));
+    }
+    const result = importLppFromJson(b, {
+      replaceExisting: b.replaceExisting !== false,
+      sourceName: b.sourceFileName || b.sourceName || 'admin-json-sync.json'
     });
     res.json(result);
   } catch (err) {

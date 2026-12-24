@@ -325,6 +325,102 @@ function importLppFromJson(bundle, options = {}) {
   }
 }
 
+function sanitizeChunkValue(val) {
+  if (val === undefined || val === null) return null;
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'string') return val;
+  // Skip BLOBs / TypedArrays / nested non-primitive objects
+  return null;
+}
+
+function resetLppTablesForChunkImport() {
+  const destDb = getLppDb();
+  const existing = new Set(listLppTables(destDb));
+  destDb.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    destDb.exec('BEGIN;');
+    for (const table of [...LPP_TABLE_IMPORT_ORDER].reverse()) {
+      if (table === 'tblImportSessions' || !existing.has(table)) continue;
+      destDb.exec(`DELETE FROM ${quoteIdent(table)};`);
+    }
+    destDb.exec('COMMIT;');
+  } catch (err) {
+    try { destDb.exec('ROLLBACK;'); } catch (_) {}
+    throw err;
+  } finally {
+    destDb.exec('PRAGMA foreign_keys = ON;');
+  }
+  return { ok: true };
+}
+
+function importLppChunk(tableName, rows) {
+  const destDb = getLppDb();
+  const validTables = listLppTables(destDb);
+  const table = validTables.find((t) => t.toLowerCase() === String(tableName || '').trim().toLowerCase());
+  if (!table) {
+    throw new Error(`Invalid or unknown .lpp table: ${tableName}`);
+  }
+  if (!Array.isArray(rows)) {
+    throw new Error('rows must be an array');
+  }
+  if (!rows.length) {
+    return { ok: true, table, inserted: 0 };
+  }
+
+  const q = quoteIdent(table);
+  const validCols = new Set(destDb.prepare(`PRAGMA table_info(${q})`).all().map((c) => c.name));
+  let inserted = 0;
+
+  destDb.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    destDb.exec('BEGIN;');
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+      const cols = Object.keys(row).filter((k) => {
+        if (!validCols.has(k)) return false;
+        const v = row[k];
+        if (v === null || v === undefined) return true;
+        const t = typeof v;
+        return t === 'string' || t === 'number' || t === 'boolean';
+      });
+      if (!cols.length) continue;
+      const ph = cols.map(() => '?').join(', ');
+      destDb
+        .prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
+        .run(...cols.map((c) => sanitizeChunkValue(row[c])));
+      inserted += 1;
+    }
+    destDb.exec('COMMIT;');
+  } catch (err) {
+    try { destDb.exec('ROLLBACK;'); } catch (_) {}
+    throw err;
+  } finally {
+    destDb.exec('PRAGMA foreign_keys = ON;');
+  }
+  return { ok: true, table, inserted };
+}
+
+function finalizeLppChunkImport({ sourceFileName, totalRowsInFile = 0, totalRowsImported = 0, tablesImported = 0 } = {}) {
+  const destDb = getLppDb();
+  const inFile = Number(totalRowsInFile) || 0;
+  const imported = Number(totalRowsImported) || 0;
+  const tables = Number(tablesImported) || 0;
+  const name = String(sourceFileName || 'browser-chunk-import.lpp').trim() || 'browser-chunk-import.lpp';
+  const sessionRes = destDb
+    .prepare(
+      `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
+       VALUES (?, '', ?, ?, 0, 1, ?)`
+    )
+    .run(name, inFile, imported, `Chunked import completed: ${tables} tables, ${imported} rows`);
+  return {
+    ok: true,
+    sessionId: Number(sessionRes.lastInsertRowid),
+    totalRowsImported: imported,
+    tablesImported: tables
+  };
+}
+
 module.exports = {
   LPP_DB_PATH,
   LPP_TABLE_IMPORT_ORDER,
@@ -338,5 +434,8 @@ module.exports = {
   getLppSchemaIntrospection,
   importFromLppSqliteFile,
   exportLppAsJson,
-  importLppFromJson
+  importLppFromJson,
+  resetLppTablesForChunkImport,
+  importLppChunk,
+  finalizeLppChunkImport
 };

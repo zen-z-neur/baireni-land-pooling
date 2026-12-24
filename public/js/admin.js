@@ -796,7 +796,7 @@
             <strong><i class="fas fa-download"></i> ${bi('.lpp डाउनलोड / ब्याकअप', 'Download .lpp Database')}</strong>
             <p class="p-text-muted p-text-sm" style="margin:0;">${bi('हालको baireni-project.lpp SQLite फाइल डाउनलोड गर्नुहोस्।', 'Download the live SQLite .lpp file.')}</p>
             ${canAdmin ? `
-              <a href="/api/lpp/export-lpp" class="p-btn p-btn-outline p-btn-sm" id="btn-lpp-export-file"><i class="fas fa-file-arrow-down"></i> ${bi('.lpp डाउनलोड', 'Export .lpp')}</a>
+              <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-lpp-export-file"><i class="fas fa-file-arrow-down"></i> ${bi('.lpp डाउनलोड', 'Export .lpp')}</button>
             ` : `<span class="p-text-muted p-text-sm">${bi('प्रशासक (Admin) मात्र अनुमति प्राप्त', 'Admin role required')}</span>`}
           </div>
 
@@ -814,12 +814,33 @@
             ` : `<span class="p-text-muted p-text-sm">${bi('प्रशासक (Admin) मात्र अनुमति प्राप्त', 'Admin role required')}</span>`}
           </div>
         </div>
+        <div class="lpp-sync-progress p-hidden" id="lpp-sync-progress" role="status" aria-live="polite">
+          <div class="lpp-sync-progress-head">
+            <span id="lpp-sync-progress-msg"></span>
+            <span id="lpp-sync-progress-pct">0%</span>
+          </div>
+          <div class="lpp-sync-progress-track"><div class="lpp-sync-progress-fill" id="lpp-sync-progress-fill"></div></div>
+        </div>
       </div>
 
       <div class="admin-form-section">
         <h4 class="admin-form-section-title"><i class="fas fa-layer-group"></i> ${bi('हाइब्रिड डेटा आर्किटेक्चर स्थिति', 'Hybrid Data Architecture Status')}</h4>
         <div id="lpp-arch-cards">${window.FirebaseBridge ? window.FirebaseBridge.renderArchitectureCards(arch, lang()) : ''}</div>
       </div>`;
+
+    const setSyncProgress = (p) => {
+      const wrap = document.getElementById('lpp-sync-progress');
+      const msgEl = document.getElementById('lpp-sync-progress-msg');
+      const pctEl = document.getElementById('lpp-sync-progress-pct');
+      const fillEl = document.getElementById('lpp-sync-progress-fill');
+      if (!wrap) return;
+      if (!p) { wrap.classList.add('p-hidden'); return; }
+      wrap.classList.remove('p-hidden');
+      const pct = Math.min(100, Math.max(0, Number(p.percent || 0)));
+      if (msgEl) msgEl.textContent = p.message || '';
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+    };
 
     const importBtn = document.getElementById('btn-lpp-import');
     if (importBtn) {
@@ -828,15 +849,45 @@
         const file = inp && inp.files && inp.files[0];
         if (!file) { toast(bi('कृपया .lpp / .db फाइल छान्नुहोस्।', 'Select a .lpp / .db file first.'), 'error'); return; }
         if (!confirm(bi('यसले हालको .lpp डेटा अद्यावधिक/आयात गर्नेछ। जारी राख्ने?', 'Import this .lpp database into the live project?'))) return;
-        const fd = new FormData();
-        fd.append('lppFile', file);
         importBtn.disabled = true;
         try {
-          const r = await window.API.request('/api/lpp/import-lpp', { method: 'POST', body: fd });
+          let r;
+          if (window.LppClient && window.LppClient.importLppFileInBrowser) {
+            r = await window.LppClient.importLppFileInBrowser(file, setSyncProgress);
+          } else {
+            const fd = new FormData();
+            fd.append('lppFile', file);
+            r = await window.API.request('/api/lpp/import-lpp', { method: 'POST', body: fd });
+          }
           toast(bi(`${num(r.tablesImported || 0)} तालिका र ${num(r.totalRows || 0)} पङ्क्ति आयात भयो।`, `Imported ${r.tablesImported || 0} tables (${r.totalRows || 0} rows).`), 'success');
+          state.lppSchema = [];
           await loadLppSubtab('hub');
-        } catch (err) { await handleAdminError(err); }
-        finally { importBtn.disabled = false; }
+        } catch (err) {
+          setSyncProgress(null);
+          await handleAdminError(err);
+        } finally {
+          importBtn.disabled = false;
+        }
+      };
+    }
+
+    const expFileBtn = document.getElementById('btn-lpp-export-file');
+    if (expFileBtn) {
+      expFileBtn.onclick = async () => {
+        expFileBtn.disabled = true;
+        try {
+          if (window.LppClient && window.LppClient.downloadLppBinary) {
+            await window.LppClient.downloadLppBinary(setSyncProgress);
+            toast(bi('baireni-project.lpp डाउनलोड भयो।', 'Downloaded baireni-project.lpp.'), 'success');
+          } else {
+            window.location.href = '/api/lpp/export-lpp';
+          }
+        } catch (err) {
+          setSyncProgress(null);
+          await handleAdminError(err);
+        } finally {
+          expFileBtn.disabled = false;
+        }
       };
     }
 

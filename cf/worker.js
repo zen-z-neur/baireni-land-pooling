@@ -3015,8 +3015,101 @@ async function handleApi(request, env, url) {
     if (path === '/api/lpp/import-json' && method === 'POST') {
       if (!lppIsAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
       const { fields: bundle } = await readBody(request);
-      if (!bundle || typeof bundle !== 'object' || !bundle.tables || typeof bundle.tables !== 'object') {
-        return json({ ok: false, error: 'Invalid .lpp JSON bundle: expected { tables: { ... } }' }, 400);
+      if (!bundle || typeof bundle !== 'object') {
+        return json({ ok: false, error: 'Invalid request body' }, 400);
+      }
+
+      const isPrimitiveSqlVal = (val) => {
+        if (val === null || val === undefined) return true;
+        const t = typeof val;
+        if (t === 'string' || t === 'boolean') return true;
+        if (t === 'number') return Number.isFinite(val);
+        return false; // drop objects, arrays, blobs, typed arrays
+      };
+      const toPrimitiveSqlVal = (val) => {
+        if (val === undefined || val === null) return null;
+        if (typeof val === 'boolean') return val ? 1 : 0;
+        if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+        return String(val);
+      };
+      const runBatchChunked = async (stmts, chunkSize = 80) => {
+        if (!stmts.length) return;
+        for (let i = 0; i < stmts.length; i += chunkSize) {
+          const slice = stmts.slice(i, i + chunkSize);
+          if (typeof db.batch === 'function') {
+            await db.batch([db.prepare('PRAGMA defer_foreign_keys = true'), ...slice]);
+          } else {
+            await db.prepare('PRAGMA defer_foreign_keys = true').run();
+            for (const s of slice) await s.run();
+          }
+        }
+      };
+
+      // Chunked Mode 1: reset all tbl* tables in reverse FK-safe order
+      if (bundle.action === 'reset') {
+        const existingSet = new Set(await listLppTablesD1(db));
+        const ordered = orderLppTablesFkSafe(
+          Array.from(new Set([...LPP_TABLE_IMPORT_ORDER, ...existingSet]))
+        ).filter((t) => existingSet.has(t));
+        const deleteStmts = [...ordered].reverse().map((t) => db.prepare(`DELETE FROM ${quoteIdent(t)}`));
+        await runBatchChunked(deleteStmts, 80);
+        return json({ ok: true });
+      }
+
+      // Chunked Mode 2: insert a batch of rows for one validated tbl* table
+      if (bundle.action === 'chunk') {
+        const table = await resolveValidLppTableD1(db, bundle.table);
+        if (!table) return json({ ok: false, error: 'Table not found in .lpp schema' }, 404);
+        const rows = Array.isArray(bundle.rows) ? bundle.rows : null;
+        if (!rows) return json({ ok: false, error: 'rows array is required' }, 400);
+        if (!rows.length) return json({ ok: true, table, inserted: 0 });
+
+        const q = quoteIdent(table);
+        const colInfo = await getLppTableColumnsD1(db, table);
+        const validCols = new Set(colInfo.map((c) => c.name));
+        const stmts = [];
+        for (const row of rows) {
+          if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+          const cols = Object.keys(row).filter((k) => validCols.has(k) && isPrimitiveSqlVal(row[k]));
+          if (!cols.length) continue;
+          const ph = cols.map(() => '?').join(', ');
+          stmts.push(
+            db.prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
+              .bind(...cols.map((c) => toPrimitiveSqlVal(row[c])))
+          );
+        }
+        await runBatchChunked(stmts, 80);
+        return json({ ok: true, table, inserted: stmts.length });
+      }
+
+      // Chunked Mode 3: finalize audit record
+      if (bundle.action === 'finalize') {
+        const sourceFileName = String(bundle.sourceFileName || bundle.sourceName || 'browser-lpp-sync.lpp').slice(0, 255);
+        const totalRowsInFile = Number(bundle.totalRowsInFile || 0);
+        const totalRowsImported = Number(bundle.totalRowsImported || 0);
+        const tablesImported = Number(bundle.tablesImported || 0);
+        const sessionRes = await dbRun(
+          db,
+          `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
+           VALUES (?, '', ?, ?, 0, 1, ?)`,
+          [
+            sourceFileName,
+            totalRowsInFile,
+            totalRowsImported,
+            `Chunked import of ${tablesImported} tables (${totalRowsImported} rows) via Cloudflare D1`
+          ]
+        );
+        return json({
+          ok: true,
+          sessionId: Number(sessionRes.lastInsertRowid),
+          totalRowsImported,
+          tablesImported
+        });
+      }
+
+      // Single-shot mode (backward compatible, batched in chunks of 80)
+      if (!bundle.tables || typeof bundle.tables !== 'object') {
+        return json({ ok: false, error: 'Invalid .lpp JSON bundle: expected { tables: { ... } } or { action: "reset"|"chunk"|"finalize" }' }, 400);
       }
       const replaceExisting = bundle.replaceExisting !== false;
       const destTablesSet = new Set(await listLppTablesD1(db));
@@ -3029,10 +3122,11 @@ async function handleApi(request, env, url) {
       const details = [];
 
       if (replaceExisting && matchingTables.length > 0) {
-        for (const table of [...matchingTables].reverse()) {
-          if (table === 'tblImportSessions') continue;
-          await dbRun(db, `DELETE FROM ${quoteIdent(table)}`);
-        }
+        const deleteStmts = [...matchingTables]
+          .reverse()
+          .filter((t) => t !== 'tblImportSessions')
+          .map((t) => db.prepare(`DELETE FROM ${quoteIdent(t)}`));
+        await runBatchChunked(deleteStmts, 80);
       }
 
       for (const table of matchingTables) {
@@ -3046,22 +3140,21 @@ async function handleApi(request, env, url) {
         const q = quoteIdent(table);
         const colInfo = await getLppTableColumnsD1(db, table);
         const validCols = new Set(colInfo.map((c) => c.name));
-        let importedHere = 0;
+        const stmts = [];
         for (const row of rows) {
-          if (!row || typeof row !== 'object') continue;
-          const cols = Object.keys(row).filter((k) => validCols.has(k));
+          if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+          const cols = Object.keys(row).filter((k) => validCols.has(k) && isPrimitiveSqlVal(row[k]));
           if (!cols.length) continue;
           const ph = cols.map(() => '?').join(', ');
-          await dbRun(
-            db,
-            `INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`,
-            cols.map((c) => normalizeSqlValue(row[c]))
+          stmts.push(
+            db.prepare(`INSERT OR REPLACE INTO ${q} (${cols.map(quoteIdent).join(', ')}) VALUES (${ph})`)
+              .bind(...cols.map((c) => toPrimitiveSqlVal(row[c])))
           );
-          importedHere += 1;
         }
-        totalRowsImported += importedHere;
+        await runBatchChunked(stmts, 80);
+        totalRowsImported += stmts.length;
         tablesImported += 1;
-        details.push({ table, rowsImported: importedHere });
+        details.push({ table, rowsImported: stmts.length });
       }
 
       const sessionRes = await dbRun(
@@ -3069,7 +3162,7 @@ async function handleApi(request, env, url) {
         `INSERT INTO tblImportSessions (SourceFileName, SourceFilePath, TotalRowsInFile, TotalRowsImported, TotalRowsInvalid, IsReplaced, Notes)
          VALUES (?, '', ?, ?, 0, ?, ?)`,
         [
-          String(bundle.sourceName || 'cf-json-sync.json'),
+          String(bundle.sourceFileName || bundle.sourceName || 'cf-json-sync.json'),
           totalRowsInFile,
           totalRowsImported,
           replaceExisting ? 1 : 0,

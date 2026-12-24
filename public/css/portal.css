@@ -1672,6 +1672,37 @@ body.admin-body {
   color: var(--p-primary-dark);
   font-size: 0.9rem;
 }
+.lpp-sync-progress {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #edf5fc;
+  border: 1px solid #b6d4ee;
+  border-radius: 8px;
+}
+.lpp-sync-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--p-primary-dark);
+  margin-bottom: 6px;
+}
+.lpp-sync-progress-track {
+  width: 100%;
+  height: 8px;
+  background: #d5e5f5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lpp-sync-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--p-primary), var(--p-success));
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
 .lpp-sub-pills {
   display: flex;
   flex-wrap: wrap;
