@@ -129,9 +129,11 @@ CREATE INDEX IF NOT EXISTS idx_news_shares_notice ON news_shares(notice_id);`;
   }
 
   const tables = [
-    'users', 'site_settings', 'core_stats', 'land_use', 'infrastructure',
-    'workflow_steps', 'progress_items', 'committees', 'committee_members',
-    'notices', 'documents', 'gallery_photos', 'grievances', 'bookmarks'
+    'users', 'site_settings', 'project_profile', 'core_stats', 'land_use',
+    'infrastructure', 'workflow_steps', 'progress_items', 'committees',
+    'committee_members', 'notices', 'documents', 'gallery_photos',
+    'grievances', 'bookmarks', 'land_parcels', 'financial_records',
+    'contribution_rules', 'custom_sections', 'custom_entries'
   ];
 
   // Clear existing data in reverse dependency order before re-seeding

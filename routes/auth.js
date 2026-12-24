@@ -84,6 +84,16 @@ function requireAuth(req, res, next) {
   next();
 }
 
+function requireStaff(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ ok: false, error: 'Authentication required' });
+  }
+  if (req.user.role !== 'admin' && req.user.role !== 'officer') {
+    return res.status(403).json({ ok: false, error: 'Staff access required' });
+  }
+  next();
+}
+
 function requireAdmin(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ ok: false, error: 'Authentication required' });
@@ -268,6 +278,7 @@ module.exports = {
   router,
   attachUser,
   requireAuth,
+  requireStaff,
   requireAdmin,
   sanitizeUser,
   VALID_USER_CATEGORIES,

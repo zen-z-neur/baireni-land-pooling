@@ -42,17 +42,26 @@
       recent_activity_title: 'पछिल्ला आधिकारिक जवाफ तथा गतिविधि',
       plot_cs_title: 'शीघ्र आउँदैछ (Coming Soon) — डिजिटल कित्ता तथा लालपुर्जा विवरण सेवा',
       plot_cs_desc: 'नापी तथा मालपोत डिजिटल एकीकरण पश्चात उपलब्ध हुनेछ। हाल यो सेवाको पूर्वावलोकन (Preview) मात्र देखाइएको छ। विस्तृत जानकारीको लागि आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।',
-      plot_lookup_heading: 'साविक कित्ता तथा नयाँ घडेरी खोजी (पूर्वावलोकन)',
-      badge_coming_soon: 'शीघ्र आउँदैछ / Coming Soon',
-      preview_only: 'पूर्वावलोकन मात्र',
+      plot_lookup_heading: 'साविक कित्ता तथा नयाँ घडेरी खोजी',
+      plot_live_badge: 'प्रत्यक्ष खोज / Live Search',
+      plot_lookup_hint: 'आफ्नो साविक कित्ता नं., नक्सा सिट नं. वा जग्गाधनीको नाम मध्ये कम्तिमा एक विवरण हालेर खोज्नुहोस्।',
+      plot_disabled_title: 'कित्ता तथा लालपुर्जा खोज सेवा हाल अस्थायी रूपमा बन्द छ',
+      plot_disabled_desc: 'प्रशासनबाट हाल यो सेवा निष्क्रिय गरिएको छ। विस्तृत जानकारीका लागि कृपया आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।',
       plot_sabik_kitta: 'साविक कित्ता नं. (Sabik Kitta No.)',
       plot_map_sheet: 'नक्सा सिट नं. (Map Sheet No.)',
       plot_owner_name: 'जग्गाधनीको नाम (Landowner Name)',
-      plot_search_btn: 'कित्ता विवरण खोज्नुहोस् (शीघ्र उपलब्ध)',
-      stage_1: 'जग्गा योगदान',
-      stage_2: 'नयाँ घडेरी बाँडफाँड',
-      stage_3: 'नापी प्रमाणीकरण',
+      plot_search_btn: 'कित्ता विवरण खोज्नुहोस्',
+      plot_clear_btn: 'सफा गर्नुहोस्',
+      plot_no_query: 'खोज्नको लागि कृपया कम्तिमा एक विवरण (कित्ता नं., सिट नं. वा नाम) लेख्नुहोस्।',
+      plot_no_results: 'तपाईंको खोज अनुसार कुनै कित्ता विवरण फेला परेन। कृपया विवरण जाँच गरी पुनः प्रयास गर्नुहोस् वा PIU बैरेनीमा सम्पर्क गर्नुहोस्।',
+      plot_api_fallback: 'डिजिटल कित्ता खोज सेवा हाल अस्थायी रूपमा उपलब्ध छैन (शीघ्र आउँदैछ)। विस्तृत जानकारीको लागि PIU बैरेनीमा सम्पर्क गर्नुहोस्।',
+      stage_1: 'दर्ता / विचाराधीन',
+      stage_2: 'नापी प्रमाणीकरण',
+      stage_3: 'स्रेस्ता मिलान',
       stage_4: 'लालपुर्जा वितरण',
+      stage_done: 'सम्पन्न',
+      stage_active: 'हालको चरण',
+      stage_pending: 'बाँकी',
       stage_pending_sync: 'एकीकरण बाँकी',
       track_title: 'टिकट नं. बाट गुनासो अवस्था खोज्नुहोस्',
       btn_track: 'खोज्नुहोस्',
@@ -130,17 +139,26 @@
       recent_activity_title: 'Recent Official Replies & Activity',
       plot_cs_title: 'Coming Soon — Digital Plot & Lalpurja Status Lookup',
       plot_cs_desc: 'Will be available after Survey (Napi) and Land Revenue (Malpot) digital integration. Currently displaying a preview skeleton only. For immediate queries, please contact the PIU Office at Baireni.',
-      plot_lookup_heading: 'Sabik Kitta & New Plot Search (Preview)',
-      badge_coming_soon: 'Coming Soon / शीघ्र आउँदैछ',
-      preview_only: 'PREVIEW ONLY',
+      plot_lookup_heading: 'Sabik Kitta & New Plot Search',
+      plot_live_badge: 'Live Search / प्रत्यक्ष खोज',
+      plot_lookup_hint: 'Enter at least one field — Sabik Kitta No., Map Sheet No., or Landowner Name — to search live records.',
+      plot_disabled_title: 'Plot & Lalpurja Lookup is currently paused',
+      plot_disabled_desc: 'This lookup service has been temporarily disabled by the project administrator. Please contact the PIU Office at Baireni for inquiries.',
       plot_sabik_kitta: 'Sabik Kitta No.',
       plot_map_sheet: 'Map Sheet No.',
       plot_owner_name: 'Landowner Full Name',
-      plot_search_btn: 'Lookup Plot Status (Coming Soon)',
-      stage_1: 'Land Contribution',
-      stage_2: 'New Plot Allocation',
-      stage_3: 'Napi Verification',
-      stage_4: 'Lalpurja Issuance',
+      plot_search_btn: 'Lookup Plot Status',
+      plot_clear_btn: 'Clear',
+      plot_no_query: 'Please enter at least one search filter (Sabik Kitta, Map Sheet, or Owner Name).',
+      plot_no_results: 'No matching parcel records were found. Please check your details and try again, or contact the PIU Office at Baireni.',
+      plot_api_fallback: 'The digital parcel lookup service is temporarily unavailable (Coming Soon). Please contact the PIU Office at Baireni.',
+      stage_1: 'Pending Review',
+      stage_2: 'Survey Verified',
+      stage_3: 'Shresta Matched',
+      stage_4: 'Lalpurja Issued',
+      stage_done: 'Completed',
+      stage_active: 'Current Stage',
+      stage_pending: 'Upcoming',
       stage_pending_sync: 'Pending Integration',
       track_title: 'Track Grievance Status by Ticket No.',
       btn_track: 'Track Ticket',
@@ -317,7 +335,7 @@
 
   /* ==================== LOGIN & REGISTER PAGE ==================== */
   function resolvePostLoginUrl(user, nextUrl) {
-    const isAdmin = Boolean(user && user.role === 'admin');
+    const isStaff = Boolean(user && (user.role === 'admin' || user.role === 'officer'));
     let candidate = '';
     if (nextUrl && typeof nextUrl === 'string' && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) {
       candidate = nextUrl;
@@ -325,10 +343,10 @@
     if (candidate) {
       const lower = candidate.toLowerCase();
       if (lower.includes('/login')) candidate = '';
-      if (!isAdmin && lower.includes('/admin')) candidate = '';
+      if (!isStaff && lower.includes('/admin')) candidate = '';
     }
     if (candidate) return candidate;
-    return isAdmin ? '/admin.html' : '/portal.html';
+    return isStaff ? '/admin.html' : '/portal.html';
   }
 
   async function initLoginPage() {
@@ -407,25 +425,19 @@
       e.preventDefault();
       alertBox.classList.add('p-hidden');
       const userCategory = (document.getElementById('reg-category')?.value || 'sthaniya').trim();
-      const landKittaNo = (document.getElementById('reg-land-kitta')?.value || '').trim();
-      const landArea = (document.getElementById('reg-land-area')?.value || '').trim();
-      const landWardTole = (document.getElementById('reg-land-ward-tole')?.value || '').trim();
-      const lalpurjaNo = (document.getElementById('reg-lalpurja-no')?.value || '').trim();
-      const landNotes = (document.getElementById('reg-land-notes')?.value || '').trim();
+      const isLandowner = userCategory === 'landowner';
+      const wardNo = isLandowner ? (document.getElementById('reg-ward')?.value || '').trim() : '';
+      const landKittaNo = isLandowner ? (document.getElementById('reg-land-kitta')?.value || '').trim() : '';
 
       const payload = {
         name: document.getElementById('reg-name').value.trim(),
         email: document.getElementById('reg-email').value.trim(),
         phone: document.getElementById('reg-phone').value.trim(),
         password: document.getElementById('reg-password').value,
-        ward_no: (document.getElementById('reg-ward')?.value || '').trim(),
+        ward_no: wardNo,
         kitta_no: landKittaNo,
         user_category: userCategory,
-        land_kitta_no: landKittaNo,
-        land_area: landArea,
-        land_ward_tole: landWardTole,
-        lalpurja_no: lalpurjaNo,
-        land_notes: landNotes
+        land_kitta_no: landKittaNo
       };
       if (!payload.name || !payload.email || !payload.phone || payload.password.length < 6) {
         showAlert(lang() === 'ne' ? 'कृपया आवश्यक विवरण र कम्तिमा ६ अक्षरको पासवर्ड भर्नुहोस्।' : 'Please fill all required fields and a password of at least 6 characters.');
@@ -507,9 +519,16 @@
       }
     }
 
-    // Show admin link if admin
+    // Show admin CMS link if admin or officer
     const adminLink = document.getElementById('portal-admin-link');
-    if (adminLink) adminLink.classList.toggle('p-hidden', currentUser.role !== 'admin');
+    const isStaff = currentUser.role === 'admin' || currentUser.role === 'officer';
+    if (adminLink) adminLink.classList.toggle('p-hidden', !isStaff);
+
+    // Pre-fill Live Parcel Lookup kitta input once if saved and empty
+    const lookupKittaEl = document.getElementById('lookup-kitta');
+    if (lookupKittaEl && !lookupKittaEl.value && displayKitta) {
+      lookupKittaEl.value = displayKitta;
+    }
 
     // Pre-fill Grievance Form
     document.getElementById('g-full-name').value = currentUser.name || '';
@@ -609,6 +628,229 @@
     });
   }
 
+  /* ==================== LIVE PARCEL & LALPURJA LOOKUP ==================== */
+  let lastParcelLookup = null;
+
+  const PARCEL_STAGES = ['pending', 'survey_verified', 'shresta_matched', 'lalpurja_issued'];
+
+  function parcelFieldPresent(obj, key) {
+    return obj && Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== null && obj[key] !== undefined && String(obj[key]).trim() !== '';
+  }
+
+  function formatParcelArea(parcel, prefix) {
+    const sqmKey = `${prefix}_area_sqm`;
+    const rapdNeKey = `${prefix}_area_rapd_ne`;
+    const rapdEnKey = `${prefix}_area_rapd_en`;
+    const bkdNeKey = `${prefix}_area_bkd_ne`;
+    const bkdEnKey = `${prefix}_area_bkd_en`;
+    const isEn = lang() === 'en';
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+    const parts = [];
+
+    const hasSqm = parcelFieldPresent(parcel, sqmKey);
+    const hasRapd = parcelFieldPresent(parcel, rapdNeKey) || parcelFieldPresent(parcel, rapdEnKey);
+    const hasBkd = parcelFieldPresent(parcel, bkdNeKey) || parcelFieldPresent(parcel, bkdEnKey);
+
+    if (hasRapd) {
+      const v = isEn ? (parcel[rapdEnKey] || parcel[rapdNeKey]) : (parcel[rapdNeKey] || parcel[rapdEnKey]);
+      if (v) parts.push(`${numFn(v)} ${isEn ? 'RAPD' : 'रोपनी'}`);
+    }
+    if (hasBkd) {
+      const v = isEn ? (parcel[bkdEnKey] || parcel[bkdNeKey]) : (parcel[bkdNeKey] || parcel[bkdEnKey]);
+      if (v) parts.push(`${numFn(v)} ${isEn ? 'BKD' : 'बिघा'}`);
+    }
+    if (hasSqm) {
+      const n = Number(parcel[sqmKey]);
+      const formatted = Number.isFinite(n)
+        ? n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : String(parcel[sqmKey]);
+      parts.push(`${numFn(formatted)} ${isEn ? 'sq.m.' : 'व.मि.'}`);
+    }
+    return parts.join(' / ');
+  }
+
+  function renderParcelStageTracker(statusRaw) {
+    const s = String(statusRaw || 'pending').toLowerCase();
+    const activeIdx = Math.max(0, PARCEL_STAGES.indexOf(s));
+    const labels = [pt('stage_1'), pt('stage_2'), pt('stage_3'), pt('stage_4')];
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+
+    return `
+      <div class="parcel-stage-tracker">
+        ${PARCEL_STAGES.map((st, idx) => {
+          const isAllDone = s === 'lalpurja_issued';
+          const cls = isAllDone || idx < activeIdx ? 'done' : (idx === activeIdx ? 'active' : '');
+          const stateLabel = cls === 'done' ? pt('stage_done') : (cls === 'active' ? pt('stage_active') : pt('stage_pending'));
+          const iconHtml = cls === 'done' ? '<i class="fas fa-check"></i>' : esc(numFn(idx + 1));
+          return `
+            <div class="parcel-stage ${cls}">
+              <div class="ps-dot">${iconHtml}</div>
+              <div class="ps-title">${esc(labels[idx])}</div>
+              <div class="ps-state">${esc(stateLabel)}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderParcelLookupResults() {
+    const resultsEl = document.getElementById('parcel-lookup-results');
+    const disabledBanner = document.getElementById('parcel-lookup-disabled');
+    const activeWrap = document.getElementById('parcel-lookup-active-wrap');
+    if (!resultsEl) return;
+
+    if (!lastParcelLookup) {
+      resultsEl.innerHTML = '';
+      return;
+    }
+
+    if (lastParcelLookup.enabled === false) {
+      if (disabledBanner) disabledBanner.classList.remove('p-hidden');
+      if (activeWrap) activeWrap.classList.add('p-hidden');
+      return;
+    } else {
+      if (disabledBanner) disabledBanner.classList.add('p-hidden');
+      if (activeWrap) activeWrap.classList.remove('p-hidden');
+    }
+
+    if (lastParcelLookup.error) {
+      resultsEl.innerHTML = `<div class="p-alert p-alert-info p-mt-2"><i class="fas fa-info-circle"></i><span>${esc(lastParcelLookup.error)}</span></div>`;
+      return;
+    }
+
+    const parcels = lastParcelLookup.parcels || [];
+    if (!parcels.length) {
+      resultsEl.innerHTML = `<div class="p-empty p-mt-2"><i class="fas fa-search"></i><p>${esc(pt('plot_no_results'))}</p></div>`;
+      return;
+    }
+
+    const isEn = lang() === 'en';
+    const numFn = window.I18N ? window.I18N.num : (x => String(x));
+    const landTypeLabel = (lt) => {
+      const map = {
+        residential: isEn ? 'Residential' : 'आवासीय',
+        agricultural: isEn ? 'Agricultural' : 'कृषि',
+        commercial: isEn ? 'Commercial' : 'व्यावसायिक',
+        guthi: isEn ? 'Guthi' : 'गुठी',
+        public: isEn ? 'Public / Gov.' : 'सार्वजनिक / सरकारी',
+        mixed: isEn ? 'Mixed' : 'मिश्रित'
+      };
+      return map[String(lt || '').toLowerCase()] || lt || '';
+    };
+
+    resultsEl.innerHTML = `<div class="parcel-results-list">${parcels.map(p => {
+      const ownerName = isEn ? (p.owner_name_en || p.owner_name_ne || p.owner_name) : (p.owner_name_ne || p.owner_name_en || p.owner_name);
+      const sabik = p.sabik_kitta || '';
+      const sheet = p.map_sheet_no || '';
+      const origArea = formatParcelArea(p, 'original');
+      const retArea = formatParcelArea(p, 'returned');
+      const remarks = isEn ? (p.remarks_en || p.remarks_ne || p.remarks) : (p.remarks_ne || p.remarks_en || p.remarks);
+
+      const newPlotParts = [];
+      if (parcelFieldPresent(p, 'new_block')) newPlotParts.push(`${isEn ? 'Block' : 'ब्लक'} ${p.new_block}`);
+      if (parcelFieldPresent(p, 'new_plot_no')) newPlotParts.push(`${isEn ? 'Plot' : 'घडेरी'} ${p.new_plot_no}`);
+      if (parcelFieldPresent(p, 'new_kitta_no')) newPlotParts.push(`${isEn ? 'New Kitta' : 'नयाँ कित्ता'} ${p.new_kitta_no}`);
+
+      const infoItems = [];
+      if (ownerName) infoItems.push([isEn ? 'Owner Name' : 'जग्गाधनीको नाम', ownerName]);
+      if (sabik) infoItems.push([isEn ? 'Sabik Kitta No.' : 'साविक कित्ता नं.', numFn(sabik)]);
+      if (sheet) infoItems.push([isEn ? 'Map Sheet No.' : 'नक्सा सिट नं.', numFn(sheet)]);
+      if (parcelFieldPresent(p, 'ward_no')) infoItems.push([isEn ? 'Ward No.' : 'वडा नं.', numFn(p.ward_no)]);
+      if (parcelFieldPresent(p, 'land_type')) infoItems.push([isEn ? 'Land Type' : 'जग्गाको प्रकार', landTypeLabel(p.land_type)]);
+      if (origArea) infoItems.push([isEn ? 'Original Area' : 'साविक क्षेत्रफल', origArea]);
+      if (parcelFieldPresent(p, 'deduction_pct')) infoItems.push([isEn ? 'Deduction (%)' : 'योगदान कटौती (%)', `${numFn(p.deduction_pct)}%`]);
+      if (retArea) infoItems.push([isEn ? 'Returned Area' : 'फिर्ता क्षेत्रफल', retArea]);
+      if (newPlotParts.length) infoItems.push([isEn ? 'New Plot Allocation' : 'नयाँ घडेरी / कित्ता', numFn(newPlotParts.join(' • '))]);
+      if (parcelFieldPresent(p, 'road_width_m')) infoItems.push([isEn ? 'Road Width' : 'सडक चौडाइ', `${numFn(p.road_width_m)} ${isEn ? 'm' : 'मि.'}`]);
+      if (parcelFieldPresent(p, 'lalpurja_no')) infoItems.push([isEn ? 'Lalpurja No.' : 'लालपुर्जा नं.', numFn(p.lalpurja_no)]);
+
+      const headerTitle = sabik
+        ? `${isEn ? 'Sabik Kitta' : 'साविक कित्ता'} #${numFn(sabik)}`
+        : (ownerName || (isEn ? 'Parcel Record' : 'कित्ता विवरण'));
+
+      const statusBadgeHtml = parcelFieldPresent(p, 'lalpurja_status')
+        ? `<span class="p-badge ${p.lalpurja_status === 'lalpurja_issued' ? 'p-badge-resolved' : 'p-badge-gold'}">${esc(
+            pt(`stage_${Math.max(1, PARCEL_STAGES.indexOf(String(p.lalpurja_status).toLowerCase()) + 1)}`)
+          )}</span>`
+        : '';
+
+      return `
+        <div class="parcel-card">
+          <div class="parcel-card-header">
+            <div>
+              <h4 class="parcel-card-title"><i class="fas fa-map-pin" style="color:#d97706;"></i> ${esc(headerTitle)}</h4>
+              ${(ownerName && sabik) ? `<div class="parcel-card-sub">${esc(ownerName)}${sheet ? ` • ${esc(isEn ? 'Sheet' : 'सिट')}: ${esc(numFn(sheet))}` : ''}</div>` : ''}
+            </div>
+            ${statusBadgeHtml}
+          </div>
+          ${infoItems.length ? `
+            <div class="parcel-info-grid">
+              ${infoItems.map(([lbl, val]) => `
+                <div class="parcel-info-item">
+                  <div class="pi-label">${esc(lbl)}</div>
+                  <div class="pi-value">${esc(val)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${parcelFieldPresent(p, 'lalpurja_status') ? renderParcelStageTracker(p.lalpurja_status) : ''}
+          ${remarks ? `<div class="parcel-remarks-box"><strong>${esc(isEn ? 'Remarks:' : 'कैफियत:')}</strong> ${esc(remarks)}</div>` : ''}
+        </div>
+      `;
+    }).join('')}</div>`;
+  }
+
+  async function runParcelLookup() {
+    const kitta = (document.getElementById('lookup-kitta')?.value || '').trim();
+    const sheet = (document.getElementById('lookup-sheet')?.value || '').trim();
+    const owner = (document.getElementById('lookup-owner')?.value || '').trim();
+    const resultsEl = document.getElementById('parcel-lookup-results');
+    const btn = document.getElementById('lookup-search-btn');
+
+    if (!kitta && !sheet && !owner) {
+      lastParcelLookup = { enabled: true, error: pt('plot_no_query') };
+      renderParcelLookupResults();
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (resultsEl) {
+      resultsEl.innerHTML = `<div class="p-empty p-mt-2"><i class="fas fa-spinner fa-spin"></i></div>`;
+    }
+
+    try {
+      const qs = new URLSearchParams();
+      if (kitta) qs.set('kitta', kitta);
+      if (sheet) qs.set('sheet', sheet);
+      if (owner) qs.set('owner', owner);
+      const res = await window.API.request(`/api/public/parcels/lookup?${qs.toString()}`);
+      lastParcelLookup = {
+        enabled: res.enabled !== false,
+        parcels: Array.isArray(res.parcels) ? res.parcels : []
+      };
+    } catch (err) {
+      if (err && err.status === 404) {
+        lastParcelLookup = { enabled: true, error: pt('plot_api_fallback') };
+      } else {
+        lastParcelLookup = { enabled: true, error: err.message || pt('plot_api_fallback') };
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    renderParcelLookupResults();
+  }
+
+  async function checkParcelLookupEnabled() {
+    try {
+      const b = await window.API.getBootstrap();
+      if (b && b.displayConfig && b.displayConfig.show_parcel_lookup === false) {
+        lastParcelLookup = { enabled: false, parcels: [] };
+        renderParcelLookupResults();
+      }
+    } catch (_) {}
+  }
+
   async function loadPortalData() {
     try {
       const [gRes, bRes] = await Promise.all([
@@ -644,10 +886,30 @@
     function openTab(tab) {
       navBtns.forEach(b => b.classList.toggle('active', b.dataset.portalTab === tab));
       sections.forEach(s => s.classList.toggle('p-hidden', s.id !== `section-${tab}`));
+      if (tab === 'plot') {
+        checkParcelLookupEnabled();
+      }
     }
     navBtns.forEach(b => b.addEventListener('click', () => openTab(b.dataset.portalTab)));
     document.querySelectorAll('[data-portal-jump]').forEach(b => {
       b.addEventListener('click', () => openTab(b.dataset.portalJump));
+    });
+
+    // Live Parcel Lookup form bindings
+    const lookupForm = document.getElementById('parcel-lookup-form');
+    if (lookupForm) {
+      lookupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runParcelLookup();
+      });
+    }
+    document.getElementById('lookup-clear-btn')?.addEventListener('click', () => {
+      ['lookup-kitta', 'lookup-sheet', 'lookup-owner'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      lastParcelLookup = null;
+      renderParcelLookupResults();
     });
 
     // Logout
@@ -804,6 +1066,7 @@
         renderOverview();
         renderMyGrievances();
         renderBookmarks();
+        renderParcelLookupResults();
       });
     }
   }

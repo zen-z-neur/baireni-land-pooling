@@ -9,14 +9,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/main.css?v=7" />
-  <link rel="stylesheet" href="/css/portal.css?v=6" />
-    <link rel="icon" type="image/png" href="/images/vyas-municipality-logo.png?v=2">
-    <link rel="apple-touch-icon" href="/images/vyas-municipality-logo.png?v=2">
+  <link rel="stylesheet" href="/css/portal.css?v=7" />
+  <link rel="icon" type="image/png" href="/images/vyas-municipality-logo.png?v=2" />
+  <link rel="apple-touch-icon" href="/images/vyas-municipality-logo.png?v=2" />
 </head>
 <body class="admin-body" data-page="admin">
   <div class="admin-auth-guard" id="admin-auth-guard" role="status" aria-live="polite">
     <i class="fas fa-shield-halved fa-spin"></i>
-    <span>प्रशासन पहुँच जाँच हुँदैछ... / Verifying administrator access...</span>
+    <span>प्रशासन पहुँच जाँच हुँदैछ... / Verifying authorized access...</span>
   </div>
   <div class="admin-overlay" id="admin-overlay"></div>
 
@@ -32,10 +32,33 @@
       </div>
 
       <nav class="admin-nav" aria-label="Admin CMS Navigation">
+        <div class="admin-nav-label" data-a-i18n="grp_core">मुख्य व्यवस्थापन</div>
         <button type="button" class="admin-nav-btn active" data-admin-tab="overview">
           <i class="fas fa-gauge-high"></i>
           <span data-a-i18n="nav_overview">ड्यासबोर्ड सारांश</span>
         </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="profile">
+          <i class="fas fa-landmark"></i>
+          <span data-a-i18n="nav_profile">आयोजना प्रोफाइल</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="parcels">
+          <i class="fas fa-map-location-dot"></i>
+          <span data-a-i18n="nav_parcels">कित्ता दर्ता (Long Sheet)</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="financials">
+          <i class="fas fa-coins"></i>
+          <span data-a-i18n="nav_financials">वित्तीय तथा योगदान नियम</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="project">
+          <i class="fas fa-database"></i>
+          <span data-a-i18n="nav_project">आयोजना तथ्याङ्क</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="custom">
+          <i class="fas fa-table-columns"></i>
+          <span data-a-i18n="nav_custom">कस्टम डेटासेट</span>
+        </button>
+
+        <div class="admin-nav-label" data-a-i18n="grp_content">सूचना तथा सामग्री</div>
         <button type="button" class="admin-nav-btn" data-admin-tab="notices">
           <i class="fas fa-bullhorn"></i>
           <span data-a-i18n="nav_notices">सूचना तथा समाचार</span>
@@ -48,18 +71,20 @@
           <i class="fas fa-images"></i>
           <span data-a-i18n="nav_gallery">फोटो ग्यालरी</span>
         </button>
-        <button type="button" class="admin-nav-btn" data-admin-tab="project">
-          <i class="fas fa-database"></i>
-          <span data-a-i18n="nav_project">आयोजना तथ्याङ्क तथा विवरण</span>
-        </button>
         <button type="button" class="admin-nav-btn" data-admin-tab="grievances">
           <i class="fas fa-inbox"></i>
           <span data-a-i18n="nav_grievances">गुनासो व्यवस्थापन</span>
           <span class="admin-nav-badge p-hidden" id="nav-open-grievances-badge">0</span>
         </button>
-        <button type="button" class="admin-nav-btn" data-admin-tab="users">
+
+        <div class="admin-nav-label" data-admin-only="true" data-a-i18n="grp_system">प्रणाली तथा पहुँच</div>
+        <button type="button" class="admin-nav-btn" data-admin-tab="users" data-admin-only="true">
           <i class="fas fa-users-cog"></i>
           <span data-a-i18n="nav_users">प्रयोगकर्ता व्यवस्थापन</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-tab="display" data-admin-only="true">
+          <i class="fas fa-sliders"></i>
+          <span data-a-i18n="nav_display">डिस्प्ले तथा साइट सेटिङ</span>
         </button>
       </nav>
 
@@ -67,7 +92,8 @@
         <img src="/images/vyas-municipality-logo.png?v=2" alt="Vyas Municipality Logo" />
         <div class="meta">
           <strong id="admin-user-name">Admin</strong><br />
-          <span id="admin-user-email">admin@baireni.gov.np</span>
+          <span id="admin-user-email">admin@baireni.gov.np</span><br />
+          <span class="admin-role-pill" id="admin-user-role-badge">ADMIN</span>
         </div>
       </div>
     </aside>
@@ -107,22 +133,181 @@
             <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-images"></i></div><div><div class="kpi-value" id="kpi-gallery">-</div><div class="kpi-label" data-a-i18n="kpi_gallery">ग्यालरी फोटो</div></div></div>
             <div class="kpi-card"><div class="kpi-icon red"><i class="fas fa-envelope-open-text"></i></div><div><div class="kpi-value" id="kpi-grievances">-</div><div class="kpi-label" data-a-i18n="kpi_open_grievances">विचाराधीन गुनासो</div></div></div>
             <div class="kpi-card"><div class="kpi-icon purple"><i class="fas fa-users"></i></div><div><div class="kpi-value" id="kpi-users">-</div><div class="kpi-label" data-a-i18n="kpi_users">कुल प्रयोगकर्ता</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon blue"><i class="fas fa-draw-polygon"></i></div><div><div class="kpi-value" id="kpi-parcels">-</div><div class="kpi-label" data-a-i18n="kpi_parcels">दर्ता कित्ताहरू</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon green"><i class="fas fa-layer-group"></i></div><div><div class="kpi-value" id="kpi-land-use">-</div><div class="kpi-label" data-a-i18n="kpi_land_use">भू-उपयोग वर्ग</div></div></div>
+            <div class="kpi-card"><div class="kpi-icon gold"><i class="fas fa-coins"></i></div><div><div class="kpi-value" id="kpi-total-cost" style="font-size:1.25rem;">-</div><div class="kpi-label" data-a-i18n="kpi_total_cost">कुल लागत (रु.)</div></div></div>
           </div>
 
+          <div class="admin-summary-strip" id="overview-mini-strip"></div>
+
+          <div class="admin-quick-grid" id="overview-quick-jumps">
+            <button type="button" class="admin-quick-btn" data-admin-jump="profile"><i class="fas fa-landmark"></i><span data-a-i18n="nav_profile">आयोजना प्रोफाइल</span></button>
+            <button type="button" class="admin-quick-btn" data-admin-jump="parcels"><i class="fas fa-map-location-dot"></i><span data-a-i18n="nav_parcels">कित्ता दर्ता</span></button>
+            <button type="button" class="admin-quick-btn" data-admin-jump="financials"><i class="fas fa-coins"></i><span data-a-i18n="nav_financials">वित्तीय तथा योगदान</span></button>
+            <button type="button" class="admin-quick-btn" data-admin-jump="project"><i class="fas fa-layer-group"></i><span data-a-i18n="proj_land_use">भू-उपयोग विवरण</span></button>
+            <button type="button" class="admin-quick-btn" data-admin-jump="custom"><i class="fas fa-table-columns"></i><span data-a-i18n="nav_custom">कस्टम डेटासेट</span></button>
+            <button type="button" class="admin-quick-btn" data-admin-jump="notices"><i class="fas fa-bullhorn"></i><span data-a-i18n="btn_add_notice">नयाँ सूचना</span></button>
+          </div>
+
+          <div class="admin-overview-cols">
+            <div class="p-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-clock"></i> <span data-a-i18n="recent_grievances">पछिल्ला गुनासोहरू</span></h3>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" data-admin-jump="grievances">
+                  <span data-a-i18n="btn_view_all">सबै हेर्नुहोस्</span> <i class="fas fa-arrow-right"></i>
+                </button>
+              </div>
+              <div class="p-card-body" id="overview-grievances-list">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+
+            <div class="p-card">
+              <div class="p-card-header">
+                <h3 class="p-card-title"><i class="fas fa-newspaper"></i> <span data-a-i18n="recent_notices">पछिल्ला सूचनाहरू</span></h3>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" data-admin-jump="notices">
+                  <span data-a-i18n="btn_view_all">सबै हेर्नुहोस्</span> <i class="fas fa-arrow-right"></i>
+                </button>
+              </div>
+              <div class="p-card-body" id="overview-notices-list">
+                <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Project Profile -->
+        <section class="admin-section p-hidden" id="admin-sec-profile">
           <div class="p-card">
             <div class="p-card-header">
-              <h3 class="p-card-title"><i class="fas fa-clock"></i> <span data-a-i18n="recent_grievances">पछिल्ला विचाराधीन गुनासोहरू</span></h3>
-              <button type="button" class="p-btn p-btn-outline p-btn-sm" data-admin-jump="grievances">
-                <span data-a-i18n="btn_view_all">सबै हेर्नुहोस्</span> <i class="fas fa-arrow-right"></i>
+              <h3 class="p-card-title"><i class="fas fa-landmark"></i> <span data-a-i18n="nav_profile">आयोजना प्रोफाइल</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-save-profile-top">
+                <i class="fas fa-save"></i> <span data-a-i18n="btn_save">सुरक्षित गर्नुहोस्</span>
               </button>
             </div>
-            <div class="p-card-body" id="overview-grievances-list">
+            <div class="p-card-body" id="profile-form-container">
               <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
             </div>
           </div>
         </section>
 
-        <!-- 2. Notices CRUD -->
+        <!-- 3. Parcels / Long Sheet Registry -->
+        <section class="admin-section p-hidden" id="admin-sec-parcels">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-map-location-dot"></i> <span data-a-i18n="nav_parcels">कित्ता दर्ता (Long Sheet)</span></h3>
+              <div class="p-flex" style="flex-wrap:wrap;">
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-export-parcels-csv">
+                  <i class="fas fa-file-csv"></i> <span data-a-i18n="btn_export_csv">CSV निर्यात</span>
+                </button>
+                <button type="button" class="p-btn p-btn-secondary p-btn-sm" id="btn-import-parcels-csv">
+                  <i class="fas fa-file-import"></i> <span data-a-i18n="btn_import_csv">CSV आयात</span>
+                </button>
+                <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-parcel">
+                  <i class="fas fa-plus"></i> <span data-a-i18n="btn_add_parcel">नयाँ कित्ता थप्नुहोस्</span>
+                </button>
+              </div>
+            </div>
+            <div class="p-card-body">
+              <div class="admin-toolbar">
+                <div class="admin-search-wrap">
+                  <i class="fas fa-search"></i>
+                  <input type="text" class="p-input" id="parcel-filter-q" placeholder="कित्ता, सिट नं., जग्गाधनी, फोन खोज्नुहोस्..." />
+                </div>
+                <input type="text" class="p-input" id="parcel-filter-ward" style="width:110px;" placeholder="वडा / Ward" />
+                <select class="p-select" id="parcel-filter-status">
+                  <option value="">सबै लालपुर्जा अवस्था</option>
+                  <option value="pending">Pending / विचाराधीन</option>
+                  <option value="survey_verified">Survey Verified / नापी प्रमाणित</option>
+                  <option value="shresta_matched">Shresta Matched / श्रेस्ता भिडान</option>
+                  <option value="lalpurja_issued">Lalpurja Issued / लालपुर्जा वितरित</option>
+                </select>
+                <select class="p-select" id="parcel-filter-type">
+                  <option value="">सबै जग्गाको किसिम</option>
+                  <option value="raikar">Raikar / रैकर</option>
+                  <option value="guthi">Guthi / गुठी</option>
+                  <option value="ailani">Ailani / ऐलानी</option>
+                  <option value="sarkari">Sarkari / सरकारी</option>
+                  <option value="other">Other / अन्य</option>
+                </select>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-refresh-parcels" title="Refresh"><i class="fas fa-rotate"></i></button>
+              </div>
+              <div class="admin-summary-strip" id="parcels-summary-strip"></div>
+              <div class="p-table-wrap">
+                <table class="p-table p-table-compact">
+                  <thead>
+                    <tr>
+                      <th data-a-i18n="col_sabik">साविक वडा / कित्ता / सिट</th>
+                      <th data-a-i18n="col_owner">जग्गाधनी</th>
+                      <th data-a-i18n="col_land_type">किसिम</th>
+                      <th data-a-i18n="col_orig_area">साविक क्षेत्रफल</th>
+                      <th data-a-i18n="col_deduction">योगदान %</th>
+                      <th data-a-i18n="col_ret_area">फिर्ता क्षेत्रफल</th>
+                      <th data-a-i18n="col_new_plot">नयाँ ब्लक / प्लट</th>
+                      <th data-a-i18n="col_lalpurja">लालपुर्जा अवस्था</th>
+                      <th data-a-i18n="col_visible">सार्वजनिक</th>
+                      <th data-a-i18n="col_actions">कार्य</th>
+                    </tr>
+                  </thead>
+                  <tbody id="parcels-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Financials & Contribution Rules -->
+        <section class="admin-section p-hidden" id="admin-sec-financials">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-coins"></i> <span data-a-i18n="nav_financials">वित्तीय तथा योगदान नियम</span></h3>
+            </div>
+            <div class="p-card-body">
+              <div class="subtabs" id="financials-subtabs">
+                <button type="button" class="subtab-btn active" data-fin-tab="records" data-a-i18n="fin_tab_records">वित्तीय विवरणहरू</button>
+                <button type="button" class="subtab-btn" data-fin-tab="rules" data-a-i18n="fin_tab_rules">योगदान / कटौती नियम</button>
+              </div>
+              <div id="financials-subtab-content"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Project Data Editor -->
+        <section class="admin-section p-hidden" id="admin-sec-project">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-database"></i> <span data-a-i18n="nav_project">आयोजना तथ्याङ्क तथा विवरण</span></h3>
+            </div>
+            <div class="p-card-body">
+              <div class="subtabs" id="project-subtabs">
+                <button type="button" class="subtab-btn active" data-proj-tab="stats" data-a-i18n="proj_stats">प्रमुख तथ्याङ्क</button>
+                <button type="button" class="subtab-btn" data-proj-tab="land_use" data-a-i18n="proj_land_use">भू-उपयोग विवरण</button>
+                <button type="button" class="subtab-btn" data-proj-tab="infrastructure" data-a-i18n="proj_infrastructure">पूर्वाधार विवरण</button>
+                <button type="button" class="subtab-btn" data-proj-tab="progress" data-a-i18n="proj_progress">निर्माण प्रगति</button>
+                <button type="button" class="subtab-btn" data-proj-tab="workflow" data-a-i18n="proj_workflow">१४ चरण कार्यप्रवाह</button>
+                <button type="button" class="subtab-btn" data-proj-tab="committees" data-a-i18n="proj_committees">समिति तथा सदस्यहरू</button>
+              </div>
+              <div id="project-subtab-content"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Custom Datasets Manager -->
+        <section class="admin-section p-hidden" id="admin-sec-custom">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-table-columns"></i> <span data-a-i18n="nav_custom">कस्टम डेटासेट</span></h3>
+              <button type="button" class="p-btn p-btn-primary p-btn-sm" id="btn-add-custom-section">
+                <i class="fas fa-plus"></i> <span data-a-i18n="btn_add_section">नयाँ सेक्सन बनाउनुहोस्</span>
+              </button>
+            </div>
+            <div class="p-card-body" id="custom-sections-container">
+              <div class="p-empty"><i class="fas fa-spinner fa-spin"></i></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Notices CRUD -->
         <section class="admin-section p-hidden" id="admin-sec-notices">
           <div class="p-card">
             <div class="p-card-header">
@@ -151,7 +336,7 @@
           </div>
         </section>
 
-        <!-- 3. Documents Upload & CRUD -->
+        <!-- 8. Documents Upload & CRUD -->
         <section class="admin-section p-hidden" id="admin-sec-documents">
           <div class="p-card">
             <div class="p-card-header">
@@ -180,7 +365,7 @@
           </div>
         </section>
 
-        <!-- 4. Photo Gallery Upload & CRUD -->
+        <!-- 9. Photo Gallery Upload & CRUD -->
         <section class="admin-section p-hidden" id="admin-sec-gallery">
           <div class="p-card">
             <div class="p-card-header">
@@ -195,38 +380,20 @@
           </div>
         </section>
 
-        <!-- 5. Project Data Editor -->
-        <section class="admin-section p-hidden" id="admin-sec-project">
-          <div class="p-card">
-            <div class="p-card-header">
-              <h3 class="p-card-title"><i class="fas fa-database"></i> <span data-a-i18n="nav_project">आयोजना तथ्याङ्क तथा विवरण</span></h3>
-            </div>
-            <div class="p-card-body">
-              <div class="subtabs" id="project-subtabs">
-                <button type="button" class="subtab-btn active" data-proj-tab="stats" data-a-i18n="proj_stats">प्रमुख तथ्याङ्क</button>
-                <button type="button" class="subtab-btn" data-proj-tab="land_use" data-a-i18n="proj_land_use">भू-उपयोग विवरण</button>
-                <button type="button" class="subtab-btn" data-proj-tab="progress" data-a-i18n="proj_progress">निर्माण प्रगति</button>
-                <button type="button" class="subtab-btn" data-proj-tab="workflow" data-a-i18n="proj_workflow">१४ चरण कार्यप्रवाह</button>
-                <button type="button" class="subtab-btn" data-proj-tab="committees" data-a-i18n="proj_committees">समिति तथा सदस्यहरू</button>
-                <button type="button" class="subtab-btn" data-proj-tab="settings" data-a-i18n="proj_settings">साइट सेटिङ</button>
-              </div>
-              <div id="project-subtab-content"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 6. Grievances Inbox -->
+        <!-- 10. Grievances Inbox -->
         <section class="admin-section p-hidden" id="admin-sec-grievances">
           <div class="p-card">
             <div class="p-card-header">
               <h3 class="p-card-title"><i class="fas fa-inbox"></i> <span data-a-i18n="nav_grievances">गुनासो व्यवस्थापन</span></h3>
-              <div class="p-flex">
-                <select id="grievance-status-filter" class="p-select" style="width:auto; min-width:170px;">
+              <div class="p-flex" style="flex-wrap:wrap;">
+                <select id="grievance-status-filter" class="p-select" style="width:auto; min-width:190px;">
                   <option value="" data-a-i18n="filter_all">सबै अवस्था (All)</option>
                   <option value="pending" data-a-i18n="status_pending">विचाराधीन (Pending)</option>
-                  <option value="in_review" data-a-i18n="status_in_review">प्रक्रियामा (In Review)</option>
+                  <option value="in_review" data-a-i18n="status_in_review">समीक्षामा (In Review)</option>
+                  <option value="in_progress" data-a-i18n="status_in_progress">प्रक्रियामा (In Progress)</option>
                   <option value="resolved" data-a-i18n="status_resolved">समाधान भयो (Resolved)</option>
                   <option value="closed" data-a-i18n="status_closed">बन्द गरियो (Closed)</option>
+                  <option value="rejected" data-a-i18n="status_rejected">अस्वीकृत (Rejected)</option>
                 </select>
                 <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-refresh-grievances">
                   <i class="fas fa-rotate"></i>
@@ -253,7 +420,7 @@
           </div>
         </section>
 
-        <!-- 7. Users & Roles -->
+        <!-- 11. Users & Roles (Admin Only) -->
         <section class="admin-section p-hidden" id="admin-sec-users">
           <div class="p-card">
             <div class="p-card-header">
@@ -263,6 +430,32 @@
               </button>
             </div>
             <div class="p-card-body">
+              <div class="admin-toolbar">
+                <div class="admin-search-wrap">
+                  <i class="fas fa-search"></i>
+                  <input type="text" class="p-input" id="user-filter-q" placeholder="नाम, इमेल, फोन, वडा खोज्नुहोस्..." />
+                </div>
+                <select class="p-select" id="user-filter-role">
+                  <option value="">सबै भूमिका (All Roles)</option>
+                  <option value="admin">Admin</option>
+                  <option value="officer">Officer</option>
+                  <option value="user">Citizen (User)</option>
+                </select>
+                <select class="p-select" id="user-filter-category">
+                  <option value="">सबै पहिचान</option>
+                  <option value="landowner">जग्गाधनी / Landowner</option>
+                  <option value="janapratinidhi">जनप्रतिनिधि / Rep</option>
+                  <option value="sthaniya">स्थानीय / Resident</option>
+                  <option value="technical">प्राविधिक / Technical</option>
+                  <option value="other">अन्य / Other</option>
+                </select>
+                <select class="p-select" id="user-filter-status">
+                  <option value="">सबै अवस्था</option>
+                  <option value="active">Active / सक्रिय</option>
+                  <option value="inactive">Inactive / निष्क्रिय</option>
+                </select>
+                <button type="button" class="p-btn p-btn-outline p-btn-sm" id="btn-refresh-users" title="Refresh"><i class="fas fa-rotate"></i></button>
+              </div>
               <div class="p-table-wrap">
                 <table class="p-table">
                   <thead>
@@ -283,13 +476,29 @@
             </div>
           </div>
         </section>
+
+        <!-- 12. Display & Site Settings (Admin Only) -->
+        <section class="admin-section p-hidden" id="admin-sec-display">
+          <div class="p-card">
+            <div class="p-card-header">
+              <h3 class="p-card-title"><i class="fas fa-sliders"></i> <span data-a-i18n="nav_display">डिस्प्ले तथा साइट सेटिङ</span></h3>
+            </div>
+            <div class="p-card-body">
+              <div class="subtabs" id="display-subtabs">
+                <button type="button" class="subtab-btn active" data-disp-tab="visibility" data-a-i18n="disp_tab_visibility">सार्वजनिक डिस्प्ले तथा क्षेत्रफल इकाई</button>
+                <button type="button" class="subtab-btn" data-disp-tab="settings" data-a-i18n="proj_settings">साइट सेटिङ</button>
+              </div>
+              <div id="display-subtab-content"></div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
 
   <!-- Shared Modal -->
   <div class="p-modal-backdrop p-hidden" id="admin-modal-backdrop">
-    <div class="p-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="p-modal" id="admin-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
       <div class="p-modal-header">
         <h3 id="admin-modal-title">Modal</h3>
         <button type="button" class="p-modal-close" id="admin-modal-close" aria-label="Close">&times;</button>
@@ -303,6 +512,7 @@
 
   <script src="/js/i18n.js?v=6"></script>
   <script src="/js/api.js?v=9"></script>
-  <script src="/js/admin.js?v=7"></script>
+  <script src="/js/nepal-area.js?v=1"></script>
+  <script src="/js/admin.js?v=8"></script>
 </body>
 </html>

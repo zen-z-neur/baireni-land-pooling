@@ -3,11 +3,105 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
-const { all, get, run } = require('../db/database');
-const { requireAdmin, sanitizeUser, normalizeUserCategory } = require('./auth');
+const { all, get, run, getDb, getDisplayConfig, mergeDisplayConfig } = require('../db/database');
+const { requireStaff, requireAdmin, sanitizeUser, normalizeUserCategory } = require('./auth');
+const NepalArea = require('../public/js/nepal-area');
 
 const router = express.Router();
-router.use(requireAdmin);
+router.use(requireStaff);
+
+const VALID_ROLES = ['admin', 'officer', 'user'];
+
+function sanitizeCategory(val, fallback) {
+  const clean = String(val || '').trim().replace(/[<>'"]/g, '').slice(0, 60);
+  return clean || fallback;
+}
+
+function safeJsonParse(str, fallback) {
+  try {
+    const parsed = JSON.parse(str);
+    return parsed !== null && parsed !== undefined ? parsed : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function toBoolInt(val, fallback = 0) {
+  if (val === undefined || val === null || val === '') return fallback;
+  return (val === true || val === 1 || val === '1' || val === 'true') ? 1 : 0;
+}
+
+function toSlug(val, prefix) {
+  const cleaned = String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return cleaned || `${prefix}-${Date.now()}`;
+}
+
+function normalizeParcelData(b, existing) {
+  const base = existing || {};
+  const hasNewOrigSqm = b.original_area_sqm !== undefined && b.original_area_sqm !== '';
+  const origSqm = hasNewOrigSqm ? NepalArea.parseSqm(b.original_area_sqm) : NepalArea.parseSqm(base.original_area_sqm || 0);
+  const dedPct = b.deduction_pct !== undefined && b.deduction_pct !== '' ? Number(b.deduction_pct) : Number(base.deduction_pct || 0);
+  const safeDedPct = Number.isFinite(dedPct) ? Math.max(0, Math.min(100, dedPct)) : 0;
+
+  const origRapd = (b.original_area_rapd !== undefined && String(b.original_area_rapd).trim() !== '')
+    ? String(b.original_area_rapd).trim()
+    : (!hasNewOrigSqm && base.original_area_rapd ? base.original_area_rapd : (origSqm > 0 ? NepalArea.sqmToRapd(origSqm).en : ''));
+  const origBkd = (b.original_area_bkd !== undefined && String(b.original_area_bkd).trim() !== '')
+    ? String(b.original_area_bkd).trim()
+    : (!hasNewOrigSqm && base.original_area_bkd ? base.original_area_bkd : (origSqm > 0 ? NepalArea.sqmToBkd(origSqm).en : ''));
+
+  const hasNewRetSqm = b.returned_area_sqm !== undefined && b.returned_area_sqm !== '';
+  let retSqm;
+  if (hasNewRetSqm) {
+    retSqm = NepalArea.parseSqm(b.returned_area_sqm);
+  } else if (hasNewOrigSqm || b.deduction_pct !== undefined || !existing) {
+    retSqm = Math.round(origSqm * (1 - safeDedPct / 100) * 100) / 100;
+  } else {
+    retSqm = NepalArea.parseSqm(base.returned_area_sqm || 0);
+  }
+
+  const retRapd = (b.returned_area_rapd !== undefined && String(b.returned_area_rapd).trim() !== '')
+    ? String(b.returned_area_rapd).trim()
+    : (!hasNewRetSqm && !hasNewOrigSqm && b.deduction_pct === undefined && base.returned_area_rapd
+      ? base.returned_area_rapd
+      : (retSqm > 0 ? NepalArea.sqmToRapd(retSqm).en : ''));
+  const retBkd = (b.returned_area_bkd !== undefined && String(b.returned_area_bkd).trim() !== '')
+    ? String(b.returned_area_bkd).trim()
+    : (!hasNewRetSqm && !hasNewOrigSqm && b.deduction_pct === undefined && base.returned_area_bkd
+      ? base.returned_area_bkd
+      : (retSqm > 0 ? NepalArea.sqmToBkd(retSqm).en : ''));
+
+  return {
+    sabik_ward: b.sabik_ward !== undefined ? NepalArea.toAsciiDigits(String(b.sabik_ward).trim()) : (base.sabik_ward || '10'),
+    sabik_kitta_no: b.sabik_kitta_no !== undefined ? NepalArea.toAsciiDigits(String(b.sabik_kitta_no).trim()) : (base.sabik_kitta_no || ''),
+    map_sheet_no: b.map_sheet_no !== undefined ? NepalArea.toAsciiDigits(String(b.map_sheet_no).trim()) : (base.map_sheet_no || ''),
+    owner_name_ne: b.owner_name_ne !== undefined ? String(b.owner_name_ne).trim() : (base.owner_name_ne || ''),
+    owner_name_en: b.owner_name_en !== undefined ? String(b.owner_name_en).trim() : (base.owner_name_en || ''),
+    phone: b.phone !== undefined ? String(b.phone).trim() : (base.phone || ''),
+    land_type: b.land_type !== undefined ? sanitizeCategory(b.land_type, 'raikar') : (base.land_type || 'raikar'),
+    original_area_sqm: origSqm,
+    original_area_rapd: origRapd,
+    original_area_bkd: origBkd,
+    deduction_pct: safeDedPct,
+    returned_area_sqm: retSqm,
+    returned_area_rapd: retRapd,
+    returned_area_bkd: retBkd,
+    new_block_no: b.new_block_no !== undefined ? String(b.new_block_no).trim() : (base.new_block_no || ''),
+    new_plot_no: b.new_plot_no !== undefined ? NepalArea.toAsciiDigits(String(b.new_plot_no).trim()) : (base.new_plot_no || ''),
+    new_kitta_no: b.new_kitta_no !== undefined ? NepalArea.toAsciiDigits(String(b.new_kitta_no).trim()) : (base.new_kitta_no || ''),
+    road_width_m: b.road_width_m !== undefined && b.road_width_m !== '' ? (Number(b.road_width_m) || 0) : Number(base.road_width_m || 0),
+    lalpurja_status: b.lalpurja_status !== undefined ? sanitizeCategory(b.lalpurja_status, 'pending') : (base.lalpurja_status || 'pending'),
+    lalpurja_no: b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (base.lalpurja_no || ''),
+    remarks_ne: b.remarks_ne !== undefined ? String(b.remarks_ne).trim() : (base.remarks_ne || ''),
+    remarks_en: b.remarks_en !== undefined ? String(b.remarks_en).trim() : (base.remarks_en || ''),
+    is_public_visible: b.is_public_visible !== undefined ? toBoolInt(b.is_public_visible, 1) : (existing ? existing.is_public_visible : 1)
+  };
+}
 
 const DOCS_UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'documents');
 const GALLERY_UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'gallery');
@@ -52,6 +146,7 @@ const galleryUpload = multer({
 // ======================== OVERVIEW ========================
 router.get('/overview', (req, res) => {
   try {
+    const profileRow = get('SELECT total_cost_npr FROM project_profile WHERE id = 1');
     const counts = {
       notices: get('SELECT COUNT(*) AS c FROM notices').c,
       documents: get('SELECT COUNT(*) AS c FROM documents').c,
@@ -63,7 +158,13 @@ router.get('/overview', (req, res) => {
       users: get('SELECT COUNT(*) AS c FROM users').c,
       committees: get('SELECT COUNT(*) AS c FROM committees').c,
       committee_members: get('SELECT COUNT(*) AS c FROM committee_members').c,
-      progress_items: get('SELECT COUNT(*) AS c FROM progress_items').c
+      progress_items: get('SELECT COUNT(*) AS c FROM progress_items').c,
+      parcels: get('SELECT COUNT(*) AS c FROM land_parcels').c,
+      land_use: get('SELECT COUNT(*) AS c FROM land_use').c,
+      infrastructure: get('SELECT COUNT(*) AS c FROM infrastructure').c,
+      financials: get('SELECT COUNT(*) AS c FROM financial_records').c,
+      custom_sections: get('SELECT COUNT(*) AS c FROM custom_sections').c,
+      total_cost_npr: profileRow ? Number(profileRow.total_cost_npr || 0) : 0
     };
     const recentGrievances = all('SELECT * FROM grievances ORDER BY id DESC LIMIT 5');
     const recentNotices = all('SELECT * FROM notices ORDER BY id DESC LIMIT 5');
@@ -195,7 +296,7 @@ router.post('/documents', docUpload.any(), (req, res) => {
     if (!b.title_ne && !b.title_en) {
       return res.status(400).json({ ok: false, error: 'title_ne or title_en is required' });
     }
-    const category = ['publication', 'legal', 'form', 'report', 'map'].includes(b.category) ? b.category : 'publication';
+    const category = sanitizeCategory(b.category, 'publication');
     const fileUrl = uploaded ? `/uploads/documents/${uploaded.filename}` : String(b.file_url || '');
     const fileName = uploaded ? uploaded.originalname : String(b.file_name || '');
     const fileSize = uploaded ? formatFileSize(uploaded.size) : String(b.file_size || '');
@@ -236,8 +337,8 @@ router.put('/documents/:id', docUpload.any(), (req, res) => {
     if (!existing) return res.status(404).json({ ok: false, error: 'Document not found' });
     const b = req.body || {};
     const uploaded = req.files && req.files.length > 0 ? req.files[0] : null;
-    const category = b.category && ['publication', 'legal', 'form', 'report', 'map'].includes(b.category)
-      ? b.category
+    const category = b.category !== undefined && String(b.category).trim() !== ''
+      ? sanitizeCategory(b.category, existing.category)
       : existing.category;
 
     run(
@@ -314,7 +415,7 @@ router.post('/gallery', galleryUpload.any(), (req, res) => {
         String(b.title_en || b.title_ne || 'Baireni Project Photo').trim(),
         String(b.caption_ne || b.caption_en || '').trim(),
         String(b.caption_en || b.caption_ne || '').trim(),
-        String(b.category || 'site'),
+        sanitizeCategory(b.category, 'site'),
         imageUrl,
         filename,
         b.is_featured === true || b.is_featured === 'true' || b.is_featured === '1' || b.is_featured === 1 ? 1 : 0,
@@ -344,8 +445,8 @@ router.put('/gallery/:id', (req, res) => {
         b.title_en !== undefined ? b.title_en : existing.title_en,
         b.caption_ne !== undefined ? b.caption_ne : existing.caption_ne,
         b.caption_en !== undefined ? b.caption_en : existing.caption_en,
-        b.category !== undefined ? b.category : existing.category,
-        b.is_featured !== undefined ? (b.is_featured ? 1 : 0) : existing.is_featured,
+        b.category !== undefined ? sanitizeCategory(b.category, existing.category) : existing.category,
+        b.is_featured !== undefined ? toBoolInt(b.is_featured, existing.is_featured) : existing.is_featured,
         b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
         id
       ]
@@ -466,19 +567,33 @@ router.post('/land-use', (req, res) => {
     }
     const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM land_use');
     const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const areaSqmStr = String(b.area_sqm || '0').trim();
+    const sqmNum = NepalArea.parseSqm(areaSqmStr);
+    const autoRapd = sqmNum > 0 ? NepalArea.sqmToRapd(sqmNum) : null;
+    const autoBkd = sqmNum > 0 ? NepalArea.sqmToBkd(sqmNum) : null;
+    const rapdNe = String(b.area_ropani_ne || b.area_ropani_en || (autoRapd ? `${autoRapd.ne} रोपनी` : '')).trim();
+    const rapdEn = String(b.area_ropani_en || b.area_ropani_ne || (autoRapd ? `${autoRapd.en} Ropani` : '')).trim();
+    const bkdNe = String(b.area_bkd_ne || (autoBkd ? `${autoBkd.ne} बिघा` : '')).trim();
+    const bkdEn = String(b.area_bkd_en || (autoBkd ? `${autoBkd.en} Bigha` : '')).trim();
+
     const resDb = run(
       `INSERT INTO land_use (
         category_ne, category_en, percentage, area_sqm,
-        area_ropani_ne, area_ropani_en, description_ne, description_en,
+        area_ropani_ne, area_ropani_en, area_bkd_ne, area_bkd_en,
+        plot_count, is_visible, description_ne, description_en,
         color, icon, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         catNe,
         catEn,
         Number(b.percentage || 0),
-        String(b.area_sqm || '0').trim(),
-        String(b.area_ropani_ne || b.area_ropani_en || '').trim(),
-        String(b.area_ropani_en || b.area_ropani_ne || '').trim(),
+        areaSqmStr,
+        rapdNe,
+        rapdEn,
+        bkdNe,
+        bkdEn,
+        Number(b.plot_count || 0),
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
         String(b.description_ne || '').trim(),
         String(b.description_en || '').trim(),
         String(b.color || '#1a5276').trim(),
@@ -499,19 +614,43 @@ router.put('/land-use/:id', (req, res) => {
     const existing = get('SELECT * FROM land_use WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ ok: false, error: 'Land use item not found' });
     const b = req.body || {};
+    const areaSqmStr = b.area_sqm !== undefined ? String(b.area_sqm).trim() : existing.area_sqm;
+    const sqmChanged = b.area_sqm !== undefined && areaSqmStr !== existing.area_sqm;
+    const sqmNum = NepalArea.parseSqm(areaSqmStr);
+    const autoRapd = sqmNum > 0 ? NepalArea.sqmToRapd(sqmNum) : null;
+    const autoBkd = sqmNum > 0 ? NepalArea.sqmToBkd(sqmNum) : null;
+
+    const rapdNe = b.area_ropani_ne !== undefined
+      ? String(b.area_ropani_ne).trim()
+      : (sqmChanged && autoRapd ? `${autoRapd.ne} रोपनी` : existing.area_ropani_ne);
+    const rapdEn = b.area_ropani_en !== undefined
+      ? String(b.area_ropani_en).trim()
+      : (sqmChanged && autoRapd ? `${autoRapd.en} Ropani` : existing.area_ropani_en);
+    const bkdNe = (b.area_bkd_ne !== undefined && String(b.area_bkd_ne).trim() !== '')
+      ? String(b.area_bkd_ne).trim()
+      : ((sqmChanged || !existing.area_bkd_ne) && autoBkd ? `${autoBkd.ne} बिघा` : (existing.area_bkd_ne || ''));
+    const bkdEn = (b.area_bkd_en !== undefined && String(b.area_bkd_en).trim() !== '')
+      ? String(b.area_bkd_en).trim()
+      : ((sqmChanged || !existing.area_bkd_en) && autoBkd ? `${autoBkd.en} Bigha` : (existing.area_bkd_en || ''));
+
     run(
       `UPDATE land_use SET
         category_ne = ?, category_en = ?, percentage = ?, area_sqm = ?,
-        area_ropani_ne = ?, area_ropani_en = ?, description_ne = ?, description_en = ?,
+        area_ropani_ne = ?, area_ropani_en = ?, area_bkd_ne = ?, area_bkd_en = ?,
+        plot_count = ?, is_visible = ?, description_ne = ?, description_en = ?,
         color = ?, icon = ?, sort_order = ?
        WHERE id = ?`,
       [
         b.category_ne !== undefined ? b.category_ne : existing.category_ne,
         b.category_en !== undefined ? b.category_en : existing.category_en,
         b.percentage !== undefined ? Number(b.percentage) : existing.percentage,
-        b.area_sqm !== undefined ? b.area_sqm : existing.area_sqm,
-        b.area_ropani_ne !== undefined ? b.area_ropani_ne : existing.area_ropani_ne,
-        b.area_ropani_en !== undefined ? b.area_ropani_en : existing.area_ropani_en,
+        areaSqmStr,
+        rapdNe,
+        rapdEn,
+        bkdNe,
+        bkdEn,
+        b.plot_count !== undefined ? Number(b.plot_count || 0) : Number(existing.plot_count || 0),
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, existing.is_visible) : (existing.is_visible ?? 1),
         b.description_ne !== undefined ? b.description_ne : existing.description_ne,
         b.description_en !== undefined ? b.description_en : existing.description_en,
         b.color !== undefined ? b.color : existing.color,
@@ -542,6 +681,40 @@ router.get('/infrastructure', (req, res) => {
     res.json({ ok: true, infrastructure: all('SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC') });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to load infrastructure' });
+  }
+});
+
+router.post('/infrastructure', (req, res) => {
+  try {
+    const b = req.body || {};
+    const titleNe = String(b.title_ne || b.title_en || '').trim();
+    const titleEn = String(b.title_en || b.title_ne || '').trim();
+    if (!titleNe && !titleEn) {
+      return res.status(400).json({ ok: false, error: 'title_ne or title_en is required' });
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM infrastructure');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO infrastructure (
+        title_ne, title_en, badge_ne, badge_en, description_ne, description_en,
+        footer_ne, footer_en, specs_ne, specs_en, quantity_ne, quantity_en,
+        status_ne, status_en, icon, accent_color, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        titleNe, titleEn,
+        String(b.badge_ne || ''), String(b.badge_en || ''),
+        String(b.description_ne || b.description_en || ''), String(b.description_en || b.description_ne || ''),
+        String(b.footer_ne || ''), String(b.footer_en || ''),
+        String(b.specs_ne || ''), String(b.specs_en || ''),
+        String(b.quantity_ne || ''), String(b.quantity_en || ''),
+        String(b.status_ne || ''), String(b.status_en || ''),
+        String(b.icon || 'fas fa-road'), String(b.accent_color || '#2563eb'),
+        sortOrder
+      ]
+    );
+    res.status(201).json({ ok: true, item: get('SELECT * FROM infrastructure WHERE id = ?', [Number(resDb.lastInsertRowid)]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create infrastructure item' });
   }
 });
 
@@ -585,12 +758,52 @@ router.put('/infrastructure/:id', (req, res) => {
   }
 });
 
+router.delete('/infrastructure/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM infrastructure WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Infrastructure item not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete infrastructure item' });
+  }
+});
+
 // ======================== WORKFLOW ========================
 router.get('/workflow', (req, res) => {
   try {
     res.json({ ok: true, workflow: all('SELECT * FROM workflow_steps ORDER BY step_no ASC') });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to load workflow' });
+  }
+});
+
+router.post('/workflow', (req, res) => {
+  try {
+    const b = req.body || {};
+    const titleNe = String(b.title_ne || b.title_en || '').trim();
+    const titleEn = String(b.title_en || b.title_ne || '').trim();
+    if (!titleNe && !titleEn) {
+      return res.status(400).json({ ok: false, error: 'title_ne or title_en is required' });
+    }
+    const maxRow = get('SELECT COALESCE(MAX(step_no), 0) AS max_step FROM workflow_steps');
+    const stepNo = b.step_no !== undefined && b.step_no !== '' ? Number(b.step_no) : Number(maxRow?.max_step || 0) + 1;
+    if (get('SELECT id FROM workflow_steps WHERE step_no = ?', [stepNo])) {
+      return res.status(409).json({ ok: false, error: `Workflow step #${stepNo} already exists` });
+    }
+    const status = b.status && ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : 'upcoming';
+    const resDb = run(
+      `INSERT INTO workflow_steps (step_no, title_ne, title_en, description_ne, description_en, status)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        stepNo, titleNe, titleEn,
+        String(b.description_ne || b.description_en || ''),
+        String(b.description_en || b.description_ne || ''),
+        status
+      ]
+    );
+    res.status(201).json({ ok: true, step: get('SELECT * FROM workflow_steps WHERE id = ?', [Number(resDb.lastInsertRowid)]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create workflow step' });
   }
 });
 
@@ -601,9 +814,14 @@ router.put('/workflow/:id', (req, res) => {
     if (!existing) return res.status(404).json({ ok: false, error: 'Workflow step not found' });
     const b = req.body || {};
     const status = b.status && ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : existing.status;
+    const stepNo = b.step_no !== undefined && b.step_no !== '' ? Number(b.step_no) : existing.step_no;
+    if (stepNo !== existing.step_no && get('SELECT id FROM workflow_steps WHERE step_no = ? AND id != ?', [stepNo, id])) {
+      return res.status(409).json({ ok: false, error: `Workflow step #${stepNo} already exists` });
+    }
     run(
-      `UPDATE workflow_steps SET title_ne = ?, title_en = ?, description_ne = ?, description_en = ?, status = ? WHERE id = ?`,
+      `UPDATE workflow_steps SET step_no = ?, title_ne = ?, title_en = ?, description_ne = ?, description_en = ?, status = ? WHERE id = ?`,
       [
+        stepNo,
         b.title_ne !== undefined ? b.title_ne : existing.title_ne,
         b.title_en !== undefined ? b.title_en : existing.title_en,
         b.description_ne !== undefined ? b.description_ne : existing.description_ne,
@@ -615,6 +833,16 @@ router.put('/workflow/:id', (req, res) => {
     res.json({ ok: true, step: get('SELECT * FROM workflow_steps WHERE id = ?', [id]) });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to update workflow step' });
+  }
+});
+
+router.delete('/workflow/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM workflow_steps WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Workflow step not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete workflow step' });
   }
 });
 
@@ -739,6 +967,40 @@ router.get('/committees', (req, res) => {
   }
 });
 
+router.post('/committees', (req, res) => {
+  try {
+    const b = req.body || {};
+    const nameNe = String(b.name_ne || b.name_en || '').trim();
+    const nameEn = String(b.name_en || b.name_ne || '').trim();
+    if (!nameNe && !nameEn) {
+      return res.status(400).json({ ok: false, error: 'name_ne or name_en is required' });
+    }
+    let slug = toSlug(b.slug || nameEn || nameNe, 'committee');
+    if (get('SELECT id FROM committees WHERE slug = ?', [slug])) {
+      slug = `${slug}-${Date.now()}`;
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM committees');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO committees (
+        slug, name_ne, name_en, description_ne, description_en,
+        summary_role_ne, summary_role_en, note_ne, note_en, icon, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        slug, nameNe, nameEn,
+        String(b.description_ne || ''), String(b.description_en || ''),
+        String(b.summary_role_ne || ''), String(b.summary_role_en || ''),
+        String(b.note_ne || ''), String(b.note_en || ''),
+        String(b.icon || 'fas fa-users'), sortOrder
+      ]
+    );
+    const committee = get('SELECT * FROM committees WHERE id = ?', [Number(resDb.lastInsertRowid)]);
+    res.status(201).json({ ok: true, committee: { ...committee, members: [] } });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create committee' });
+  }
+});
+
 router.put('/committees/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -767,6 +1029,17 @@ router.put('/committees/:id', (req, res) => {
     res.json({ ok: true, committee: get('SELECT * FROM committees WHERE id = ?', [id]) });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to update committee' });
+  }
+});
+
+router.delete('/committees/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const result = run('DELETE FROM committees WHERE id = ?', [id]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Committee not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete committee' });
   }
 });
 
@@ -891,17 +1164,51 @@ router.put('/grievances/:id', (req, res) => {
   }
 });
 
-// ======================== USERS ========================
-router.get('/users', (req, res) => {
+router.delete('/grievances/:id', (req, res) => {
   try {
-    const rows = all('SELECT * FROM users ORDER BY id ASC');
+    const result = run('DELETE FROM grievances WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Grievance not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete grievance' });
+  }
+});
+
+// ======================== USERS (ADMIN ONLY) ========================
+router.get('/users', requireAdmin, (req, res) => {
+  try {
+    const { q, role, category, status } = req.query;
+    let sql = 'SELECT * FROM users WHERE 1=1';
+    const params = [];
+
+    if (role && VALID_ROLES.includes(role)) {
+      sql += ' AND role = ?';
+      params.push(role);
+    }
+    if (category && category !== 'all') {
+      sql += ' AND user_category = ?';
+      params.push(String(category).trim().toLowerCase());
+    }
+    if (status === 'active' || status === '1') {
+      sql += ' AND is_active = 1';
+    } else if (status === 'inactive' || status === 'disabled' || status === '0') {
+      sql += ' AND is_active = 0';
+    }
+    if (q && String(q).trim()) {
+      const like = `%${String(q).trim()}%`;
+      sql += ' AND (name LIKE ? OR email LIKE ? OR phone LIKE ? OR kitta_no LIKE ? OR land_kitta_no LIKE ? OR lalpurja_no LIKE ?)';
+      params.push(like, like, like, like, like, like);
+    }
+
+    sql += ' ORDER BY id ASC';
+    const rows = all(sql, params);
     res.json({ ok: true, users: rows.map(sanitizeUser) });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to load users' });
   }
 });
 
-router.post('/users', (req, res) => {
+router.post('/users', requireAdmin, (req, res) => {
   try {
     const {
       name,
@@ -916,16 +1223,20 @@ router.post('/users', (req, res) => {
       land_ward_tole = '',
       lalpurja_no = '',
       land_notes = '',
-      role = 'user'
+      role = 'user',
+      is_active = 1
     } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ ok: false, error: 'name, email, and password are required' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ ok: false, error: 'Password must be at least 6 characters' });
     }
     const normalizedEmail = String(email).trim().toLowerCase();
     if (get('SELECT id FROM users WHERE lower(email) = ?', [normalizedEmail])) {
       return res.status(409).json({ ok: false, error: 'Email already registered' });
     }
-    const validRole = role === 'admin' ? 'admin' : 'user';
+    const validRole = VALID_ROLES.includes(role) ? role : 'user';
     const validCategory = normalizeUserCategory(user_category);
     const cleanLandKitta = String(land_kitta_no || '').trim();
     const cleanKitta = String(kitta_no || cleanLandKitta || '').trim();
@@ -935,7 +1246,7 @@ router.post('/users', (req, res) => {
         name, email, password_hash, phone, ward_no, kitta_no,
         user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
         role, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         String(name).trim(),
         normalizedEmail,
@@ -949,7 +1260,8 @@ router.post('/users', (req, res) => {
         String(land_ward_tole || '').trim(),
         String(lalpurja_no || '').trim(),
         String(land_notes || '').trim(),
-        validRole
+        validRole,
+        toBoolInt(is_active, 1)
       ]
     );
     const user = get('SELECT * FROM users WHERE id = ?', [Number(resDb.lastInsertRowid)]);
@@ -959,14 +1271,14 @@ router.post('/users', (req, res) => {
   }
 });
 
-router.put('/users/:id', (req, res) => {
+router.put('/users/:id', requireAdmin, (req, res) => {
   try {
     const id = Number(req.params.id);
     const existing = get('SELECT * FROM users WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ ok: false, error: 'User not found' });
     const b = req.body || {};
-    const role = b.role === 'admin' || b.role === 'user' ? b.role : existing.role;
-    const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : existing.is_active;
+    const role = VALID_ROLES.includes(b.role) ? b.role : existing.role;
+    const isActive = b.is_active !== undefined ? toBoolInt(b.is_active, existing.is_active) : existing.is_active;
 
     if (existing.role === 'admin' && existing.is_active && (role !== 'admin' || !isActive)) {
       const adminCountRow = get(`SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
@@ -974,6 +1286,20 @@ router.put('/users/:id', (req, res) => {
         return res.status(400).json({ ok: false, error: 'Cannot demote or disable the last active administrator account.' });
       }
     }
+
+    let email = existing.email;
+    if (b.email !== undefined && String(b.email).trim() !== '') {
+      const nextEmail = String(b.email).trim().toLowerCase();
+      if (nextEmail !== existing.email.toLowerCase() && get('SELECT id FROM users WHERE lower(email) = ? AND id != ?', [nextEmail, id])) {
+        return res.status(409).json({ ok: false, error: 'Email already in use by another account' });
+      }
+      email = nextEmail;
+    }
+
+    if (b.password !== undefined && String(b.password) !== '' && String(b.password).length < 6) {
+      return res.status(400).json({ ok: false, error: 'Password must be at least 6 characters' });
+    }
+
     const userCategory = b.user_category !== undefined
       ? normalizeUserCategory(b.user_category)
       : (existing.user_category || 'sthaniya');
@@ -987,13 +1313,14 @@ router.put('/users/:id', (req, res) => {
       const hash = bcrypt.hashSync(String(b.password), 10);
       run(
         `UPDATE users
-         SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+         SET name = ?, email = ?, phone = ?, ward_no = ?, kitta_no = ?,
              user_category = ?, land_kitta_no = ?, land_area = ?,
              land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
              role = ?, is_active = ?, password_hash = ?, updated_at = datetime('now')
          WHERE id = ?`,
         [
-          b.name !== undefined ? b.name : existing.name,
+          b.name !== undefined ? String(b.name).trim() : existing.name,
+          email,
           b.phone !== undefined ? b.phone : existing.phone,
           b.ward_no !== undefined ? b.ward_no : existing.ward_no,
           b.kitta_no !== undefined ? b.kitta_no : existing.kitta_no,
@@ -1004,13 +1331,14 @@ router.put('/users/:id', (req, res) => {
     } else {
       run(
         `UPDATE users
-         SET name = ?, phone = ?, ward_no = ?, kitta_no = ?,
+         SET name = ?, email = ?, phone = ?, ward_no = ?, kitta_no = ?,
              user_category = ?, land_kitta_no = ?, land_area = ?,
              land_ward_tole = ?, lalpurja_no = ?, land_notes = ?,
              role = ?, is_active = ?, updated_at = datetime('now')
          WHERE id = ?`,
         [
-          b.name !== undefined ? b.name : existing.name,
+          b.name !== undefined ? String(b.name).trim() : existing.name,
+          email,
           b.phone !== undefined ? b.phone : existing.phone,
           b.ward_no !== undefined ? b.ward_no : existing.ward_no,
           b.kitta_no !== undefined ? b.kitta_no : existing.kitta_no,
@@ -1029,8 +1357,754 @@ router.put('/users/:id', (req, res) => {
   }
 });
 
-// ======================== SETTINGS ========================
-router.get('/settings', (req, res) => {
+router.delete('/users/:id', requireAdmin, (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (req.user && id === req.user.id) {
+      return res.status(400).json({ ok: false, error: 'Cannot delete your own logged-in account.' });
+    }
+    const existing = get('SELECT * FROM users WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'User not found' });
+    if (existing.role === 'admin' && existing.is_active) {
+      const adminCountRow = get(`SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
+      if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
+        return res.status(400).json({ ok: false, error: 'Cannot delete the last active administrator account.' });
+      }
+    }
+    run('DELETE FROM sessions WHERE user_id = ?', [id]);
+    run('DELETE FROM users WHERE id = ?', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete user' });
+  }
+});
+
+// ======================== PROJECT PROFILE ========================
+router.get('/project-profile', (req, res) => {
+  try {
+    const profile = get('SELECT * FROM project_profile WHERE id = 1') || null;
+    res.json({ ok: true, profile });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load project profile' });
+  }
+});
+
+router.put('/project-profile', (req, res) => {
+  try {
+    const b = req.body || {};
+    const existing = get('SELECT * FROM project_profile WHERE id = 1') || {};
+    const hasNewSqm = b.total_area_sqm !== undefined && b.total_area_sqm !== '';
+    const totalAreaSqm = hasNewSqm ? NepalArea.parseSqm(b.total_area_sqm) : NepalArea.parseSqm(existing.total_area_sqm || 0);
+    const autoRapd = totalAreaSqm > 0 ? NepalArea.sqmToRapd(totalAreaSqm) : null;
+    const autoBkd = totalAreaSqm > 0 ? NepalArea.sqmToBkd(totalAreaSqm) : null;
+
+    const pickStr = (key) => (b[key] !== undefined ? String(b[key]) : String(existing[key] || ''));
+    const pickNum = (key) => (b[key] !== undefined && b[key] !== '' ? (Number(b[key]) || 0) : Number(existing[key] || 0));
+
+    const rapdNe = (b.total_area_rapd_ne !== undefined && String(b.total_area_rapd_ne).trim() !== '')
+      ? String(b.total_area_rapd_ne).trim()
+      : ((!hasNewSqm && existing.total_area_rapd_ne) || (autoRapd ? `${autoRapd.ne} रोपनी` : ''));
+    const rapdEn = (b.total_area_rapd_en !== undefined && String(b.total_area_rapd_en).trim() !== '')
+      ? String(b.total_area_rapd_en).trim()
+      : ((!hasNewSqm && existing.total_area_rapd_en) || (autoRapd ? `${autoRapd.en} Ropani` : ''));
+    const bkdNe = (b.total_area_bkd_ne !== undefined && String(b.total_area_bkd_ne).trim() !== '')
+      ? String(b.total_area_bkd_ne).trim()
+      : ((!hasNewSqm && existing.total_area_bkd_ne) || (autoBkd ? `${autoBkd.ne} बिघा` : ''));
+    const bkdEn = (b.total_area_bkd_en !== undefined && String(b.total_area_bkd_en).trim() !== '')
+      ? String(b.total_area_bkd_en).trim()
+      : ((!hasNewSqm && existing.total_area_bkd_en) || (autoBkd ? `${autoBkd.en} Bigha` : ''));
+
+    run(
+      `INSERT INTO project_profile (
+        id, project_name_ne, project_name_en, phase_ne, phase_en,
+        province_ne, province_en, district_ne, district_en,
+        municipality_ne, municipality_en, ward_no, location_ne, location_en,
+        legal_basis_ne, legal_basis_en, gazette_date_bs, gazette_date_ad, gazette_ref,
+        total_area_sqm, total_area_rapd_ne, total_area_rapd_en, total_area_bkd_ne, total_area_bkd_en,
+        original_parcels, developed_plots, beneficiary_families, sales_plots_count, avg_deduction_pct,
+        total_cost_npr, municipal_seed_pct, tdf_loan_pct, federal_grant_npr,
+        project_status_ne, project_status_en,
+        boundary_east_ne, boundary_east_en, boundary_west_ne, boundary_west_en,
+        boundary_north_ne, boundary_north_en, boundary_south_ne, boundary_south_en,
+        gps_lat, gps_lng, google_maps_url, updated_at
+      ) VALUES (
+        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now')
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        project_name_ne = excluded.project_name_ne,
+        project_name_en = excluded.project_name_en,
+        phase_ne = excluded.phase_ne,
+        phase_en = excluded.phase_en,
+        province_ne = excluded.province_ne,
+        province_en = excluded.province_en,
+        district_ne = excluded.district_ne,
+        district_en = excluded.district_en,
+        municipality_ne = excluded.municipality_ne,
+        municipality_en = excluded.municipality_en,
+        ward_no = excluded.ward_no,
+        location_ne = excluded.location_ne,
+        location_en = excluded.location_en,
+        legal_basis_ne = excluded.legal_basis_ne,
+        legal_basis_en = excluded.legal_basis_en,
+        gazette_date_bs = excluded.gazette_date_bs,
+        gazette_date_ad = excluded.gazette_date_ad,
+        gazette_ref = excluded.gazette_ref,
+        total_area_sqm = excluded.total_area_sqm,
+        total_area_rapd_ne = excluded.total_area_rapd_ne,
+        total_area_rapd_en = excluded.total_area_rapd_en,
+        total_area_bkd_ne = excluded.total_area_bkd_ne,
+        total_area_bkd_en = excluded.total_area_bkd_en,
+        original_parcels = excluded.original_parcels,
+        developed_plots = excluded.developed_plots,
+        beneficiary_families = excluded.beneficiary_families,
+        sales_plots_count = excluded.sales_plots_count,
+        avg_deduction_pct = excluded.avg_deduction_pct,
+        total_cost_npr = excluded.total_cost_npr,
+        municipal_seed_pct = excluded.municipal_seed_pct,
+        tdf_loan_pct = excluded.tdf_loan_pct,
+        federal_grant_npr = excluded.federal_grant_npr,
+        project_status_ne = excluded.project_status_ne,
+        project_status_en = excluded.project_status_en,
+        boundary_east_ne = excluded.boundary_east_ne,
+        boundary_east_en = excluded.boundary_east_en,
+        boundary_west_ne = excluded.boundary_west_ne,
+        boundary_west_en = excluded.boundary_west_en,
+        boundary_north_ne = excluded.boundary_north_ne,
+        boundary_north_en = excluded.boundary_north_en,
+        boundary_south_ne = excluded.boundary_south_ne,
+        boundary_south_en = excluded.boundary_south_en,
+        gps_lat = excluded.gps_lat,
+        gps_lng = excluded.gps_lng,
+        google_maps_url = excluded.google_maps_url,
+        updated_at = datetime('now')`,
+      [
+        pickStr('project_name_ne'), pickStr('project_name_en'), pickStr('phase_ne'), pickStr('phase_en'),
+        pickStr('province_ne'), pickStr('province_en'), pickStr('district_ne'), pickStr('district_en'),
+        pickStr('municipality_ne'), pickStr('municipality_en'), pickStr('ward_no'), pickStr('location_ne'), pickStr('location_en'),
+        pickStr('legal_basis_ne'), pickStr('legal_basis_en'), pickStr('gazette_date_bs'), pickStr('gazette_date_ad'), pickStr('gazette_ref'),
+        totalAreaSqm, rapdNe, rapdEn, bkdNe, bkdEn,
+        Math.round(pickNum('original_parcels')), Math.round(pickNum('developed_plots')),
+        Math.round(pickNum('beneficiary_families')), Math.round(pickNum('sales_plots_count')), pickNum('avg_deduction_pct'),
+        pickNum('total_cost_npr'), pickNum('municipal_seed_pct'), pickNum('tdf_loan_pct'), pickNum('federal_grant_npr'),
+        pickStr('project_status_ne'), pickStr('project_status_en'),
+        pickStr('boundary_east_ne'), pickStr('boundary_east_en'), pickStr('boundary_west_ne'), pickStr('boundary_west_en'),
+        pickStr('boundary_north_ne'), pickStr('boundary_north_en'), pickStr('boundary_south_ne'), pickStr('boundary_south_en'),
+        pickNum('gps_lat'), pickNum('gps_lng'), pickStr('google_maps_url')
+      ]
+    );
+    res.json({ ok: true, profile: get('SELECT * FROM project_profile WHERE id = 1') });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update project profile' });
+  }
+});
+
+// ======================== DISPLAY SETTINGS (ADMIN ONLY) ========================
+router.get('/display-settings', requireAdmin, (req, res) => {
+  try {
+    res.json({ ok: true, displayConfig: getDisplayConfig() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load display settings' });
+  }
+});
+
+router.put('/display-settings', requireAdmin, (req, res) => {
+  try {
+    const b = req.body || {};
+    const current = getDisplayConfig();
+    const patch = (b.displayConfig && typeof b.displayConfig === 'object')
+      ? b.displayConfig
+      : ((b.config && typeof b.config === 'object') ? b.config : b);
+    const merged = mergeDisplayConfig({ ...current, ...patch });
+    const json = JSON.stringify(merged);
+    run(
+      `INSERT INTO site_settings (key, value_ne, value_en, updated_at)
+       VALUES ('display_config', ?, ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value_ne = excluded.value_ne, value_en = excluded.value_en, updated_at = datetime('now')`,
+      [json, json]
+    );
+    res.json({ ok: true, displayConfig: merged });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update display settings' });
+  }
+});
+
+// ======================== LAND PARCELS (कित्ता / LONG SHEET) ========================
+router.get('/parcels', (req, res) => {
+  try {
+    const { q, status, land_type, ward } = req.query;
+    let sql = 'SELECT * FROM land_parcels WHERE 1=1';
+    const params = [];
+
+    if (status && status !== 'all') {
+      sql += ' AND lalpurja_status = ?';
+      params.push(String(status).trim());
+    }
+    if (land_type && land_type !== 'all') {
+      sql += ' AND land_type = ?';
+      params.push(String(land_type).trim());
+    }
+    if (ward && ward !== 'all') {
+      sql += ' AND sabik_ward = ?';
+      params.push(NepalArea.toAsciiDigits(String(ward)).trim());
+    }
+    if (q && String(q).trim()) {
+      const qRaw = String(q).trim();
+      const qAscii = NepalArea.toAsciiDigits(qRaw);
+      const likeRaw = `%${qRaw}%`;
+      const likeAscii = `%${qAscii}%`;
+      sql += ` AND (
+        sabik_kitta_no LIKE ? OR new_kitta_no LIKE ? OR map_sheet_no LIKE ?
+        OR new_plot_no LIKE ? OR lalpurja_no LIKE ?
+        OR owner_name_ne LIKE ? OR owner_name_en LIKE ? OR phone LIKE ?
+      )`;
+      params.push(likeAscii, likeAscii, likeAscii, likeAscii, likeRaw, likeRaw, likeRaw, likeRaw);
+    }
+
+    sql += ' ORDER BY sabik_ward ASC, sabik_kitta_no ASC, id ASC';
+    res.json({ ok: true, parcels: all(sql, params) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load land parcels' });
+  }
+});
+
+router.post('/parcels/bulk', (req, res) => {
+  try {
+    const b = req.body || {};
+    const rows = Array.isArray(b) ? b : (Array.isArray(b.parcels) ? b.parcels : null);
+    if (!rows || !rows.length) {
+      return res.status(400).json({ ok: false, error: 'Provide a non-empty parcels array' });
+    }
+    const db = getDb();
+    let inserted = 0;
+    let updated = 0;
+    const errors = [];
+
+    const findById = db.prepare('SELECT * FROM land_parcels WHERE id = ?');
+    const findByKitta = db.prepare('SELECT * FROM land_parcels WHERE sabik_ward = ? AND sabik_kitta_no = ?');
+    const insertStmt = db.prepare(`
+      INSERT INTO land_parcels (
+        sabik_ward, sabik_kitta_no, map_sheet_no, owner_name_ne, owner_name_en, phone,
+        land_type, original_area_sqm, original_area_rapd, original_area_bkd,
+        deduction_pct, returned_area_sqm, returned_area_rapd, returned_area_bkd,
+        new_block_no, new_plot_no, new_kitta_no, road_width_m,
+        lalpurja_status, lalpurja_no, remarks_ne, remarks_en, is_public_visible
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const updateStmt = db.prepare(`
+      UPDATE land_parcels SET
+        sabik_ward = ?, sabik_kitta_no = ?, map_sheet_no = ?, owner_name_ne = ?, owner_name_en = ?, phone = ?,
+        land_type = ?, original_area_sqm = ?, original_area_rapd = ?, original_area_bkd = ?,
+        deduction_pct = ?, returned_area_sqm = ?, returned_area_rapd = ?, returned_area_bkd = ?,
+        new_block_no = ?, new_plot_no = ?, new_kitta_no = ?, road_width_m = ?,
+        lalpurja_status = ?, lalpurja_no = ?, remarks_ne = ?, remarks_en = ?, is_public_visible = ?,
+        updated_at = datetime('now')
+      WHERE id = ?
+    `);
+
+    const upsert = b.upsert !== false;
+
+    db.exec('BEGIN;');
+    try {
+      rows.forEach((raw, idx) => {
+        if (!raw || typeof raw !== 'object') {
+          errors.push({ index: idx, error: 'Invalid row object' });
+          return;
+        }
+        const kitta = NepalArea.toAsciiDigits(String(raw.sabik_kitta_no || '')).trim();
+        const ownerNe = String(raw.owner_name_ne || raw.owner_name_en || '').trim();
+        if (!kitta || !ownerNe) {
+          errors.push({ index: idx, error: 'sabik_kitta_no and owner_name_ne (or owner_name_en) are required' });
+          return;
+        }
+        const ward = NepalArea.toAsciiDigits(String(raw.sabik_ward || '10')).trim() || '10';
+        let existing = null;
+        if (upsert) {
+          existing = raw.id ? findById.get(Number(raw.id)) : findByKitta.get(ward, kitta);
+        }
+        const p = normalizeParcelData({ ...raw, sabik_ward: ward, sabik_kitta_no: kitta, owner_name_ne: ownerNe }, existing);
+        if (existing) {
+          updateStmt.run(
+            p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+            p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+            p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+            p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+            p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible,
+            existing.id
+          );
+          updated += 1;
+        } else {
+          insertStmt.run(
+            p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+            p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+            p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+            p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+            p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible
+          );
+          inserted += 1;
+        }
+      });
+      db.exec('COMMIT;');
+    } catch (txErr) {
+      try { db.exec('ROLLBACK;'); } catch (_) {}
+      throw txErr;
+    }
+
+    res.status(201).json({ ok: true, inserted, updated, total: inserted + updated, errors });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Bulk parcel import failed' });
+  }
+});
+
+router.post('/parcels', (req, res) => {
+  try {
+    const b = req.body || {};
+    const kitta = NepalArea.toAsciiDigits(String(b.sabik_kitta_no || '')).trim();
+    const ownerNe = String(b.owner_name_ne || b.owner_name_en || '').trim();
+    if (!kitta || !ownerNe) {
+      return res.status(400).json({ ok: false, error: 'sabik_kitta_no and owner_name_ne (or owner_name_en) are required' });
+    }
+    const p = normalizeParcelData({ ...b, sabik_kitta_no: kitta, owner_name_ne: ownerNe }, null);
+    const resDb = run(
+      `INSERT INTO land_parcels (
+        sabik_ward, sabik_kitta_no, map_sheet_no, owner_name_ne, owner_name_en, phone,
+        land_type, original_area_sqm, original_area_rapd, original_area_bkd,
+        deduction_pct, returned_area_sqm, returned_area_rapd, returned_area_bkd,
+        new_block_no, new_plot_no, new_kitta_no, road_width_m,
+        lalpurja_status, lalpurja_no, remarks_ne, remarks_en, is_public_visible
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+        p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+        p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+        p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+        p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible
+      ]
+    );
+    res.status(201).json({ ok: true, parcel: get('SELECT * FROM land_parcels WHERE id = ?', [Number(resDb.lastInsertRowid)]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create parcel' });
+  }
+});
+
+router.put('/parcels/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = get('SELECT * FROM land_parcels WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Parcel not found' });
+    const p = normalizeParcelData(req.body || {}, existing);
+    run(
+      `UPDATE land_parcels SET
+        sabik_ward = ?, sabik_kitta_no = ?, map_sheet_no = ?, owner_name_ne = ?, owner_name_en = ?, phone = ?,
+        land_type = ?, original_area_sqm = ?, original_area_rapd = ?, original_area_bkd = ?,
+        deduction_pct = ?, returned_area_sqm = ?, returned_area_rapd = ?, returned_area_bkd = ?,
+        new_block_no = ?, new_plot_no = ?, new_kitta_no = ?, road_width_m = ?,
+        lalpurja_status = ?, lalpurja_no = ?, remarks_ne = ?, remarks_en = ?, is_public_visible = ?,
+        updated_at = datetime('now')
+       WHERE id = ?`,
+      [
+        p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+        p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+        p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+        p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+        p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible,
+        id
+      ]
+    );
+    res.json({ ok: true, parcel: get('SELECT * FROM land_parcels WHERE id = ?', [id]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update parcel' });
+  }
+});
+
+router.delete('/parcels/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM land_parcels WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Parcel not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete parcel' });
+  }
+});
+
+// ======================== FINANCIAL RECORDS ========================
+router.get('/financials', (req, res) => {
+  try {
+    const financials = all('SELECT * FROM financial_records ORDER BY sort_order ASC, id ASC');
+    res.json({ ok: true, financials });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load financial records' });
+  }
+});
+
+router.post('/financials', (req, res) => {
+  try {
+    const b = req.body || {};
+    const titleNe = String(b.title_ne || b.title_en || '').trim();
+    const titleEn = String(b.title_en || b.title_ne || '').trim();
+    if (!titleNe && !titleEn) {
+      return res.status(400).json({ ok: false, error: 'title_ne or title_en is required' });
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM financial_records');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO financial_records (
+        record_type, title_ne, title_en, fiscal_year_bs, category_ne, category_en,
+        planned_amount_npr, actual_amount_npr, percentage, status_ne, status_en,
+        remarks_ne, remarks_en, is_visible, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        sanitizeCategory(b.record_type, 'funding_source'),
+        titleNe, titleEn,
+        String(b.fiscal_year_bs || '').trim(),
+        String(b.category_ne || '').trim(), String(b.category_en || '').trim(),
+        Number(b.planned_amount_npr || 0), Number(b.actual_amount_npr || 0),
+        Number(b.percentage || 0),
+        String(b.status_ne || '').trim(), String(b.status_en || '').trim(),
+        String(b.remarks_ne || '').trim(), String(b.remarks_en || '').trim(),
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
+        sortOrder
+      ]
+    );
+    const created = get('SELECT * FROM financial_records WHERE id = ?', [Number(resDb.lastInsertRowid)]);
+    res.status(201).json({ ok: true, record: created, financial: created });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create financial record' });
+  }
+});
+
+router.put('/financials/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = get('SELECT * FROM financial_records WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Financial record not found' });
+    const b = req.body || {};
+    run(
+      `UPDATE financial_records SET
+        record_type = ?, title_ne = ?, title_en = ?, fiscal_year_bs = ?,
+        category_ne = ?, category_en = ?, planned_amount_npr = ?, actual_amount_npr = ?,
+        percentage = ?, status_ne = ?, status_en = ?, remarks_ne = ?, remarks_en = ?,
+        is_visible = ?, sort_order = ?
+       WHERE id = ?`,
+      [
+        b.record_type !== undefined ? sanitizeCategory(b.record_type, existing.record_type) : existing.record_type,
+        b.title_ne !== undefined ? b.title_ne : existing.title_ne,
+        b.title_en !== undefined ? b.title_en : existing.title_en,
+        b.fiscal_year_bs !== undefined ? b.fiscal_year_bs : existing.fiscal_year_bs,
+        b.category_ne !== undefined ? b.category_ne : existing.category_ne,
+        b.category_en !== undefined ? b.category_en : existing.category_en,
+        b.planned_amount_npr !== undefined ? Number(b.planned_amount_npr || 0) : existing.planned_amount_npr,
+        b.actual_amount_npr !== undefined ? Number(b.actual_amount_npr || 0) : existing.actual_amount_npr,
+        b.percentage !== undefined ? Number(b.percentage || 0) : existing.percentage,
+        b.status_ne !== undefined ? b.status_ne : existing.status_ne,
+        b.status_en !== undefined ? b.status_en : existing.status_en,
+        b.remarks_ne !== undefined ? b.remarks_ne : existing.remarks_ne,
+        b.remarks_en !== undefined ? b.remarks_en : existing.remarks_en,
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, existing.is_visible) : existing.is_visible,
+        b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
+        id
+      ]
+    );
+    const updated = get('SELECT * FROM financial_records WHERE id = ?', [id]);
+    res.json({ ok: true, record: updated, financial: updated });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update financial record' });
+  }
+});
+
+router.delete('/financials/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM financial_records WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Financial record not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete financial record' });
+  }
+});
+
+// ======================== CONTRIBUTION RULES ========================
+router.get('/contribution-rules', (req, res) => {
+  try {
+    const rules = all('SELECT * FROM contribution_rules ORDER BY sort_order ASC, id ASC');
+    res.json({ ok: true, rules });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load contribution rules' });
+  }
+});
+
+router.post('/contribution-rules', (req, res) => {
+  try {
+    const b = req.body || {};
+    const nameNe = String(b.rule_name_ne || b.rule_name_en || '').trim();
+    const nameEn = String(b.rule_name_en || b.rule_name_ne || '').trim();
+    if (!nameNe && !nameEn) {
+      return res.status(400).json({ ok: false, error: 'rule_name_ne or rule_name_en is required' });
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM contribution_rules');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO contribution_rules (
+        rule_name_ne, rule_name_en, road_width_m, plot_size_range_ne, plot_size_range_en,
+        deduction_pct, description_ne, description_en, is_visible, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        nameNe, nameEn,
+        String(b.road_width_m || '').trim(),
+        String(b.plot_size_range_ne || '').trim(), String(b.plot_size_range_en || '').trim(),
+        Number(b.deduction_pct || 0),
+        String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
+        sortOrder
+      ]
+    );
+    res.status(201).json({ ok: true, rule: get('SELECT * FROM contribution_rules WHERE id = ?', [Number(resDb.lastInsertRowid)]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create contribution rule' });
+  }
+});
+
+router.put('/contribution-rules/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = get('SELECT * FROM contribution_rules WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Contribution rule not found' });
+    const b = req.body || {};
+    run(
+      `UPDATE contribution_rules SET
+        rule_name_ne = ?, rule_name_en = ?, road_width_m = ?,
+        plot_size_range_ne = ?, plot_size_range_en = ?, deduction_pct = ?,
+        description_ne = ?, description_en = ?, is_visible = ?, sort_order = ?
+       WHERE id = ?`,
+      [
+        b.rule_name_ne !== undefined ? b.rule_name_ne : existing.rule_name_ne,
+        b.rule_name_en !== undefined ? b.rule_name_en : existing.rule_name_en,
+        b.road_width_m !== undefined ? b.road_width_m : existing.road_width_m,
+        b.plot_size_range_ne !== undefined ? b.plot_size_range_ne : existing.plot_size_range_ne,
+        b.plot_size_range_en !== undefined ? b.plot_size_range_en : existing.plot_size_range_en,
+        b.deduction_pct !== undefined ? Number(b.deduction_pct || 0) : existing.deduction_pct,
+        b.description_ne !== undefined ? b.description_ne : existing.description_ne,
+        b.description_en !== undefined ? b.description_en : existing.description_en,
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, existing.is_visible) : existing.is_visible,
+        b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
+        id
+      ]
+    );
+    res.json({ ok: true, rule: get('SELECT * FROM contribution_rules WHERE id = ?', [id]) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update contribution rule' });
+  }
+});
+
+router.delete('/contribution-rules/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM contribution_rules WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Contribution rule not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete contribution rule' });
+  }
+});
+
+// ======================== CUSTOM SECTIONS & ENTRIES ========================
+function formatCustomSection(s, entriesBySection) {
+  return {
+    ...s,
+    columns: safeJsonParse(s.columns_json, []),
+    entries: (entriesBySection[s.id] || []).map((e) => ({
+      ...e,
+      data: safeJsonParse(e.data_json, {})
+    }))
+  };
+}
+
+router.get('/custom-sections', (req, res) => {
+  try {
+    const sections = all('SELECT * FROM custom_sections ORDER BY sort_order ASC, id ASC');
+    const entries = all('SELECT * FROM custom_entries ORDER BY sort_order ASC, id ASC');
+    const byId = {};
+    for (const e of entries) {
+      if (!byId[e.section_id]) byId[e.section_id] = [];
+      byId[e.section_id].push(e);
+    }
+    res.json({ ok: true, sections: sections.map((s) => formatCustomSection(s, byId)) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load custom sections' });
+  }
+});
+
+router.post('/custom-sections', (req, res) => {
+  try {
+    const b = req.body || {};
+    const titleNe = String(b.title_ne || b.title_en || '').trim();
+    const titleEn = String(b.title_en || b.title_ne || '').trim();
+    if (!titleNe && !titleEn) {
+      return res.status(400).json({ ok: false, error: 'title_ne or title_en is required' });
+    }
+    let slug = toSlug(b.slug || titleEn || titleNe, 'section');
+    if (get('SELECT id FROM custom_sections WHERE slug = ?', [slug])) {
+      slug = `${slug}-${Date.now()}`;
+    }
+    let columnsJson = '[]';
+    if (Array.isArray(b.columns)) {
+      columnsJson = JSON.stringify(b.columns);
+    } else if (typeof b.columns_json === 'string') {
+      columnsJson = JSON.stringify(safeJsonParse(b.columns_json, []));
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM custom_sections');
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+
+    const resDb = run(
+      `INSERT INTO custom_sections (
+        slug, title_ne, title_en, description_ne, description_en,
+        target_page, display_style, columns_json, is_visible, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        slug, titleNe, titleEn,
+        String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
+        sanitizeCategory(b.target_page, 'about'),
+        sanitizeCategory(b.display_style, 'table'),
+        columnsJson,
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
+        sortOrder
+      ]
+    );
+    const section = get('SELECT * FROM custom_sections WHERE id = ?', [Number(resDb.lastInsertRowid)]);
+    res.status(201).json({ ok: true, section: formatCustomSection(section, {}) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create custom section' });
+  }
+});
+
+router.put('/custom-sections/:id', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = get('SELECT * FROM custom_sections WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Custom section not found' });
+    const b = req.body || {};
+    let slug = existing.slug;
+    if (b.slug !== undefined && String(b.slug).trim() !== '') {
+      const nextSlug = toSlug(b.slug, 'section');
+      if (nextSlug !== existing.slug && get('SELECT id FROM custom_sections WHERE slug = ? AND id != ?', [nextSlug, id])) {
+        return res.status(409).json({ ok: false, error: 'Slug already in use' });
+      }
+      slug = nextSlug;
+    }
+    let columnsJson = existing.columns_json;
+    if (Array.isArray(b.columns)) {
+      columnsJson = JSON.stringify(b.columns);
+    } else if (b.columns_json !== undefined) {
+      columnsJson = typeof b.columns_json === 'string'
+        ? JSON.stringify(safeJsonParse(b.columns_json, []))
+        : JSON.stringify(b.columns_json || []);
+    }
+
+    run(
+      `UPDATE custom_sections SET
+        slug = ?, title_ne = ?, title_en = ?, description_ne = ?, description_en = ?,
+        target_page = ?, display_style = ?, columns_json = ?, is_visible = ?, sort_order = ?
+       WHERE id = ?`,
+      [
+        slug,
+        b.title_ne !== undefined ? b.title_ne : existing.title_ne,
+        b.title_en !== undefined ? b.title_en : existing.title_en,
+        b.description_ne !== undefined ? b.description_ne : existing.description_ne,
+        b.description_en !== undefined ? b.description_en : existing.description_en,
+        b.target_page !== undefined ? sanitizeCategory(b.target_page, existing.target_page) : existing.target_page,
+        b.display_style !== undefined ? sanitizeCategory(b.display_style, existing.display_style) : existing.display_style,
+        columnsJson,
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, existing.is_visible) : existing.is_visible,
+        b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
+        id
+      ]
+    );
+    const updated = get('SELECT * FROM custom_sections WHERE id = ?', [id]);
+    const entries = all('SELECT * FROM custom_entries WHERE section_id = ? ORDER BY sort_order ASC, id ASC', [id]);
+    res.json({ ok: true, section: formatCustomSection(updated, { [id]: entries }) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update custom section' });
+  }
+});
+
+router.delete('/custom-sections/:id', (req, res) => {
+  try {
+    const result = run('DELETE FROM custom_sections WHERE id = ?', [Number(req.params.id)]);
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Custom section not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete custom section' });
+  }
+});
+
+router.post('/custom-sections/:id/entries', (req, res) => {
+  try {
+    const sectionId = Number(req.params.id);
+    const section = get('SELECT id FROM custom_sections WHERE id = ?', [sectionId]);
+    if (!section) return res.status(404).json({ ok: false, error: 'Custom section not found' });
+    const b = req.body || {};
+    let dataJson = '{}';
+    if (b.data && typeof b.data === 'object') {
+      dataJson = JSON.stringify(b.data);
+    } else if (typeof b.data_json === 'string') {
+      dataJson = JSON.stringify(safeJsonParse(b.data_json, {}));
+    }
+    const maxRow = get('SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM custom_entries WHERE section_id = ?', [sectionId]);
+    const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+    const resDb = run(
+      `INSERT INTO custom_entries (section_id, data_json, is_visible, sort_order) VALUES (?, ?, ?, ?)`,
+      [sectionId, dataJson, b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1, sortOrder]
+    );
+    const entry = get('SELECT * FROM custom_entries WHERE id = ?', [Number(resDb.lastInsertRowid)]);
+    res.status(201).json({ ok: true, entry: { ...entry, data: safeJsonParse(entry.data_json, {}) } });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to create custom entry' });
+  }
+});
+
+router.put('/custom-sections/:id/entries/:entryId', (req, res) => {
+  try {
+    const sectionId = Number(req.params.id);
+    const entryId = Number(req.params.entryId);
+    const existing = get('SELECT * FROM custom_entries WHERE id = ? AND section_id = ?', [entryId, sectionId]);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Custom entry not found' });
+    const b = req.body || {};
+    let dataJson = existing.data_json;
+    if (b.data && typeof b.data === 'object') {
+      dataJson = JSON.stringify(b.data);
+    } else if (b.data_json !== undefined) {
+      dataJson = typeof b.data_json === 'string'
+        ? JSON.stringify(safeJsonParse(b.data_json, {}))
+        : JSON.stringify(b.data_json || {});
+    }
+    run(
+      `UPDATE custom_entries SET data_json = ?, is_visible = ?, sort_order = ? WHERE id = ? AND section_id = ?`,
+      [
+        dataJson,
+        b.is_visible !== undefined ? toBoolInt(b.is_visible, existing.is_visible) : existing.is_visible,
+        b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
+        entryId, sectionId
+      ]
+    );
+    const entry = get('SELECT * FROM custom_entries WHERE id = ?', [entryId]);
+    res.json({ ok: true, entry: { ...entry, data: safeJsonParse(entry.data_json, {}) } });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to update custom entry' });
+  }
+});
+
+router.delete('/custom-sections/:id/entries/:entryId', (req, res) => {
+  try {
+    const result = run(
+      'DELETE FROM custom_entries WHERE id = ? AND section_id = ?',
+      [Number(req.params.entryId), Number(req.params.id)]
+    );
+    if (!result.changes) return res.status(404).json({ ok: false, error: 'Custom entry not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to delete custom entry' });
+  }
+});
+
+// ======================== SETTINGS (ADMIN ONLY) ========================
+router.get('/settings', requireAdmin, (req, res) => {
   try {
     const rows = all('SELECT key, value_ne, value_en, updated_at FROM site_settings ORDER BY key ASC');
     const settings = {};
@@ -1043,7 +2117,7 @@ router.get('/settings', (req, res) => {
   }
 });
 
-router.put('/settings', (req, res) => {
+router.put('/settings', requireAdmin, (req, res) => {
   try {
     const b = req.body || {};
     const upsert = (key, valNe, valEn) => {

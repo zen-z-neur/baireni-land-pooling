@@ -44,6 +44,243 @@ function makeCookie(token, maxAgeSec, isHttps) {
 }
 
 const VALID_USER_CATEGORIES = ['landowner', 'janapratinidhi', 'sthaniya', 'technical', 'other'];
+const VALID_ROLES = ['admin', 'officer', 'user'];
+
+// Nepal Official Survey Department area conversion constants & helpers
+const SQM_PER_ROPANI = 508.737047;
+const SQM_PER_BIGHA = 6772.631616;
+const SQM_PER_DAM = SQM_PER_ROPANI / 256;
+const SQM_PER_DHUR = SQM_PER_BIGHA / 400;
+const NEPALI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+const ASCII_DIGITS_MAP = {
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
+};
+
+function toNepaliDigits(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).replace(/[0-9]/g, (d) => NEPALI_DIGITS[Number(d)]);
+}
+
+function toAsciiDigits(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).replace(/[०-९]/g, (ch) => ASCII_DIGITS_MAP[ch] || ch);
+}
+
+function parseSqm(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  }
+  if (val === null || val === undefined) return 0;
+  const normalized = toAsciiDigits(String(val))
+    .replace(/,/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!normalized) return 0;
+  const parsed = parseFloat(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function stripTrailingZeros(num) {
+  const rounded = Math.round(num * 100) / 100;
+  if (Math.abs(rounded - Math.round(rounded)) < 1e-9) {
+    return String(Math.round(rounded));
+  }
+  return String(rounded);
+}
+
+function sqmToRapd(sqm) {
+  const n = parseSqm(sqm);
+  const totalDam = Math.round(n / SQM_PER_DAM);
+  const r = Math.floor(totalDam / 256);
+  const remAfterR = totalDam - r * 256;
+  const a = Math.floor(remAfterR / 16);
+  const remAfterA = remAfterR - a * 16;
+  const p = Math.floor(remAfterA / 4);
+  const d = remAfterA - p * 4;
+  const en = `${r}-${a}-${p}-${d}`;
+  return { r, a, p, d, en, ne: toNepaliDigits(en) };
+}
+
+function sqmToBkd(sqm) {
+  const n = parseSqm(sqm);
+  const totalDhur = Math.round((n / SQM_PER_DHUR) * 100) / 100;
+  let b = Math.floor(totalDhur / 400);
+  const remAfterB = totalDhur - b * 400;
+  let k = Math.floor(remAfterB / 20);
+  let d = Math.round((remAfterB - k * 20) * 100) / 100;
+  if (d >= 20) {
+    d = 0;
+    k += 1;
+  }
+  if (k >= 20) {
+    k = 0;
+    b += 1;
+  }
+  const en = `${b}-${k}-${stripTrailingZeros(d)}`;
+  return { b, k, d, en, ne: toNepaliDigits(en) };
+}
+
+const NepalArea = {
+  SQM_PER_ROPANI,
+  SQM_PER_BIGHA,
+  toNepaliDigits,
+  toAsciiDigits,
+  parseSqm,
+  sqmToRapd,
+  sqmToBkd
+};
+
+const DEFAULT_DISPLAY_CONFIG = {
+  show_area_sqm: true,
+  show_area_rapd: true,
+  show_area_bkd: false,
+  lu_show_percentage: true,
+  lu_show_sqm: true,
+  lu_show_rapd: true,
+  lu_show_bkd: false,
+  lu_show_description: true,
+  lu_show_plot_count: false,
+  show_project_profile: true,
+  show_financial_summary: true,
+  show_contribution_rules: true,
+  show_parcel_lookup: true,
+  parcel_show_owner_name: true,
+  parcel_show_sabik_kitta: true,
+  parcel_show_new_plot: true,
+  parcel_show_deduction_pct: true,
+  parcel_show_lalpurja_status: true,
+  parcel_show_area_sqm: true,
+  parcel_show_area_rapd: true,
+  parcel_show_area_bkd: false,
+  show_mit_highlight: true,
+  show_before_after: true,
+  show_way_forward: true,
+  show_legal_framework: true
+};
+
+function mergeDisplayConfig(raw) {
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      parsed = {};
+    }
+  }
+  const merged = { ...DEFAULT_DISPLAY_CONFIG };
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    for (const key of Object.keys(DEFAULT_DISPLAY_CONFIG)) {
+      if (parsed[key] !== undefined) {
+        const v = parsed[key];
+        merged[key] = v === true || v === 1 || v === '1' || v === 'true';
+      }
+    }
+  }
+  return merged;
+}
+
+function sanitizeCategory(val, fallback) {
+  const clean = String(val || '').trim().replace(/[<>'"]/g, '').slice(0, 60);
+  return clean || fallback;
+}
+
+function safeJsonParse(str, fallback) {
+  try {
+    const val = JSON.parse(str);
+    return val !== null && val !== undefined ? val : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function toBoolInt(val, fallback = 0) {
+  if (val === undefined || val === null || val === '') return fallback;
+  return (val === true || val === 1 || val === '1' || val === 'true') ? 1 : 0;
+}
+
+function toSlug(val, prefix) {
+  const cleaned = String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return cleaned || `${prefix}-${Date.now()}`;
+}
+
+function normalizeParcelData(b, existing) {
+  const base = existing || {};
+  const hasNewOrigSqm = b.original_area_sqm !== undefined && b.original_area_sqm !== '';
+  const origSqm = hasNewOrigSqm ? NepalArea.parseSqm(b.original_area_sqm) : NepalArea.parseSqm(base.original_area_sqm || 0);
+  const dedPct = b.deduction_pct !== undefined && b.deduction_pct !== '' ? Number(b.deduction_pct) : Number(base.deduction_pct || 0);
+  const safeDedPct = Number.isFinite(dedPct) ? Math.max(0, Math.min(100, dedPct)) : 0;
+
+  const origRapd = (b.original_area_rapd !== undefined && String(b.original_area_rapd).trim() !== '')
+    ? String(b.original_area_rapd).trim()
+    : (!hasNewOrigSqm && base.original_area_rapd ? base.original_area_rapd : (origSqm > 0 ? NepalArea.sqmToRapd(origSqm).en : ''));
+  const origBkd = (b.original_area_bkd !== undefined && String(b.original_area_bkd).trim() !== '')
+    ? String(b.original_area_bkd).trim()
+    : (!hasNewOrigSqm && base.original_area_bkd ? base.original_area_bkd : (origSqm > 0 ? NepalArea.sqmToBkd(origSqm).en : ''));
+
+  const hasNewRetSqm = b.returned_area_sqm !== undefined && b.returned_area_sqm !== '';
+  let retSqm;
+  if (hasNewRetSqm) {
+    retSqm = NepalArea.parseSqm(b.returned_area_sqm);
+  } else if (hasNewOrigSqm || b.deduction_pct !== undefined || !existing) {
+    retSqm = Math.round(origSqm * (1 - safeDedPct / 100) * 100) / 100;
+  } else {
+    retSqm = NepalArea.parseSqm(base.returned_area_sqm || 0);
+  }
+
+  const retRapd = (b.returned_area_rapd !== undefined && String(b.returned_area_rapd).trim() !== '')
+    ? String(b.returned_area_rapd).trim()
+    : (!hasNewRetSqm && !hasNewOrigSqm && b.deduction_pct === undefined && base.returned_area_rapd
+      ? base.returned_area_rapd
+      : (retSqm > 0 ? NepalArea.sqmToRapd(retSqm).en : ''));
+  const retBkd = (b.returned_area_bkd !== undefined && String(b.returned_area_bkd).trim() !== '')
+    ? String(b.returned_area_bkd).trim()
+    : (!hasNewRetSqm && !hasNewOrigSqm && b.deduction_pct === undefined && base.returned_area_bkd
+      ? base.returned_area_bkd
+      : (retSqm > 0 ? NepalArea.sqmToBkd(retSqm).en : ''));
+
+  return {
+    sabik_ward: b.sabik_ward !== undefined ? NepalArea.toAsciiDigits(String(b.sabik_ward).trim()) : (base.sabik_ward || '10'),
+    sabik_kitta_no: b.sabik_kitta_no !== undefined ? NepalArea.toAsciiDigits(String(b.sabik_kitta_no).trim()) : (base.sabik_kitta_no || ''),
+    map_sheet_no: b.map_sheet_no !== undefined ? NepalArea.toAsciiDigits(String(b.map_sheet_no).trim()) : (base.map_sheet_no || ''),
+    owner_name_ne: b.owner_name_ne !== undefined ? String(b.owner_name_ne).trim() : (base.owner_name_ne || ''),
+    owner_name_en: b.owner_name_en !== undefined ? String(b.owner_name_en).trim() : (base.owner_name_en || ''),
+    phone: b.phone !== undefined ? String(b.phone).trim() : (base.phone || ''),
+    land_type: b.land_type !== undefined ? sanitizeCategory(b.land_type, 'raikar') : (base.land_type || 'raikar'),
+    original_area_sqm: origSqm,
+    original_area_rapd: origRapd,
+    original_area_bkd: origBkd,
+    deduction_pct: safeDedPct,
+    returned_area_sqm: retSqm,
+    returned_area_rapd: retRapd,
+    returned_area_bkd: retBkd,
+    new_block_no: b.new_block_no !== undefined ? String(b.new_block_no).trim() : (base.new_block_no || ''),
+    new_plot_no: b.new_plot_no !== undefined ? NepalArea.toAsciiDigits(String(b.new_plot_no).trim()) : (base.new_plot_no || ''),
+    new_kitta_no: b.new_kitta_no !== undefined ? NepalArea.toAsciiDigits(String(b.new_kitta_no).trim()) : (base.new_kitta_no || ''),
+    road_width_m: b.road_width_m !== undefined && b.road_width_m !== '' ? (Number(b.road_width_m) || 0) : Number(base.road_width_m || 0),
+    lalpurja_status: b.lalpurja_status !== undefined ? sanitizeCategory(b.lalpurja_status, 'pending') : (base.lalpurja_status || 'pending'),
+    lalpurja_no: b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (base.lalpurja_no || ''),
+    remarks_ne: b.remarks_ne !== undefined ? String(b.remarks_ne).trim() : (base.remarks_ne || ''),
+    remarks_en: b.remarks_en !== undefined ? String(b.remarks_en).trim() : (base.remarks_en || ''),
+    is_public_visible: b.is_public_visible !== undefined ? toBoolInt(b.is_public_visible, 1) : (existing ? existing.is_public_visible : 1)
+  };
+}
+
+function formatCustomSection(s, entriesBySection) {
+  return {
+    ...s,
+    columns: safeJsonParse(s.columns_json, []),
+    entries: (entriesBySection[s.id] || []).map((e) => ({
+      ...e,
+      data: safeJsonParse(e.data_json, {})
+    }))
+  };
+}
 
 function normalizeUserCategory(val) {
   const normalized = String(val || '').trim().toLowerCase();
@@ -259,6 +496,32 @@ function fromBase64(b64) {
   return bytes;
 }
 
+async function getDisplayConfig(db) {
+  const row = await dbGet(db, "SELECT value_en, value_ne FROM site_settings WHERE key = 'display_config'");
+  return mergeDisplayConfig(row ? (row.value_en || row.value_ne) : null);
+}
+
+async function getPublicCustomSections(db, targetPage) {
+  let sections;
+  if (targetPage && targetPage !== 'all') {
+    sections = await dbAll(
+      db,
+      'SELECT * FROM custom_sections WHERE is_visible = 1 AND target_page = ? ORDER BY sort_order ASC, id ASC',
+      [String(targetPage).trim()]
+    );
+  } else {
+    sections = await dbAll(db, 'SELECT * FROM custom_sections WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+  }
+  if (!sections.length) return [];
+  const entries = await dbAll(db, 'SELECT * FROM custom_entries WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+  const bySection = {};
+  for (const e of entries) {
+    if (!bySection[e.section_id]) bySection[e.section_id] = [];
+    bySection[e.section_id].push(e);
+  }
+  return sections.map((s) => formatCustomSection(s, bySection));
+}
+
 async function getSettingsMap(db) {
   const rows = await dbAll(db, 'SELECT key, value_ne, value_en FROM site_settings');
   const map = {};
@@ -408,12 +671,15 @@ async function handleApi(request, env, url) {
   // ---------------- PUBLIC ----------------
   if (path === '/api/public/bootstrap' && method === 'GET') {
     const [
-      settings, stats, landUse, infrastructure, workflow, progressSummary,
-      featuredNotices, tickerNotices, featuredDocuments, featuredGallery, committees, keyContacts
+      settings, displayConfig, projectProfile, stats, landUse, infrastructure, workflow, progressSummary,
+      featuredNotices, tickerNotices, featuredDocuments, featuredGallery, committees, keyContacts,
+      financials, contributionRules, customSections
     ] = await Promise.all([
       getSettingsMap(db),
+      getDisplayConfig(db),
+      dbGet(db, 'SELECT * FROM project_profile WHERE id = 1'),
       dbAll(db, 'SELECT * FROM core_stats ORDER BY sort_order ASC, id ASC'),
-      dbAll(db, 'SELECT * FROM land_use ORDER BY sort_order ASC, id ASC'),
+      dbAll(db, 'SELECT * FROM land_use WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'),
       dbAll(db, 'SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC'),
       dbAll(db, 'SELECT * FROM workflow_steps ORDER BY step_no ASC'),
       dbAll(db, `SELECT * FROM progress_items WHERE item_type = 'summary' ORDER BY sort_order ASC, id ASC`),
@@ -422,12 +688,17 @@ async function handleApi(request, env, url) {
       dbAll(db, `SELECT * FROM documents WHERE category IN ('report', 'publication', 'map') ORDER BY is_featured DESC, sort_order ASC, id ASC LIMIT 6`),
       dbAll(db, `SELECT * FROM gallery_photos ORDER BY is_featured DESC, sort_order ASC, id ASC LIMIT 8`),
       getCommitteesWithMembers(db),
-      dbAll(db, `SELECT * FROM committee_members WHERE is_key_contact = 1 ORDER BY committee_id DESC, sort_order ASC`)
+      dbAll(db, `SELECT * FROM committee_members WHERE is_key_contact = 1 ORDER BY committee_id DESC, sort_order ASC`),
+      dbAll(db, 'SELECT * FROM financial_records WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'),
+      dbAll(db, 'SELECT * FROM contribution_rules WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'),
+      getPublicCustomSections(db)
     ]);
     return json({
-      ok: true, settings, stats, landUse, infrastructure, workflow,
+      ok: true, settings, displayConfig, projectProfile: projectProfile || null,
+      stats, landUse, infrastructure, workflow,
       progressSummary, featuredNotices, tickerNotices, featuredDocuments,
-      featuredGallery, committees, keyContacts
+      featuredGallery, committees, keyContacts,
+      financials, contributionRules, customSections
     });
   }
 
@@ -518,6 +789,105 @@ async function handleApi(request, env, url) {
       milestones: items.filter(i => i.item_type === 'milestone'),
       items
     });
+  }
+
+  if (path === '/api/public/parcels/lookup' && method === 'GET') {
+    const displayConfig = await getDisplayConfig(db);
+    if (!displayConfig.show_parcel_lookup) {
+      return json({ ok: true, enabled: false, parcels: [] });
+    }
+    const kitta = NepalArea.toAsciiDigits(String(url.searchParams.get('kitta') || '')).trim();
+    const sheet = NepalArea.toAsciiDigits(String(url.searchParams.get('sheet') || '')).trim();
+    const plot = NepalArea.toAsciiDigits(String(url.searchParams.get('plot') || '')).trim();
+    const owner = String(url.searchParams.get('owner') || '').trim();
+    if (!kitta && !sheet && !plot && !owner) {
+      return json({ ok: true, enabled: true, parcels: [] });
+    }
+    let sql = 'SELECT * FROM land_parcels WHERE is_public_visible = 1';
+    const params = [];
+    if (kitta) {
+      const like = `%${kitta}%`;
+      sql += ' AND (sabik_kitta_no LIKE ? OR new_kitta_no LIKE ?)';
+      params.push(like, like);
+    }
+    if (sheet) {
+      sql += ' AND map_sheet_no LIKE ?';
+      params.push(`%${sheet}%`);
+    }
+    if (plot) {
+      const like = `%${plot}%`;
+      sql += ' AND (new_plot_no LIKE ? OR new_block_no LIKE ?)';
+      params.push(like, like);
+    }
+    if (owner) {
+      const like = `%${owner}%`;
+      sql += ' AND (owner_name_ne LIKE ? OR owner_name_en LIKE ?)';
+      params.push(like, like);
+    }
+    sql += ' ORDER BY sabik_kitta_no ASC, id ASC LIMIT 50';
+    const rows = await dbAll(db, sql, params);
+    const parcels = rows.map((p) => {
+      const out = {
+        id: p.id,
+        land_type: p.land_type,
+        remarks_ne: p.remarks_ne || '',
+        remarks_en: p.remarks_en || ''
+      };
+      if (displayConfig.parcel_show_owner_name) {
+        out.owner_name_ne = p.owner_name_ne;
+        out.owner_name_en = p.owner_name_en;
+      }
+      if (displayConfig.parcel_show_sabik_kitta) {
+        out.sabik_ward = p.sabik_ward;
+        out.sabik_kitta_no = p.sabik_kitta_no;
+        out.map_sheet_no = p.map_sheet_no;
+      }
+      if (displayConfig.parcel_show_new_plot) {
+        out.new_block_no = p.new_block_no;
+        out.new_plot_no = p.new_plot_no;
+        out.new_kitta_no = p.new_kitta_no;
+        out.road_width_m = p.road_width_m;
+      }
+      if (displayConfig.parcel_show_deduction_pct) {
+        out.deduction_pct = p.deduction_pct;
+      }
+      if (displayConfig.parcel_show_lalpurja_status) {
+        out.lalpurja_status = p.lalpurja_status;
+        out.lalpurja_no = p.lalpurja_no;
+      }
+      if (displayConfig.parcel_show_area_sqm) {
+        out.original_area_sqm = p.original_area_sqm;
+        out.returned_area_sqm = p.returned_area_sqm;
+      }
+      if (displayConfig.parcel_show_area_rapd) {
+        out.original_area_rapd = p.original_area_rapd;
+        out.returned_area_rapd = p.returned_area_rapd;
+      }
+      if (displayConfig.parcel_show_area_bkd) {
+        out.original_area_bkd = p.original_area_bkd;
+        out.returned_area_bkd = p.returned_area_bkd;
+      }
+      return out;
+    });
+    return json({ ok: true, enabled: true, parcels });
+  }
+
+  if (path === '/api/public/financials' && method === 'GET') {
+    const [financials, projectProfile] = await Promise.all([
+      dbAll(db, 'SELECT * FROM financial_records WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'),
+      dbGet(db, 'SELECT id, total_cost_npr, municipal_seed_pct, tdf_loan_pct, federal_grant_npr, sales_plots_count FROM project_profile WHERE id = 1')
+    ]);
+    return json({ ok: true, financials, projectProfile: projectProfile || null });
+  }
+
+  if (path === '/api/public/contribution-rules' && method === 'GET') {
+    const rules = await dbAll(db, 'SELECT * FROM contribution_rules WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    return json({ ok: true, rules });
+  }
+
+  if (path === '/api/public/custom-sections' && method === 'GET') {
+    const sections = await getPublicCustomSections(db, url.searchParams.get('page'));
+    return json({ ok: true, sections });
   }
 
   // ---------------- GRIEVANCES ----------------
@@ -617,13 +987,20 @@ async function handleApi(request, env, url) {
     }
   }
 
-  // ---------------- ADMIN ----------------
+  // ---------------- ADMIN / STAFF ----------------
   if (path.startsWith('/api/admin')) {
     if (!user) return json({ ok: false, error: 'Authentication required' }, 401);
-    if (user.role !== 'admin') return json({ ok: false, error: 'Admin access required' }, 403);
+    if (user.role !== 'admin' && user.role !== 'officer') {
+      return json({ ok: false, error: 'Staff access required' }, 403);
+    }
+    const isAdmin = user.role === 'admin';
 
     if (path === '/api/admin/overview' && method === 'GET') {
-      const [notices, docs, gallery, gTot, gPen, gRev, gRes, users, comm, mem, prog, recentGrievances, recentNotices] = await Promise.all([
+      const [
+        notices, docs, gallery, gTot, gPen, gRev, gRes, users, comm, mem, prog,
+        parcels, landUse, infra, financials, customSections, profileRow,
+        recentGrievances, recentNotices
+      ] = await Promise.all([
         dbGet(db, 'SELECT COUNT(*) AS c FROM notices'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM documents'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM gallery_photos'),
@@ -635,6 +1012,12 @@ async function handleApi(request, env, url) {
         dbGet(db, 'SELECT COUNT(*) AS c FROM committees'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM committee_members'),
         dbGet(db, 'SELECT COUNT(*) AS c FROM progress_items'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM land_parcels'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM land_use'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM infrastructure'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM financial_records'),
+        dbGet(db, 'SELECT COUNT(*) AS c FROM custom_sections'),
+        dbGet(db, 'SELECT total_cost_npr FROM project_profile WHERE id = 1'),
         dbAll(db, 'SELECT * FROM grievances ORDER BY id DESC LIMIT 5'),
         dbAll(db, 'SELECT * FROM notices ORDER BY id DESC LIMIT 5')
       ]);
@@ -643,7 +1026,10 @@ async function handleApi(request, env, url) {
         counts: {
           notices: notices.c, documents: docs.c, gallery: gallery.c,
           grievances_total: gTot.c, grievances_pending: gPen.c, grievances_in_review: gRev.c, grievances_resolved: gRes.c,
-          users: users.c, committees: comm.c, committee_members: mem.c, progress_items: prog.c
+          users: users.c, committees: comm.c, committee_members: mem.c, progress_items: prog.c,
+          parcels: parcels.c, land_use: landUse.c, infrastructure: infra.c,
+          financials: financials.c, custom_sections: customSections.c,
+          total_cost_npr: profileRow ? Number(profileRow.total_cost_npr || 0) : 0
         },
         recentGrievances,
         recentNotices
@@ -733,7 +1119,7 @@ async function handleApi(request, env, url) {
         fileSize = formatFileSize(file.size);
         mimeType = file.type || 'application/pdf';
       }
-      const cat = ['publication', 'legal', 'form', 'report', 'map'].includes(b.category) ? b.category : 'publication';
+      const cat = sanitizeCategory(b.category, 'publication');
       const res = await dbRun(
         db,
         `INSERT INTO documents (title_ne, title_en, description_ne, description_en, category, category_label_ne, category_label_en, file_url, file_name, file_size, mime_type, icon, is_featured, published_date_bs, sort_order)
@@ -743,8 +1129,8 @@ async function handleApi(request, env, url) {
           String(b.description_ne || b.description_en || ''), String(b.description_en || b.description_ne || ''),
           cat, String(b.category_label_ne || ''), String(b.category_label_en || ''),
           fileUrl, fileName, fileSize, mimeType, String(b.icon || 'fas fa-file-pdf'),
-          (b.is_featured === '1' || b.is_featured === true) ? 1 : 0,
-          String(b.published_date_bs || b.published_date || ''), Number(b.sort_order || 0)
+          toBoolInt(b.is_featured, 0),
+          String(b.published_date_bs || b.published_date || ''), Number(b.sort_order || 50)
         ]
       );
       return json({ ok: true, document: await dbGet(db, 'SELECT * FROM documents WHERE id = ?', [res.lastInsertRowid]) }, 201);
@@ -775,14 +1161,17 @@ async function handleApi(request, env, url) {
           fileSize = formatFileSize(file.size);
           mimeType = file.type || ex.mime_type;
         }
+        const cat = b.category !== undefined && String(b.category).trim() !== ''
+          ? sanitizeCategory(b.category, ex.category)
+          : ex.category;
         await dbRun(
           db,
           `UPDATE documents SET title_ne=?, title_en=?, description_ne=?, description_en=?, category=?, category_label_ne=?, category_label_en=?, file_url=?, file_name=?, file_size=?, mime_type=?, icon=?, is_featured=?, published_date_bs=?, sort_order=? WHERE id=?`,
           [
             b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
-            b.category ?? ex.category, b.category_label_ne ?? ex.category_label_ne, b.category_label_en ?? ex.category_label_en,
+            cat, b.category_label_ne ?? ex.category_label_ne, b.category_label_en ?? ex.category_label_en,
             fileUrl, fileName, fileSize, mimeType, b.icon ?? ex.icon,
-            b.is_featured !== undefined ? ((b.is_featured === '1' || b.is_featured === true) ? 1 : 0) : ex.is_featured,
+            b.is_featured !== undefined ? toBoolInt(b.is_featured, ex.is_featured) : ex.is_featured,
             b.published_date_bs ?? (b.published_date ?? ex.published_date_bs),
             b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
           ]
@@ -826,8 +1215,8 @@ async function handleApi(request, env, url) {
         [
           String(b.title_ne || b.title_en || ''), String(b.title_en || b.title_ne || ''),
           String(b.caption_ne || b.caption_en || ''), String(b.caption_en || b.caption_ne || ''),
-          String(b.category || 'site'), imageUrl, filename,
-          (b.is_featured === '1' || b.is_featured === true) ? 1 : 0, Number(b.sort_order || 0)
+          sanitizeCategory(b.category, 'site'), imageUrl, filename,
+          toBoolInt(b.is_featured, 0), Number(b.sort_order || 100)
         ]
       );
       return json({ ok: true, photo: await dbGet(db, 'SELECT * FROM gallery_photos WHERE id = ?', [res.lastInsertRowid]) }, 201);
@@ -844,8 +1233,8 @@ async function handleApi(request, env, url) {
           `UPDATE gallery_photos SET title_ne=?, title_en=?, caption_ne=?, caption_en=?, category=?, is_featured=?, sort_order=? WHERE id=?`,
           [
             b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.caption_ne ?? ex.caption_ne, b.caption_en ?? ex.caption_en,
-            b.category ?? ex.category,
-            b.is_featured !== undefined ? (b.is_featured ? 1 : 0) : ex.is_featured,
+            b.category !== undefined ? sanitizeCategory(b.category, ex.category) : ex.category,
+            b.is_featured !== undefined ? toBoolInt(b.is_featured, ex.is_featured) : ex.is_featured,
             b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
           ]
         );
@@ -865,17 +1254,17 @@ async function handleApi(request, env, url) {
     }
     if (path === '/api/admin/stats' && method === 'POST') {
       const { fields: b } = await readBody(request);
-      if (!b.stat_key || !b.label_ne) return json({ ok: false, error: 'stat_key and label_ne are required' }, 400);
+      const key = String(b.stat_key || `stat_${Date.now()}`).trim();
       const res = await dbRun(
         db,
         `INSERT INTO core_stats (stat_key, value_num, value_display_ne, value_display_en, label_ne, label_en, sublabel_ne, sublabel_en, icon, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          String(b.stat_key).trim(), Number(b.value_num || 0),
+          key, Number(b.value_num || 0),
           String(b.value_display_ne || b.value_num || ''), String(b.value_display_en || b.value_num || ''),
-          String(b.label_ne).trim(), String(b.label_en || b.label_ne).trim(),
+          String(b.label_ne || b.label_en || ''), String(b.label_en || b.label_ne || ''),
           String(b.sublabel_ne || ''), String(b.sublabel_en || ''),
-          String(b.icon || 'fas fa-chart-area'), Number(b.sort_order || 0)
+          String(b.icon || 'fas fa-chart-area'), Number(b.sort_order || 10)
         ]
       );
       return json({ ok: true, stat: await dbGet(db, 'SELECT * FROM core_stats WHERE id = ?', [res.lastInsertRowid]) }, 201);
@@ -918,14 +1307,23 @@ async function handleApi(request, env, url) {
       if (!catNe && !catEn) return json({ ok: false, error: 'Category name is required' }, 400);
       const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM land_use');
       const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const areaSqmStr = String(b.area_sqm || '0').trim();
+      const sqmNum = NepalArea.parseSqm(areaSqmStr);
+      const autoRapd = sqmNum > 0 ? NepalArea.sqmToRapd(sqmNum) : null;
+      const autoBkd = sqmNum > 0 ? NepalArea.sqmToBkd(sqmNum) : null;
+      const rapdNe = String(b.area_ropani_ne || b.area_ropani_en || (autoRapd ? `${autoRapd.ne} रोपनी` : '')).trim();
+      const rapdEn = String(b.area_ropani_en || b.area_ropani_ne || (autoRapd ? `${autoRapd.en} Ropani` : '')).trim();
+      const bkdNe = String(b.area_bkd_ne || (autoBkd ? `${autoBkd.ne} बिघा` : '')).trim();
+      const bkdEn = String(b.area_bkd_en || (autoBkd ? `${autoBkd.en} Bigha` : '')).trim();
       const res = await dbRun(
         db,
-        `INSERT INTO land_use (category_ne, category_en, percentage, area_sqm, area_ropani_ne, area_ropani_en, description_ne, description_en, color, icon, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO land_use (category_ne, category_en, percentage, area_sqm, area_ropani_ne, area_ropani_en, area_bkd_ne, area_bkd_en, plot_count, is_visible, description_ne, description_en, color, icon, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          catNe, catEn, Number(b.percentage || 0), String(b.area_sqm || '0').trim(),
-          String(b.area_ropani_ne || b.area_ropani_en || '').trim(),
-          String(b.area_ropani_en || b.area_ropani_ne || '').trim(),
+          catNe, catEn, Number(b.percentage || 0), areaSqmStr,
+          rapdNe, rapdEn, bkdNe, bkdEn,
+          Number(b.plot_count || 0),
+          b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
           String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
           String(b.color || '#1a5276').trim(), String(b.icon || 'fas fa-layer-group').trim(),
           sortOrder
@@ -940,13 +1338,32 @@ async function handleApi(request, env, url) {
         const ex = await dbGet(db, 'SELECT * FROM land_use WHERE id = ?', [id]);
         if (!ex) return json({ ok: false, error: 'Land use item not found' }, 404);
         const { fields: b } = await readBody(request);
+        const areaSqmStr = b.area_sqm !== undefined ? String(b.area_sqm).trim() : ex.area_sqm;
+        const sqmChanged = b.area_sqm !== undefined && areaSqmStr !== ex.area_sqm;
+        const sqmNum = NepalArea.parseSqm(areaSqmStr);
+        const autoRapd = sqmNum > 0 ? NepalArea.sqmToRapd(sqmNum) : null;
+        const autoBkd = sqmNum > 0 ? NepalArea.sqmToBkd(sqmNum) : null;
+        const rapdNe = b.area_ropani_ne !== undefined
+          ? String(b.area_ropani_ne).trim()
+          : (sqmChanged && autoRapd ? `${autoRapd.ne} रोपनी` : ex.area_ropani_ne);
+        const rapdEn = b.area_ropani_en !== undefined
+          ? String(b.area_ropani_en).trim()
+          : (sqmChanged && autoRapd ? `${autoRapd.en} Ropani` : ex.area_ropani_en);
+        const bkdNe = (b.area_bkd_ne !== undefined && String(b.area_bkd_ne).trim() !== '')
+          ? String(b.area_bkd_ne).trim()
+          : ((sqmChanged || !ex.area_bkd_ne) && autoBkd ? `${autoBkd.ne} बिघा` : (ex.area_bkd_ne || ''));
+        const bkdEn = (b.area_bkd_en !== undefined && String(b.area_bkd_en).trim() !== '')
+          ? String(b.area_bkd_en).trim()
+          : ((sqmChanged || !ex.area_bkd_en) && autoBkd ? `${autoBkd.en} Bigha` : (ex.area_bkd_en || ''));
         await dbRun(
           db,
-          `UPDATE land_use SET category_ne=?, category_en=?, percentage=?, area_sqm=?, area_ropani_ne=?, area_ropani_en=?, description_ne=?, description_en=?, color=?, icon=?, sort_order=? WHERE id=?`,
+          `UPDATE land_use SET category_ne=?, category_en=?, percentage=?, area_sqm=?, area_ropani_ne=?, area_ropani_en=?, area_bkd_ne=?, area_bkd_en=?, plot_count=?, is_visible=?, description_ne=?, description_en=?, color=?, icon=?, sort_order=? WHERE id=?`,
           [
             b.category_ne ?? ex.category_ne, b.category_en ?? ex.category_en,
             b.percentage !== undefined ? Number(b.percentage) : ex.percentage,
-            b.area_sqm ?? ex.area_sqm, b.area_ropani_ne ?? ex.area_ropani_ne, b.area_ropani_en ?? ex.area_ropani_en,
+            areaSqmStr, rapdNe, rapdEn, bkdNe, bkdEn,
+            b.plot_count !== undefined ? Number(b.plot_count || 0) : Number(ex.plot_count || 0),
+            b.is_visible !== undefined ? toBoolInt(b.is_visible, ex.is_visible) : (ex.is_visible ?? 1),
             b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
             b.color ?? ex.color, b.icon ?? ex.icon, b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
           ]
@@ -964,43 +1381,100 @@ async function handleApi(request, env, url) {
     if (path === '/api/admin/infrastructure' && method === 'GET') {
       return json({ ok: true, infrastructure: await dbAll(db, 'SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC') });
     }
-    const infraMatch = path.match(/^\/api\/admin\/infrastructure\/(\d+)$/);
-    if (infraMatch && method === 'PUT') {
-      const id = Number(infraMatch[1]);
-      const ex = await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]);
-      if (!ex) return json({ ok: false, error: 'Infrastructure item not found' }, 404);
+    if (path === '/api/admin/infrastructure' && method === 'POST') {
       const { fields: b } = await readBody(request);
-      await dbRun(
+      const titleNe = String(b.title_ne || b.title_en || '').trim();
+      const titleEn = String(b.title_en || b.title_ne || '').trim();
+      if (!titleNe && !titleEn) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM infrastructure');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
         db,
-        `UPDATE infrastructure SET title_ne=?, title_en=?, badge_ne=?, badge_en=?, description_ne=?, description_en=?, footer_ne=?, footer_en=?, specs_ne=?, specs_en=?, quantity_ne=?, quantity_en=?, status_ne=?, status_en=?, icon=?, accent_color=?, sort_order=? WHERE id=?`,
+        `INSERT INTO infrastructure (title_ne, title_en, badge_ne, badge_en, description_ne, description_en, footer_ne, footer_en, specs_ne, specs_en, quantity_ne, quantity_en, status_ne, status_en, icon, accent_color, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.badge_ne ?? ex.badge_ne, b.badge_en ?? ex.badge_en,
-          b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, b.footer_ne ?? ex.footer_ne, b.footer_en ?? ex.footer_en,
-          b.specs_ne ?? ex.specs_ne, b.specs_en ?? ex.specs_en, b.quantity_ne ?? ex.quantity_ne, b.quantity_en ?? ex.quantity_en,
-          b.status_ne ?? ex.status_ne, b.status_en ?? ex.status_en, b.icon ?? ex.icon, b.accent_color ?? ex.accent_color,
-          b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          titleNe, titleEn, String(b.badge_ne || ''), String(b.badge_en || ''),
+          String(b.description_ne || b.description_en || ''), String(b.description_en || b.description_ne || ''),
+          String(b.footer_ne || ''), String(b.footer_en || ''), String(b.specs_ne || ''), String(b.specs_en || ''),
+          String(b.quantity_ne || ''), String(b.quantity_en || ''), String(b.status_ne || ''), String(b.status_en || ''),
+          String(b.icon || 'fas fa-road'), String(b.accent_color || '#2563eb'), sortOrder
         ]
       );
-      return json({ ok: true, item: await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]) });
+      return json({ ok: true, item: await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const infraMatch = path.match(/^\/api\/admin\/infrastructure\/(\d+)$/);
+    if (infraMatch) {
+      const id = Number(infraMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Infrastructure item not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE infrastructure SET title_ne=?, title_en=?, badge_ne=?, badge_en=?, description_ne=?, description_en=?, footer_ne=?, footer_en=?, specs_ne=?, specs_en=?, quantity_ne=?, quantity_en=?, status_ne=?, status_en=?, icon=?, accent_color=?, sort_order=? WHERE id=?`,
+          [
+            b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.badge_ne ?? ex.badge_ne, b.badge_en ?? ex.badge_en,
+            b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, b.footer_ne ?? ex.footer_ne, b.footer_en ?? ex.footer_en,
+            b.specs_ne ?? ex.specs_ne, b.specs_en ?? ex.specs_en, b.quantity_ne ?? ex.quantity_ne, b.quantity_en ?? ex.quantity_en,
+            b.status_ne ?? ex.status_ne, b.status_en ?? ex.status_en, b.icon ?? ex.icon, b.accent_color ?? ex.accent_color,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, item: await dbGet(db, 'SELECT * FROM infrastructure WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM infrastructure WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Infrastructure item not found' }, 404);
+        return json({ ok: true });
+      }
     }
 
     // Workflow
     if (path === '/api/admin/workflow' && method === 'GET') {
       return json({ ok: true, workflow: await dbAll(db, 'SELECT * FROM workflow_steps ORDER BY step_no ASC') });
     }
-    const wfMatch = path.match(/^\/api\/admin\/workflow\/(\d+)$/);
-    if (wfMatch && method === 'PUT') {
-      const id = Number(wfMatch[1]);
-      const ex = await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]);
-      if (!ex) return json({ ok: false, error: 'Workflow step not found' }, 404);
+    if (path === '/api/admin/workflow' && method === 'POST') {
       const { fields: b } = await readBody(request);
-      const status = ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : ex.status;
-      await dbRun(
+      const titleNe = String(b.title_ne || b.title_en || '').trim();
+      const titleEn = String(b.title_en || b.title_ne || '').trim();
+      if (!titleNe && !titleEn) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(step_no), 0) AS max_step FROM workflow_steps');
+      const stepNo = b.step_no !== undefined && b.step_no !== '' ? Number(b.step_no) : Number(maxRow?.max_step || 0) + 1;
+      if (await dbGet(db, 'SELECT id FROM workflow_steps WHERE step_no = ?', [stepNo])) {
+        return json({ ok: false, error: `Workflow step #${stepNo} already exists` }, 409);
+      }
+      const status = b.status && ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : 'upcoming';
+      const res = await dbRun(
         db,
-        `UPDATE workflow_steps SET title_ne=?, title_en=?, description_ne=?, description_en=?, status=? WHERE id=?`,
-        [b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, status, id]
+        `INSERT INTO workflow_steps (step_no, title_ne, title_en, description_ne, description_en, status) VALUES (?, ?, ?, ?, ?, ?)`,
+        [stepNo, titleNe, titleEn, String(b.description_ne || b.description_en || ''), String(b.description_en || b.description_ne || ''), status]
       );
-      return json({ ok: true, step: await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]) });
+      return json({ ok: true, step: await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const wfMatch = path.match(/^\/api\/admin\/workflow\/(\d+)$/);
+    if (wfMatch) {
+      const id = Number(wfMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Workflow step not found' }, 404);
+        const { fields: b } = await readBody(request);
+        const status = ['completed', 'active', 'upcoming'].includes(b.status) ? b.status : ex.status;
+        const stepNo = b.step_no !== undefined && b.step_no !== '' ? Number(b.step_no) : ex.step_no;
+        if (stepNo !== ex.step_no && await dbGet(db, 'SELECT id FROM workflow_steps WHERE step_no = ? AND id != ?', [stepNo, id])) {
+          return json({ ok: false, error: `Workflow step #${stepNo} already exists` }, 409);
+        }
+        await dbRun(
+          db,
+          `UPDATE workflow_steps SET step_no=?, title_ne=?, title_en=?, description_ne=?, description_en=?, status=? WHERE id=?`,
+          [stepNo, b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en, status, id]
+        );
+        return json({ ok: true, step: await dbGet(db, 'SELECT * FROM workflow_steps WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM workflow_steps WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Workflow step not found' }, 404);
+        return json({ ok: true });
+      }
     }
 
     // Progress
@@ -1060,21 +1534,57 @@ async function handleApi(request, env, url) {
     if (path === '/api/admin/committees' && method === 'GET') {
       return json({ ok: true, committees: await getCommitteesWithMembers(db) });
     }
-    const commMatch = path.match(/^\/api\/admin\/committees\/(\d+)$/);
-    if (commMatch && method === 'PUT') {
-      const id = Number(commMatch[1]);
-      const ex = await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]);
-      if (!ex) return json({ ok: false, error: 'Committee not found' }, 404);
+    if (path === '/api/admin/committees' && method === 'POST') {
       const { fields: b } = await readBody(request);
-      await dbRun(
+      const nameNe = String(b.name_ne || b.name_en || '').trim();
+      const nameEn = String(b.name_en || b.name_ne || '').trim();
+      if (!nameNe && !nameEn) return json({ ok: false, error: 'name_ne or name_en is required' }, 400);
+      let slug = toSlug(b.slug || nameEn || nameNe, 'committee');
+      if (await dbGet(db, 'SELECT id FROM committees WHERE slug = ?', [slug])) {
+        slug = `${slug}-${Date.now()}`;
+      }
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM committees');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
         db,
-        `UPDATE committees SET name_ne=?, name_en=?, description_ne=?, description_en=?, summary_role_ne=?, summary_role_en=?, note_ne=?, note_en=? WHERE id=?`,
+        `INSERT INTO committees (slug, name_ne, name_en, description_ne, description_en, summary_role_ne, summary_role_en, note_ne, note_en, icon, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          b.name_ne ?? ex.name_ne, b.name_en ?? ex.name_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
-          b.summary_role_ne ?? ex.summary_role_ne, b.summary_role_en ?? ex.summary_role_en, b.note_ne ?? ex.note_ne, b.note_en ?? ex.note_en, id
+          slug, nameNe, nameEn,
+          String(b.description_ne || ''), String(b.description_en || ''),
+          String(b.summary_role_ne || ''), String(b.summary_role_en || ''),
+          String(b.note_ne || ''), String(b.note_en || ''),
+          String(b.icon || 'fas fa-users'), sortOrder
         ]
       );
-      return json({ ok: true, committee: await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]) });
+      const committee = await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [res.lastInsertRowid]);
+      return json({ ok: true, committee: { ...committee, members: [] } }, 201);
+    }
+    const commMatch = path.match(/^\/api\/admin\/committees\/(\d+)$/);
+    if (commMatch) {
+      const id = Number(commMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Committee not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE committees SET name_ne=?, name_en=?, description_ne=?, description_en=?, summary_role_ne=?, summary_role_en=?, note_ne=?, note_en=?, icon=?, sort_order=? WHERE id=?`,
+          [
+            b.name_ne ?? ex.name_ne, b.name_en ?? ex.name_en, b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.summary_role_ne ?? ex.summary_role_ne, b.summary_role_en ?? ex.summary_role_en, b.note_ne ?? ex.note_ne, b.note_en ?? ex.note_en,
+            b.icon ?? ex.icon, b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, committee: await dbGet(db, 'SELECT * FROM committees WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const ex = await dbGet(db, 'SELECT id FROM committees WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Committee not found' }, 404);
+        await dbRun(db, 'DELETE FROM committee_members WHERE committee_id = ?', [id]);
+        await dbRun(db, 'DELETE FROM committees WHERE id = ?', [id]);
+        return json({ ok: true });
+      }
     }
     const commMemAddMatch = path.match(/^\/api\/admin\/committees\/(\d+)\/members$/);
     if (commMemAddMatch && method === 'POST') {
@@ -1141,34 +1651,72 @@ async function handleApi(request, env, url) {
       return json({ ok: true, grievances: await dbAll(db, sql, params) });
     }
     const grvMatch = path.match(/^\/api\/admin\/grievances\/(\d+)$/);
-    if (grvMatch && method === 'PUT') {
+    if (grvMatch) {
       const id = Number(grvMatch[1]);
-      const ex = await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]);
-      if (!ex) return json({ ok: false, error: 'Grievance not found' }, 404);
-      const { fields: b } = await readBody(request);
-      const status = ['pending', 'in_review', 'in_progress', 'resolved', 'closed', 'rejected'].includes(b.status) ? b.status : ex.status;
-      const reply = b.admin_reply !== undefined ? String(b.admin_reply) : ex.admin_reply;
-      const repliedAt = b.admin_reply !== undefined && String(b.admin_reply).trim() ? new Date().toISOString() : ex.replied_at;
-      await dbRun(
-        db,
-        `UPDATE grievances SET status=?, admin_reply=?, replied_at=?, updated_at=datetime('now') WHERE id=?`,
-        [status, reply, repliedAt, id]
-      );
-      return json({ ok: true, grievance: await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]) });
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Grievance not found' }, 404);
+        const { fields: b } = await readBody(request);
+        const status = ['pending', 'in_review', 'in_progress', 'resolved', 'closed', 'rejected'].includes(b.status) ? b.status : ex.status;
+        const reply = b.admin_reply !== undefined ? String(b.admin_reply) : ex.admin_reply;
+        const repliedAt = b.admin_reply !== undefined && String(b.admin_reply).trim()
+          ? new Date().toISOString().replace('T', ' ').slice(0, 19)
+          : ex.replied_at;
+        await dbRun(
+          db,
+          `UPDATE grievances SET status=?, admin_reply=?, replied_at=?, updated_at=datetime('now') WHERE id=?`,
+          [status, reply, repliedAt, id]
+        );
+        return json({ ok: true, grievance: await dbGet(db, 'SELECT * FROM grievances WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM grievances WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Grievance not found' }, 404);
+        return json({ ok: true });
+      }
     }
 
-    // Users
+    // Users (ADMIN ONLY)
+    if (path === '/api/admin/users' || path.startsWith('/api/admin/users/')) {
+      if (!isAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+    }
     if (path === '/api/admin/users' && method === 'GET') {
-      const rows = await dbAll(db, 'SELECT * FROM users ORDER BY id DESC');
+      const role = url.searchParams.get('role');
+      const category = url.searchParams.get('category');
+      const status = url.searchParams.get('status');
+      const q = url.searchParams.get('q');
+      let sql = 'SELECT * FROM users WHERE 1=1';
+      const params = [];
+      if (role && VALID_ROLES.includes(role)) {
+        sql += ' AND role = ?';
+        params.push(role);
+      }
+      if (category && category !== 'all') {
+        sql += ' AND user_category = ?';
+        params.push(String(category).trim().toLowerCase());
+      }
+      if (status === 'active' || status === '1') {
+        sql += ' AND is_active = 1';
+      } else if (status === 'inactive' || status === 'disabled' || status === '0') {
+        sql += ' AND is_active = 0';
+      }
+      if (q && String(q).trim()) {
+        const like = `%${String(q).trim()}%`;
+        sql += ' AND (name LIKE ? OR email LIKE ? OR phone LIKE ? OR kitta_no LIKE ? OR land_kitta_no LIKE ? OR lalpurja_no LIKE ?)';
+        params.push(like, like, like, like, like, like);
+      }
+      sql += ' ORDER BY id ASC';
+      const rows = await dbAll(db, sql, params);
       return json({ ok: true, users: rows.map(sanitizeUser) });
     }
     if (path === '/api/admin/users' && method === 'POST') {
       const { fields: b } = await readBody(request);
-      if (!b.name || !b.email || !b.password) return json({ ok: false, error: 'Name, email, and password are required' }, 400);
+      if (!b.name || !b.email || !b.password) return json({ ok: false, error: 'name, email, and password are required' }, 400);
+      if (String(b.password).length < 6) return json({ ok: false, error: 'Password must be at least 6 characters' }, 400);
       const email = String(b.email).trim().toLowerCase();
       const ex = await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ?', [email]);
-      if (ex) return json({ ok: false, error: 'Email already exists' }, 409);
-      const role = b.role === 'admin' ? 'admin' : 'user';
+      if (ex) return json({ ok: false, error: 'Email already registered' }, 409);
+      const role = VALID_ROLES.includes(b.role) ? b.role : 'user';
       const validCategory = normalizeUserCategory(b.user_category);
       const cleanLandKitta = String(b.land_kitta_no || '').trim();
       const cleanKitta = String(b.kitta_no || cleanLandKitta || '').trim();
@@ -1179,87 +1727,666 @@ async function handleApi(request, env, url) {
           name, email, password_hash, phone, ward_no, kitta_no,
           user_category, land_kitta_no, land_area, land_ward_tole, lalpurja_no, land_notes,
           role, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           String(b.name).trim(), email, hash,
           String(b.phone || '').trim(), String(b.ward_no || '').trim(), cleanKitta,
           validCategory, cleanLandKitta, String(b.land_area || '').trim(),
           String(b.land_ward_tole || '').trim(), String(b.lalpurja_no || '').trim(), String(b.land_notes || '').trim(),
-          role
+          role, toBoolInt(b.is_active, 1)
         ]
       );
       return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [res.lastInsertRowid])) }, 201);
     }
     const usrMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
-    if (usrMatch && method === 'PUT') {
+    if (usrMatch) {
       const id = Number(usrMatch[1]);
-      const ex = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id]);
-      if (!ex) return json({ ok: false, error: 'User not found' }, 404);
-      const { fields: b } = await readBody(request);
-      const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : ex.role;
-      const isActive = b.is_active !== undefined ? (b.is_active ? 1 : 0) : ex.is_active;
-      if (ex.role === 'admin' && ex.is_active && (role !== 'admin' || !isActive)) {
-        const adminCountRow = await dbGet(db, `SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
-        if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
-          return json({ ok: false, error: 'Cannot demote or disable the last active administrator account.' }, 400);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'User not found' }, 404);
+        const { fields: b } = await readBody(request);
+        const role = VALID_ROLES.includes(b.role) ? b.role : ex.role;
+        const isActive = b.is_active !== undefined ? toBoolInt(b.is_active, ex.is_active) : ex.is_active;
+        if (ex.role === 'admin' && ex.is_active && (role !== 'admin' || !isActive)) {
+          const adminCountRow = await dbGet(db, `SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
+          if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
+            return json({ ok: false, error: 'Cannot demote or disable the last active administrator account.' }, 400);
+          }
         }
+        let email = ex.email;
+        if (b.email !== undefined && String(b.email).trim() !== '') {
+          const nextEmail = String(b.email).trim().toLowerCase();
+          if (nextEmail !== ex.email.toLowerCase() && await dbGet(db, 'SELECT id FROM users WHERE lower(email) = ? AND id != ?', [nextEmail, id])) {
+            return json({ ok: false, error: 'Email already in use by another account' }, 409);
+          }
+          email = nextEmail;
+        }
+        if (b.password !== undefined && String(b.password) !== '' && String(b.password).length < 6) {
+          return json({ ok: false, error: 'Password must be at least 6 characters' }, 400);
+        }
+        const userCategory = b.user_category !== undefined
+          ? normalizeUserCategory(b.user_category)
+          : (ex.user_category || 'sthaniya');
+        const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (ex.land_kitta_no || '');
+        const kittaNo = b.kitta_no !== undefined ? String(b.kitta_no).trim() : (ex.kitta_no || landKittaNo);
+        const landArea = b.land_area !== undefined ? String(b.land_area).trim() : (ex.land_area || '');
+        const landWardTole = b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (ex.land_ward_tole || '');
+        const lalpurjaNo = b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (ex.lalpurja_no || '');
+        const landNotes = b.land_notes !== undefined ? String(b.land_notes).trim() : (ex.land_notes || '');
+        if (b.password && String(b.password).length >= 6) {
+          const hash = await hashPassword(b.password);
+          await dbRun(
+            db,
+            `UPDATE users
+             SET name=?, email=?, phone=?, ward_no=?, kitta_no=?,
+                 user_category=?, land_kitta_no=?, land_area=?, land_ward_tole=?, lalpurja_no=?, land_notes=?,
+                 role=?, is_active=?, password_hash=?, updated_at=datetime('now')
+             WHERE id=?`,
+            [
+              b.name !== undefined ? String(b.name).trim() : ex.name,
+              email,
+              b.phone !== undefined ? String(b.phone).trim() : (ex.phone || ''),
+              b.ward_no !== undefined ? String(b.ward_no).trim() : (ex.ward_no || ''),
+              kittaNo, userCategory, landKittaNo, landArea, landWardTole, lalpurjaNo, landNotes,
+              role, isActive, hash, id
+            ]
+          );
+        } else {
+          await dbRun(
+            db,
+            `UPDATE users
+             SET name=?, email=?, phone=?, ward_no=?, kitta_no=?,
+                 user_category=?, land_kitta_no=?, land_area=?, land_ward_tole=?, lalpurja_no=?, land_notes=?,
+                 role=?, is_active=?, updated_at=datetime('now')
+             WHERE id=?`,
+            [
+              b.name !== undefined ? String(b.name).trim() : ex.name,
+              email,
+              b.phone !== undefined ? String(b.phone).trim() : (ex.phone || ''),
+              b.ward_no !== undefined ? String(b.ward_no).trim() : (ex.ward_no || ''),
+              kittaNo, userCategory, landKittaNo, landArea, landWardTole, lalpurjaNo, landNotes,
+              role, isActive, id
+            ]
+          );
+        }
+        if (!isActive) {
+          await dbRun(db, 'DELETE FROM sessions WHERE user_id = ?', [id]);
+        }
+        return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id])) });
       }
-      const userCategory = b.user_category !== undefined
-        ? normalizeUserCategory(b.user_category)
-        : (ex.user_category || 'sthaniya');
-      const landKittaNo = b.land_kitta_no !== undefined ? String(b.land_kitta_no).trim() : (ex.land_kitta_no || '');
-      const kittaNo = b.kitta_no !== undefined ? String(b.kitta_no).trim() : (ex.kitta_no || landKittaNo);
-      await dbRun(
-        db,
-        `UPDATE users
-         SET name=?, phone=?, ward_no=?, kitta_no=?,
-             user_category=?, land_kitta_no=?, land_area=?, land_ward_tole=?, lalpurja_no=?, land_notes=?,
-             role=?, is_active=?, updated_at=datetime('now')
-         WHERE id=?`,
-        [
-          b.name !== undefined ? String(b.name).trim() : ex.name,
-          b.phone !== undefined ? String(b.phone).trim() : (ex.phone || ''),
-          b.ward_no !== undefined ? String(b.ward_no).trim() : (ex.ward_no || ''),
-          kittaNo,
-          userCategory,
-          landKittaNo,
-          b.land_area !== undefined ? String(b.land_area).trim() : (ex.land_area || ''),
-          b.land_ward_tole !== undefined ? String(b.land_ward_tole).trim() : (ex.land_ward_tole || ''),
-          b.lalpurja_no !== undefined ? String(b.lalpurja_no).trim() : (ex.lalpurja_no || ''),
-          b.land_notes !== undefined ? String(b.land_notes).trim() : (ex.land_notes || ''),
-          role, isActive, id
-        ]
-      );
-      if (!isActive) {
+      if (method === 'DELETE') {
+        if (user && id === user.id) {
+          return json({ ok: false, error: 'Cannot delete your own logged-in account.' }, 400);
+        }
+        const ex = await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'User not found' }, 404);
+        if (ex.role === 'admin' && ex.is_active) {
+          const adminCountRow = await dbGet(db, `SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_active = 1`);
+          if (Number(adminCountRow ? adminCountRow.c : 0) <= 1) {
+            return json({ ok: false, error: 'Cannot delete the last active administrator account.' }, 400);
+          }
+        }
         await dbRun(db, 'DELETE FROM sessions WHERE user_id = ?', [id]);
+        await dbRun(db, 'DELETE FROM users WHERE id = ?', [id]);
+        return json({ ok: true });
       }
-      return json({ ok: true, user: sanitizeUser(await dbGet(db, 'SELECT * FROM users WHERE id = ?', [id])) });
     }
 
-    // Settings
+    // Project Profile
+    if (path === '/api/admin/project-profile' && method === 'GET') {
+      const profile = await dbGet(db, 'SELECT * FROM project_profile WHERE id = 1');
+      return json({ ok: true, profile: profile || null });
+    }
+    if (path === '/api/admin/project-profile' && method === 'PUT') {
+      const { fields: b } = await readBody(request);
+      const ex = (await dbGet(db, 'SELECT * FROM project_profile WHERE id = 1')) || {};
+      const hasNewSqm = b.total_area_sqm !== undefined && b.total_area_sqm !== '';
+      const totalAreaSqm = hasNewSqm ? NepalArea.parseSqm(b.total_area_sqm) : NepalArea.parseSqm(ex.total_area_sqm || 0);
+      const autoRapd = totalAreaSqm > 0 ? NepalArea.sqmToRapd(totalAreaSqm) : null;
+      const autoBkd = totalAreaSqm > 0 ? NepalArea.sqmToBkd(totalAreaSqm) : null;
+      const pickStr = (k) => (b[k] !== undefined ? String(b[k]) : String(ex[k] || ''));
+      const pickNum = (k) => (b[k] !== undefined && b[k] !== '' ? (Number(b[k]) || 0) : Number(ex[k] || 0));
+      const rapdNe = (b.total_area_rapd_ne !== undefined && String(b.total_area_rapd_ne).trim() !== '')
+        ? String(b.total_area_rapd_ne).trim()
+        : ((!hasNewSqm && ex.total_area_rapd_ne) || (autoRapd ? `${autoRapd.ne} रोपनी` : ''));
+      const rapdEn = (b.total_area_rapd_en !== undefined && String(b.total_area_rapd_en).trim() !== '')
+        ? String(b.total_area_rapd_en).trim()
+        : ((!hasNewSqm && ex.total_area_rapd_en) || (autoRapd ? `${autoRapd.en} Ropani` : ''));
+      const bkdNe = (b.total_area_bkd_ne !== undefined && String(b.total_area_bkd_ne).trim() !== '')
+        ? String(b.total_area_bkd_ne).trim()
+        : ((!hasNewSqm && ex.total_area_bkd_ne) || (autoBkd ? `${autoBkd.ne} बिघा` : ''));
+      const bkdEn = (b.total_area_bkd_en !== undefined && String(b.total_area_bkd_en).trim() !== '')
+        ? String(b.total_area_bkd_en).trim()
+        : ((!hasNewSqm && ex.total_area_bkd_en) || (autoBkd ? `${autoBkd.en} Bigha` : ''));
+
+      await dbRun(
+        db,
+        `INSERT INTO project_profile (
+          id, project_name_ne, project_name_en, phase_ne, phase_en,
+          province_ne, province_en, district_ne, district_en,
+          municipality_ne, municipality_en, ward_no, location_ne, location_en,
+          legal_basis_ne, legal_basis_en, gazette_date_bs, gazette_date_ad, gazette_ref,
+          total_area_sqm, total_area_rapd_ne, total_area_rapd_en, total_area_bkd_ne, total_area_bkd_en,
+          original_parcels, developed_plots, beneficiary_families, sales_plots_count, avg_deduction_pct,
+          total_cost_npr, municipal_seed_pct, tdf_loan_pct, federal_grant_npr,
+          project_status_ne, project_status_en,
+          boundary_east_ne, boundary_east_en, boundary_west_ne, boundary_west_en,
+          boundary_north_ne, boundary_north_en, boundary_south_ne, boundary_south_en,
+          gps_lat, gps_lng, google_maps_url, updated_at
+        ) VALUES (
+          1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now')
+        )
+        ON CONFLICT(id) DO UPDATE SET
+          project_name_ne=excluded.project_name_ne, project_name_en=excluded.project_name_en,
+          phase_ne=excluded.phase_ne, phase_en=excluded.phase_en,
+          province_ne=excluded.province_ne, province_en=excluded.province_en,
+          district_ne=excluded.district_ne, district_en=excluded.district_en,
+          municipality_ne=excluded.municipality_ne, municipality_en=excluded.municipality_en,
+          ward_no=excluded.ward_no, location_ne=excluded.location_ne, location_en=excluded.location_en,
+          legal_basis_ne=excluded.legal_basis_ne, legal_basis_en=excluded.legal_basis_en,
+          gazette_date_bs=excluded.gazette_date_bs, gazette_date_ad=excluded.gazette_date_ad,
+          gazette_ref=excluded.gazette_ref,
+          total_area_sqm=excluded.total_area_sqm,
+          total_area_rapd_ne=excluded.total_area_rapd_ne, total_area_rapd_en=excluded.total_area_rapd_en,
+          total_area_bkd_ne=excluded.total_area_bkd_ne, total_area_bkd_en=excluded.total_area_bkd_en,
+          original_parcels=excluded.original_parcels, developed_plots=excluded.developed_plots,
+          beneficiary_families=excluded.beneficiary_families, sales_plots_count=excluded.sales_plots_count,
+          avg_deduction_pct=excluded.avg_deduction_pct,
+          total_cost_npr=excluded.total_cost_npr, municipal_seed_pct=excluded.municipal_seed_pct,
+          tdf_loan_pct=excluded.tdf_loan_pct, federal_grant_npr=excluded.federal_grant_npr,
+          project_status_ne=excluded.project_status_ne, project_status_en=excluded.project_status_en,
+          boundary_east_ne=excluded.boundary_east_ne, boundary_east_en=excluded.boundary_east_en,
+          boundary_west_ne=excluded.boundary_west_ne, boundary_west_en=excluded.boundary_west_en,
+          boundary_north_ne=excluded.boundary_north_ne, boundary_north_en=excluded.boundary_north_en,
+          boundary_south_ne=excluded.boundary_south_ne, boundary_south_en=excluded.boundary_south_en,
+          gps_lat=excluded.gps_lat, gps_lng=excluded.gps_lng,
+          google_maps_url=excluded.google_maps_url, updated_at=datetime('now')`,
+        [
+          pickStr('project_name_ne'), pickStr('project_name_en'), pickStr('phase_ne'), pickStr('phase_en'),
+          pickStr('province_ne'), pickStr('province_en'), pickStr('district_ne'), pickStr('district_en'),
+          pickStr('municipality_ne'), pickStr('municipality_en'), pickStr('ward_no'), pickStr('location_ne'), pickStr('location_en'),
+          pickStr('legal_basis_ne'), pickStr('legal_basis_en'), pickStr('gazette_date_bs'), pickStr('gazette_date_ad'), pickStr('gazette_ref'),
+          totalAreaSqm, rapdNe, rapdEn, bkdNe, bkdEn,
+          Math.round(pickNum('original_parcels')), Math.round(pickNum('developed_plots')),
+          Math.round(pickNum('beneficiary_families')), Math.round(pickNum('sales_plots_count')), pickNum('avg_deduction_pct'),
+          pickNum('total_cost_npr'), pickNum('municipal_seed_pct'), pickNum('tdf_loan_pct'), pickNum('federal_grant_npr'),
+          pickStr('project_status_ne'), pickStr('project_status_en'),
+          pickStr('boundary_east_ne'), pickStr('boundary_east_en'), pickStr('boundary_west_ne'), pickStr('boundary_west_en'),
+          pickStr('boundary_north_ne'), pickStr('boundary_north_en'), pickStr('boundary_south_ne'), pickStr('boundary_south_en'),
+          pickNum('gps_lat'), pickNum('gps_lng'), pickStr('google_maps_url')
+        ]
+      );
+      return json({ ok: true, profile: await dbGet(db, 'SELECT * FROM project_profile WHERE id = 1') });
+    }
+
+    // Display Settings (ADMIN ONLY)
+    if (path === '/api/admin/display-settings' || path.startsWith('/api/admin/display-settings/')) {
+      if (!isAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+    }
+    if (path === '/api/admin/display-settings' && method === 'GET') {
+      return json({ ok: true, displayConfig: await getDisplayConfig(db) });
+    }
+    if (path === '/api/admin/display-settings' && method === 'PUT') {
+      const { fields: b } = await readBody(request);
+      const current = await getDisplayConfig(db);
+      const patch = (b.displayConfig && typeof b.displayConfig === 'object')
+        ? b.displayConfig
+        : ((b.config && typeof b.config === 'object') ? b.config : b);
+      const merged = mergeDisplayConfig({ ...current, ...patch });
+      const jsonStr = JSON.stringify(merged);
+      await dbRun(
+        db,
+        `INSERT INTO site_settings (key, value_ne, value_en, updated_at)
+         VALUES ('display_config', ?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value_ne=excluded.value_ne, value_en=excluded.value_en, updated_at=datetime('now')`,
+        [jsonStr, jsonStr]
+      );
+      return json({ ok: true, displayConfig: merged });
+    }
+
+    // Land Parcels
+    if (path === '/api/admin/parcels' && method === 'GET') {
+      const status = url.searchParams.get('status');
+      const landType = url.searchParams.get('land_type');
+      const ward = url.searchParams.get('ward');
+      const q = url.searchParams.get('q');
+      let sql = 'SELECT * FROM land_parcels WHERE 1=1';
+      const params = [];
+      if (status && status !== 'all') {
+        sql += ' AND lalpurja_status = ?';
+        params.push(String(status).trim());
+      }
+      if (landType && landType !== 'all') {
+        sql += ' AND land_type = ?';
+        params.push(String(landType).trim());
+      }
+      if (ward && ward !== 'all') {
+        sql += ' AND sabik_ward = ?';
+        params.push(NepalArea.toAsciiDigits(String(ward)).trim());
+      }
+      if (q && String(q).trim()) {
+        const qRaw = String(q).trim();
+        const qAscii = NepalArea.toAsciiDigits(qRaw);
+        const likeRaw = `%${qRaw}%`;
+        const likeAscii = `%${qAscii}%`;
+        sql += ` AND (sabik_kitta_no LIKE ? OR new_kitta_no LIKE ? OR map_sheet_no LIKE ? OR new_plot_no LIKE ? OR lalpurja_no LIKE ? OR owner_name_ne LIKE ? OR owner_name_en LIKE ? OR phone LIKE ?)`;
+        params.push(likeAscii, likeAscii, likeAscii, likeAscii, likeRaw, likeRaw, likeRaw, likeRaw);
+      }
+      sql += ' ORDER BY sabik_ward ASC, sabik_kitta_no ASC, id ASC';
+      return json({ ok: true, parcels: await dbAll(db, sql, params) });
+    }
+    if (path === '/api/admin/parcels/bulk' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const rows = Array.isArray(b) ? b : (Array.isArray(b.parcels) ? b.parcels : null);
+      if (!rows || !rows.length) {
+        return json({ ok: false, error: 'Provide a non-empty parcels array' }, 400);
+      }
+      let inserted = 0;
+      let updated = 0;
+      const errors = [];
+      const upsert = b.upsert !== false;
+      for (let idx = 0; idx < rows.length; idx++) {
+        const raw = rows[idx];
+        if (!raw || typeof raw !== 'object') {
+          errors.push({ index: idx, error: 'Invalid row object' });
+          continue;
+        }
+        const kitta = NepalArea.toAsciiDigits(String(raw.sabik_kitta_no || '')).trim();
+        const ownerNe = String(raw.owner_name_ne || raw.owner_name_en || '').trim();
+        if (!kitta || !ownerNe) {
+          errors.push({ index: idx, error: 'sabik_kitta_no and owner_name_ne (or owner_name_en) are required' });
+          continue;
+        }
+        const ward = NepalArea.toAsciiDigits(String(raw.sabik_ward || '10')).trim() || '10';
+        let existing = null;
+        if (upsert) {
+          existing = raw.id
+            ? await dbGet(db, 'SELECT * FROM land_parcels WHERE id = ?', [Number(raw.id)])
+            : await dbGet(db, 'SELECT * FROM land_parcels WHERE sabik_ward = ? AND sabik_kitta_no = ?', [ward, kitta]);
+        }
+        const p = normalizeParcelData({ ...raw, sabik_ward: ward, sabik_kitta_no: kitta, owner_name_ne: ownerNe }, existing);
+        if (existing) {
+          await dbRun(
+            db,
+            `UPDATE land_parcels SET sabik_ward=?, sabik_kitta_no=?, map_sheet_no=?, owner_name_ne=?, owner_name_en=?, phone=?, land_type=?, original_area_sqm=?, original_area_rapd=?, original_area_bkd=?, deduction_pct=?, returned_area_sqm=?, returned_area_rapd=?, returned_area_bkd=?, new_block_no=?, new_plot_no=?, new_kitta_no=?, road_width_m=?, lalpurja_status=?, lalpurja_no=?, remarks_ne=?, remarks_en=?, is_public_visible=?, updated_at=datetime('now') WHERE id=?`,
+            [
+              p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+              p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+              p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+              p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+              p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible,
+              existing.id
+            ]
+          );
+          updated += 1;
+        } else {
+          await dbRun(
+            db,
+            `INSERT INTO land_parcels (sabik_ward, sabik_kitta_no, map_sheet_no, owner_name_ne, owner_name_en, phone, land_type, original_area_sqm, original_area_rapd, original_area_bkd, deduction_pct, returned_area_sqm, returned_area_rapd, returned_area_bkd, new_block_no, new_plot_no, new_kitta_no, road_width_m, lalpurja_status, lalpurja_no, remarks_ne, remarks_en, is_public_visible) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+              p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+              p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+              p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+              p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible
+            ]
+          );
+          inserted += 1;
+        }
+      }
+      return json({ ok: true, inserted, updated, total: inserted + updated, errors }, 201);
+    }
+    if (path === '/api/admin/parcels' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const kitta = NepalArea.toAsciiDigits(String(b.sabik_kitta_no || '')).trim();
+      const ownerNe = String(b.owner_name_ne || b.owner_name_en || '').trim();
+      if (!kitta || !ownerNe) {
+        return json({ ok: false, error: 'sabik_kitta_no and owner_name_ne (or owner_name_en) are required' }, 400);
+      }
+      const p = normalizeParcelData({ ...b, sabik_kitta_no: kitta, owner_name_ne: ownerNe }, null);
+      const res = await dbRun(
+        db,
+        `INSERT INTO land_parcels (sabik_ward, sabik_kitta_no, map_sheet_no, owner_name_ne, owner_name_en, phone, land_type, original_area_sqm, original_area_rapd, original_area_bkd, deduction_pct, returned_area_sqm, returned_area_rapd, returned_area_bkd, new_block_no, new_plot_no, new_kitta_no, road_width_m, lalpurja_status, lalpurja_no, remarks_ne, remarks_en, is_public_visible) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+          p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+          p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+          p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+          p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible
+        ]
+      );
+      return json({ ok: true, parcel: await dbGet(db, 'SELECT * FROM land_parcels WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const parcelMatch = path.match(/^\/api\/admin\/parcels\/(\d+)$/);
+    if (parcelMatch) {
+      const id = Number(parcelMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM land_parcels WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Parcel not found' }, 404);
+        const { fields: b } = await readBody(request);
+        const p = normalizeParcelData(b, ex);
+        await dbRun(
+          db,
+          `UPDATE land_parcels SET sabik_ward=?, sabik_kitta_no=?, map_sheet_no=?, owner_name_ne=?, owner_name_en=?, phone=?, land_type=?, original_area_sqm=?, original_area_rapd=?, original_area_bkd=?, deduction_pct=?, returned_area_sqm=?, returned_area_rapd=?, returned_area_bkd=?, new_block_no=?, new_plot_no=?, new_kitta_no=?, road_width_m=?, lalpurja_status=?, lalpurja_no=?, remarks_ne=?, remarks_en=?, is_public_visible=?, updated_at=datetime('now') WHERE id=?`,
+          [
+            p.sabik_ward, p.sabik_kitta_no, p.map_sheet_no, p.owner_name_ne, p.owner_name_en, p.phone,
+            p.land_type, p.original_area_sqm, p.original_area_rapd, p.original_area_bkd,
+            p.deduction_pct, p.returned_area_sqm, p.returned_area_rapd, p.returned_area_bkd,
+            p.new_block_no, p.new_plot_no, p.new_kitta_no, p.road_width_m,
+            p.lalpurja_status, p.lalpurja_no, p.remarks_ne, p.remarks_en, p.is_public_visible, id
+          ]
+        );
+        return json({ ok: true, parcel: await dbGet(db, 'SELECT * FROM land_parcels WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM land_parcels WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Parcel not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Financial Records
+    if (path === '/api/admin/financials' && method === 'GET') {
+      return json({ ok: true, financials: await dbAll(db, 'SELECT * FROM financial_records ORDER BY sort_order ASC, id ASC') });
+    }
+    if (path === '/api/admin/financials' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const titleNe = String(b.title_ne || b.title_en || '').trim();
+      const titleEn = String(b.title_en || b.title_ne || '').trim();
+      if (!titleNe && !titleEn) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM financial_records');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
+        db,
+        `INSERT INTO financial_records (record_type, title_ne, title_en, fiscal_year_bs, category_ne, category_en, planned_amount_npr, actual_amount_npr, percentage, status_ne, status_en, remarks_ne, remarks_en, is_visible, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          sanitizeCategory(b.record_type, 'funding_source'), titleNe, titleEn,
+          String(b.fiscal_year_bs || '').trim(), String(b.category_ne || '').trim(), String(b.category_en || '').trim(),
+          Number(b.planned_amount_npr || 0), Number(b.actual_amount_npr || 0), Number(b.percentage || 0),
+          String(b.status_ne || '').trim(), String(b.status_en || '').trim(),
+          String(b.remarks_ne || '').trim(), String(b.remarks_en || '').trim(),
+          b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1, sortOrder
+        ]
+      );
+      const created = await dbGet(db, 'SELECT * FROM financial_records WHERE id = ?', [res.lastInsertRowid]);
+      return json({ ok: true, record: created, financial: created }, 201);
+    }
+    const finMatch = path.match(/^\/api\/admin\/financials\/(\d+)$/);
+    if (finMatch) {
+      const id = Number(finMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM financial_records WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Financial record not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE financial_records SET record_type=?, title_ne=?, title_en=?, fiscal_year_bs=?, category_ne=?, category_en=?, planned_amount_npr=?, actual_amount_npr=?, percentage=?, status_ne=?, status_en=?, remarks_ne=?, remarks_en=?, is_visible=?, sort_order=? WHERE id=?`,
+          [
+            b.record_type !== undefined ? sanitizeCategory(b.record_type, ex.record_type) : ex.record_type,
+            b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en, b.fiscal_year_bs ?? ex.fiscal_year_bs,
+            b.category_ne ?? ex.category_ne, b.category_en ?? ex.category_en,
+            b.planned_amount_npr !== undefined ? Number(b.planned_amount_npr || 0) : ex.planned_amount_npr,
+            b.actual_amount_npr !== undefined ? Number(b.actual_amount_npr || 0) : ex.actual_amount_npr,
+            b.percentage !== undefined ? Number(b.percentage || 0) : ex.percentage,
+            b.status_ne ?? ex.status_ne, b.status_en ?? ex.status_en,
+            b.remarks_ne ?? ex.remarks_ne, b.remarks_en ?? ex.remarks_en,
+            b.is_visible !== undefined ? toBoolInt(b.is_visible, ex.is_visible) : ex.is_visible,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        const updated = await dbGet(db, 'SELECT * FROM financial_records WHERE id = ?', [id]);
+        return json({ ok: true, record: updated, financial: updated });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM financial_records WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Financial record not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Contribution Rules
+    if (path === '/api/admin/contribution-rules' && method === 'GET') {
+      return json({ ok: true, rules: await dbAll(db, 'SELECT * FROM contribution_rules ORDER BY sort_order ASC, id ASC') });
+    }
+    if (path === '/api/admin/contribution-rules' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const nameNe = String(b.rule_name_ne || b.rule_name_en || '').trim();
+      const nameEn = String(b.rule_name_en || b.rule_name_ne || '').trim();
+      if (!nameNe && !nameEn) return json({ ok: false, error: 'rule_name_ne or rule_name_en is required' }, 400);
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM contribution_rules');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
+        db,
+        `INSERT INTO contribution_rules (rule_name_ne, rule_name_en, road_width_m, plot_size_range_ne, plot_size_range_en, deduction_pct, description_ne, description_en, is_visible, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          nameNe, nameEn, String(b.road_width_m || '').trim(),
+          String(b.plot_size_range_ne || '').trim(), String(b.plot_size_range_en || '').trim(),
+          Number(b.deduction_pct || 0),
+          String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
+          b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1, sortOrder
+        ]
+      );
+      return json({ ok: true, rule: await dbGet(db, 'SELECT * FROM contribution_rules WHERE id = ?', [res.lastInsertRowid]) }, 201);
+    }
+    const ruleMatch = path.match(/^\/api\/admin\/contribution-rules\/(\d+)$/);
+    if (ruleMatch) {
+      const id = Number(ruleMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM contribution_rules WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Contribution rule not found' }, 404);
+        const { fields: b } = await readBody(request);
+        await dbRun(
+          db,
+          `UPDATE contribution_rules SET rule_name_ne=?, rule_name_en=?, road_width_m=?, plot_size_range_ne=?, plot_size_range_en=?, deduction_pct=?, description_ne=?, description_en=?, is_visible=?, sort_order=? WHERE id=?`,
+          [
+            b.rule_name_ne ?? ex.rule_name_ne, b.rule_name_en ?? ex.rule_name_en,
+            b.road_width_m ?? ex.road_width_m,
+            b.plot_size_range_ne ?? ex.plot_size_range_ne, b.plot_size_range_en ?? ex.plot_size_range_en,
+            b.deduction_pct !== undefined ? Number(b.deduction_pct || 0) : ex.deduction_pct,
+            b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.is_visible !== undefined ? toBoolInt(b.is_visible, ex.is_visible) : ex.is_visible,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        return json({ ok: true, rule: await dbGet(db, 'SELECT * FROM contribution_rules WHERE id = ?', [id]) });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM contribution_rules WHERE id = ?', [id]);
+        if (!r.changes) return json({ ok: false, error: 'Contribution rule not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+
+    // Custom Sections & Entries
+    if (path === '/api/admin/custom-sections' && method === 'GET') {
+      const [sections, entries] = await Promise.all([
+        dbAll(db, 'SELECT * FROM custom_sections ORDER BY sort_order ASC, id ASC'),
+        dbAll(db, 'SELECT * FROM custom_entries ORDER BY sort_order ASC, id ASC')
+      ]);
+      const byId = {};
+      for (const e of entries) {
+        if (!byId[e.section_id]) byId[e.section_id] = [];
+        byId[e.section_id].push(e);
+      }
+      return json({ ok: true, sections: sections.map((s) => formatCustomSection(s, byId)) });
+    }
+    if (path === '/api/admin/custom-sections' && method === 'POST') {
+      const { fields: b } = await readBody(request);
+      const titleNe = String(b.title_ne || b.title_en || '').trim();
+      const titleEn = String(b.title_en || b.title_ne || '').trim();
+      if (!titleNe && !titleEn) return json({ ok: false, error: 'title_ne or title_en is required' }, 400);
+      let slug = toSlug(b.slug || titleEn || titleNe, 'section');
+      if (await dbGet(db, 'SELECT id FROM custom_sections WHERE slug = ?', [slug])) {
+        slug = `${slug}-${Date.now()}`;
+      }
+      let columnsJson = '[]';
+      if (Array.isArray(b.columns)) {
+        columnsJson = JSON.stringify(b.columns);
+      } else if (typeof b.columns_json === 'string') {
+        columnsJson = JSON.stringify(safeJsonParse(b.columns_json, []));
+      }
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM custom_sections');
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
+        db,
+        `INSERT INTO custom_sections (slug, title_ne, title_en, description_ne, description_en, target_page, display_style, columns_json, is_visible, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          slug, titleNe, titleEn,
+          String(b.description_ne || '').trim(), String(b.description_en || '').trim(),
+          sanitizeCategory(b.target_page, 'about'),
+          sanitizeCategory(b.display_style, 'table'),
+          columnsJson,
+          b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1,
+          sortOrder
+        ]
+      );
+      const section = await dbGet(db, 'SELECT * FROM custom_sections WHERE id = ?', [res.lastInsertRowid]);
+      return json({ ok: true, section: formatCustomSection(section, {}) }, 201);
+    }
+    const csEntriesMatch = path.match(/^\/api\/admin\/custom-sections\/(\d+)\/entries$/);
+    if (csEntriesMatch && method === 'POST') {
+      const sectionId = Number(csEntriesMatch[1]);
+      const section = await dbGet(db, 'SELECT id FROM custom_sections WHERE id = ?', [sectionId]);
+      if (!section) return json({ ok: false, error: 'Custom section not found' }, 404);
+      const { fields: b } = await readBody(request);
+      let dataJson = '{}';
+      if (b.data && typeof b.data === 'object') {
+        dataJson = JSON.stringify(b.data);
+      } else if (typeof b.data_json === 'string') {
+        dataJson = JSON.stringify(safeJsonParse(b.data_json, {}));
+      }
+      const maxRow = await dbGet(db, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM custom_entries WHERE section_id = ?', [sectionId]);
+      const sortOrder = b.sort_order !== undefined && b.sort_order !== '' ? Number(b.sort_order) : Number(maxRow?.max_sort || 0) + 1;
+      const res = await dbRun(
+        db,
+        'INSERT INTO custom_entries (section_id, data_json, is_visible, sort_order) VALUES (?, ?, ?, ?)',
+        [sectionId, dataJson, b.is_visible !== undefined ? toBoolInt(b.is_visible, 1) : 1, sortOrder]
+      );
+      const entry = await dbGet(db, 'SELECT * FROM custom_entries WHERE id = ?', [res.lastInsertRowid]);
+      return json({ ok: true, entry: { ...entry, data: safeJsonParse(entry.data_json, {}) } }, 201);
+    }
+    const csEntryIdMatch = path.match(/^\/api\/admin\/custom-sections\/(\d+)\/entries\/(\d+)$/);
+    if (csEntryIdMatch) {
+      const sectionId = Number(csEntryIdMatch[1]);
+      const entryId = Number(csEntryIdMatch[2]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM custom_entries WHERE id = ? AND section_id = ?', [entryId, sectionId]);
+        if (!ex) return json({ ok: false, error: 'Custom entry not found' }, 404);
+        const { fields: b } = await readBody(request);
+        let dataJson = ex.data_json;
+        if (b.data && typeof b.data === 'object') {
+          dataJson = JSON.stringify(b.data);
+        } else if (b.data_json !== undefined) {
+          dataJson = typeof b.data_json === 'string'
+            ? JSON.stringify(safeJsonParse(b.data_json, {}))
+            : JSON.stringify(b.data_json || {});
+        }
+        await dbRun(
+          db,
+          'UPDATE custom_entries SET data_json=?, is_visible=?, sort_order=? WHERE id=? AND section_id=?',
+          [
+            dataJson,
+            b.is_visible !== undefined ? toBoolInt(b.is_visible, ex.is_visible) : ex.is_visible,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order,
+            entryId, sectionId
+          ]
+        );
+        const entry = await dbGet(db, 'SELECT * FROM custom_entries WHERE id = ?', [entryId]);
+        return json({ ok: true, entry: { ...entry, data: safeJsonParse(entry.data_json, {}) } });
+      }
+      if (method === 'DELETE') {
+        const r = await dbRun(db, 'DELETE FROM custom_entries WHERE id = ? AND section_id = ?', [entryId, sectionId]);
+        if (!r.changes) return json({ ok: false, error: 'Custom entry not found' }, 404);
+        return json({ ok: true });
+      }
+    }
+    const csIdMatch = path.match(/^\/api\/admin\/custom-sections\/(\d+)$/);
+    if (csIdMatch) {
+      const id = Number(csIdMatch[1]);
+      if (method === 'PUT') {
+        const ex = await dbGet(db, 'SELECT * FROM custom_sections WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Custom section not found' }, 404);
+        const { fields: b } = await readBody(request);
+        let slug = ex.slug;
+        if (b.slug !== undefined && String(b.slug).trim() !== '') {
+          const nextSlug = toSlug(b.slug, 'section');
+          if (nextSlug !== ex.slug && await dbGet(db, 'SELECT id FROM custom_sections WHERE slug = ? AND id != ?', [nextSlug, id])) {
+            return json({ ok: false, error: 'Slug already in use' }, 409);
+          }
+          slug = nextSlug;
+        }
+        let columnsJson = ex.columns_json;
+        if (Array.isArray(b.columns)) {
+          columnsJson = JSON.stringify(b.columns);
+        } else if (b.columns_json !== undefined) {
+          columnsJson = typeof b.columns_json === 'string'
+            ? JSON.stringify(safeJsonParse(b.columns_json, []))
+            : JSON.stringify(b.columns_json || []);
+        }
+        await dbRun(
+          db,
+          `UPDATE custom_sections SET slug=?, title_ne=?, title_en=?, description_ne=?, description_en=?, target_page=?, display_style=?, columns_json=?, is_visible=?, sort_order=? WHERE id=?`,
+          [
+            slug, b.title_ne ?? ex.title_ne, b.title_en ?? ex.title_en,
+            b.description_ne ?? ex.description_ne, b.description_en ?? ex.description_en,
+            b.target_page !== undefined ? sanitizeCategory(b.target_page, ex.target_page) : ex.target_page,
+            b.display_style !== undefined ? sanitizeCategory(b.display_style, ex.display_style) : ex.display_style,
+            columnsJson,
+            b.is_visible !== undefined ? toBoolInt(b.is_visible, ex.is_visible) : ex.is_visible,
+            b.sort_order !== undefined ? Number(b.sort_order) : ex.sort_order, id
+          ]
+        );
+        const [updated, entries] = await Promise.all([
+          dbGet(db, 'SELECT * FROM custom_sections WHERE id = ?', [id]),
+          dbAll(db, 'SELECT * FROM custom_entries WHERE section_id = ? ORDER BY sort_order ASC, id ASC', [id])
+        ]);
+        return json({ ok: true, section: formatCustomSection(updated, { [id]: entries }) });
+      }
+      if (method === 'DELETE') {
+        const ex = await dbGet(db, 'SELECT id FROM custom_sections WHERE id = ?', [id]);
+        if (!ex) return json({ ok: false, error: 'Custom section not found' }, 404);
+        await dbRun(db, 'DELETE FROM custom_entries WHERE section_id = ?', [id]);
+        await dbRun(db, 'DELETE FROM custom_sections WHERE id = ?', [id]);
+        return json({ ok: true });
+      }
+    }
+
+    // Settings (ADMIN ONLY)
+    if (path === '/api/admin/settings' || path.startsWith('/api/admin/settings/')) {
+      if (!isAdmin) return json({ ok: false, error: 'Admin access required' }, 403);
+    }
     if (path === '/api/admin/settings' && method === 'GET') {
-      return json({ ok: true, settings: await getSettingsMap(db) });
+      const rows = await dbAll(db, 'SELECT key, value_ne, value_en, updated_at FROM site_settings ORDER BY key ASC');
+      const settings = {};
+      for (const r of rows) settings[r.key] = { ne: r.value_ne, en: r.value_en };
+      return json({ ok: true, settings, rows });
     }
     if (path === '/api/admin/settings' && method === 'PUT') {
       const { fields: b } = await readBody(request);
-      if (b.settings && typeof b.settings === 'object') {
-        for (const [k, val] of Object.entries(b.settings)) {
-          await dbRun(
-            db,
-            `INSERT INTO site_settings (key, value_ne, value_en, updated_at) VALUES (?, ?, ?, datetime('now'))
-             ON CONFLICT(key) DO UPDATE SET value_ne=excluded.value_ne, value_en=excluded.value_en, updated_at=datetime('now')`,
-            [k, String(val.ne ?? ''), String(val.en ?? '')]
-          );
-        }
-      } else if (b.key) {
+      const upsert = async (key, valNe, valEn) => {
         await dbRun(
           db,
           `INSERT INTO site_settings (key, value_ne, value_en, updated_at) VALUES (?, ?, ?, datetime('now'))
            ON CONFLICT(key) DO UPDATE SET value_ne=excluded.value_ne, value_en=excluded.value_en, updated_at=datetime('now')`,
-          [String(b.key), String(b.value_ne ?? ''), String(b.value_en ?? '')]
+          [String(key).trim(), String(valNe ?? ''), String(valEn ?? '')]
         );
+      };
+      if (b.key) {
+        await upsert(b.key, b.value_ne ?? b.ne ?? '', b.value_en ?? b.en ?? '');
+      } else if (Array.isArray(b.settings)) {
+        for (const item of b.settings) {
+          if (item && item.key) {
+            await upsert(item.key, item.value_ne ?? item.ne ?? '', item.value_en ?? item.en ?? '');
+          }
+        }
+      } else if (b.settings && typeof b.settings === 'object') {
+        for (const [k, val] of Object.entries(b.settings)) {
+          if (val && typeof val === 'object') {
+            await upsert(k, val.value_ne ?? val.ne ?? '', val.value_en ?? val.en ?? '');
+          }
+        }
       } else {
-        return json({ ok: false, error: 'Provide { key, value_ne, value_en } or { settings: {...} }' }, 400);
+        return json({ ok: false, error: 'Provide { key, value_ne, value_en } or { settings }' }, 400);
       }
       return json({ ok: true, settings: await getSettingsMap(db) });
     }

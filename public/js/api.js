@@ -5,7 +5,7 @@
 
 (function () {
     const USER_CACHE_KEY = 'baireni_user_cache_v1';
-    const BOOTSTRAP_CACHE_KEY = 'baireni_bootstrap_cache_v1';
+    const BOOTSTRAP_CACHE_KEY = 'baireni_bootstrap_cache_v2';
     const FLASH_TOAST_KEY = 'baireni_flash_toast_v1';
     const BOOTSTRAP_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -276,14 +276,14 @@
 
     function buildAuthMarkup(user, I18N) {
         if (user) {
-            const isAdmin = user.role === 'admin';
-            const dest = isAdmin ? '/admin.html' : '/portal.html';
-            const label = isAdmin ? I18N.t('auth.admin') : I18N.t('auth.portal');
-            const icon = isAdmin ? 'fa-shield-halved' : 'fa-user-circle';
+            const isStaff = user.role === 'admin' || user.role === 'officer';
+            const dest = isStaff ? '/admin.html' : '/portal.html';
+            const label = isStaff ? I18N.t('auth.admin') : I18N.t('auth.portal');
+            const icon = isStaff ? 'fa-shield-halved' : 'fa-user-circle';
             return {
                 key: `user:${user.id}:${user.role}:${I18N.getLang()}`,
                 html: `
-                    <a href="${dest}" class="top-auth-btn ${isAdmin ? 'admin-pill' : ''}">
+                    <a href="${dest}" class="top-auth-btn ${isStaff ? 'admin-pill' : ''}">
                         <i class="fas ${icon}"></i> ${escapeHtml(label)}
                     </a>
                     <button type="button" class="top-logout-btn" id="globalLogoutBtn">

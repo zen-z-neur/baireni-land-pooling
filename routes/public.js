@@ -1,7 +1,44 @@
 const express = require('express');
-const { all, get, run } = require('../db/database');
+const { all, get, run, getDisplayConfig } = require('../db/database');
+const NepalArea = require('../public/js/nepal-area');
 
 const router = express.Router();
+
+function safeJsonParse(str, fallback) {
+  try {
+    const val = JSON.parse(str);
+    return val !== null && val !== undefined ? val : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function getPublicCustomSections(targetPage) {
+  let sections;
+  if (targetPage && targetPage !== 'all') {
+    sections = all(
+      'SELECT * FROM custom_sections WHERE is_visible = 1 AND target_page = ? ORDER BY sort_order ASC, id ASC',
+      [String(targetPage).trim()]
+    );
+  } else {
+    sections = all('SELECT * FROM custom_sections WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+  }
+  if (!sections.length) return [];
+  const entries = all('SELECT * FROM custom_entries WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+  const bySection = {};
+  for (const e of entries) {
+    if (!bySection[e.section_id]) bySection[e.section_id] = [];
+    bySection[e.section_id].push({
+      ...e,
+      data: safeJsonParse(e.data_json, {})
+    });
+  }
+  return sections.map((s) => ({
+    ...s,
+    columns: safeJsonParse(s.columns_json, []),
+    entries: bySection[s.id] || []
+  }));
+}
 
 function getSettingsMap() {
   const rows = all('SELECT key, value_ne, value_en FROM site_settings');
@@ -30,8 +67,10 @@ function getCommitteesWithMembers() {
 router.get('/bootstrap', (req, res) => {
   try {
     const settings = getSettingsMap();
+    const displayConfig = getDisplayConfig();
+    const projectProfile = get('SELECT * FROM project_profile WHERE id = 1') || null;
     const stats = all('SELECT * FROM core_stats ORDER BY sort_order ASC, id ASC');
-    const landUse = all('SELECT * FROM land_use ORDER BY sort_order ASC, id ASC');
+    const landUse = all('SELECT * FROM land_use WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
     const infrastructure = all('SELECT * FROM infrastructure ORDER BY sort_order ASC, id ASC');
     const workflow = all('SELECT * FROM workflow_steps ORDER BY step_no ASC');
     const progressSummary = all(`SELECT * FROM progress_items WHERE item_type = 'summary' ORDER BY sort_order ASC, id ASC`);
@@ -41,10 +80,15 @@ router.get('/bootstrap', (req, res) => {
     const featuredGallery = all(`SELECT * FROM gallery_photos ORDER BY is_featured DESC, sort_order ASC, id ASC LIMIT 8`);
     const committees = getCommitteesWithMembers();
     const keyContacts = all(`SELECT * FROM committee_members WHERE is_key_contact = 1 ORDER BY committee_id DESC, sort_order ASC`);
+    const financials = all('SELECT * FROM financial_records WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    const contributionRules = all('SELECT * FROM contribution_rules WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    const customSections = getPublicCustomSections();
 
     res.json({
       ok: true,
       settings,
+      displayConfig,
+      projectProfile,
       stats,
       landUse,
       infrastructure,
@@ -55,7 +99,10 @@ router.get('/bootstrap', (req, res) => {
       featuredDocuments,
       featuredGallery,
       committees,
-      keyContacts
+      keyContacts,
+      financials,
+      contributionRules,
+      customSections
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to load bootstrap data' });
@@ -175,6 +222,130 @@ router.get('/progress', (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Failed to load progress data' });
+  }
+});
+
+// GET /api/public/parcels/lookup
+router.get('/parcels/lookup', (req, res) => {
+  try {
+    const displayConfig = getDisplayConfig();
+    if (!displayConfig.show_parcel_lookup) {
+      return res.json({ ok: true, enabled: false, parcels: [] });
+    }
+
+    const kitta = NepalArea.toAsciiDigits(String(req.query.kitta || '')).trim();
+    const sheet = NepalArea.toAsciiDigits(String(req.query.sheet || '')).trim();
+    const plot = NepalArea.toAsciiDigits(String(req.query.plot || '')).trim();
+    const owner = String(req.query.owner || '').trim();
+
+    if (!kitta && !sheet && !plot && !owner) {
+      return res.json({ ok: true, enabled: true, parcels: [] });
+    }
+
+    let sql = 'SELECT * FROM land_parcels WHERE is_public_visible = 1';
+    const params = [];
+
+    if (kitta) {
+      const like = `%${kitta}%`;
+      sql += ' AND (sabik_kitta_no LIKE ? OR new_kitta_no LIKE ?)';
+      params.push(like, like);
+    }
+    if (sheet) {
+      sql += ' AND map_sheet_no LIKE ?';
+      params.push(`%${sheet}%`);
+    }
+    if (plot) {
+      const like = `%${plot}%`;
+      sql += ' AND (new_plot_no LIKE ? OR new_block_no LIKE ?)';
+      params.push(like, like);
+    }
+    if (owner) {
+      const like = `%${owner}%`;
+      sql += ' AND (owner_name_ne LIKE ? OR owner_name_en LIKE ?)';
+      params.push(like, like);
+    }
+
+    sql += ' ORDER BY sabik_kitta_no ASC, id ASC LIMIT 50';
+    const rows = all(sql, params);
+
+    const parcels = rows.map((p) => {
+      const out = {
+        id: p.id,
+        land_type: p.land_type,
+        remarks_ne: p.remarks_ne || '',
+        remarks_en: p.remarks_en || ''
+      };
+      if (displayConfig.parcel_show_owner_name) {
+        out.owner_name_ne = p.owner_name_ne;
+        out.owner_name_en = p.owner_name_en;
+      }
+      if (displayConfig.parcel_show_sabik_kitta) {
+        out.sabik_ward = p.sabik_ward;
+        out.sabik_kitta_no = p.sabik_kitta_no;
+        out.map_sheet_no = p.map_sheet_no;
+      }
+      if (displayConfig.parcel_show_new_plot) {
+        out.new_block_no = p.new_block_no;
+        out.new_plot_no = p.new_plot_no;
+        out.new_kitta_no = p.new_kitta_no;
+        out.road_width_m = p.road_width_m;
+      }
+      if (displayConfig.parcel_show_deduction_pct) {
+        out.deduction_pct = p.deduction_pct;
+      }
+      if (displayConfig.parcel_show_lalpurja_status) {
+        out.lalpurja_status = p.lalpurja_status;
+        out.lalpurja_no = p.lalpurja_no;
+      }
+      if (displayConfig.parcel_show_area_sqm) {
+        out.original_area_sqm = p.original_area_sqm;
+        out.returned_area_sqm = p.returned_area_sqm;
+      }
+      if (displayConfig.parcel_show_area_rapd) {
+        out.original_area_rapd = p.original_area_rapd;
+        out.returned_area_rapd = p.returned_area_rapd;
+      }
+      if (displayConfig.parcel_show_area_bkd) {
+        out.original_area_bkd = p.original_area_bkd;
+        out.returned_area_bkd = p.returned_area_bkd;
+      }
+      return out;
+    });
+
+    res.json({ ok: true, enabled: true, parcels });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to look up parcels' });
+  }
+});
+
+// GET /api/public/financials
+router.get('/financials', (req, res) => {
+  try {
+    const financials = all('SELECT * FROM financial_records WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    const projectProfile = get('SELECT id, total_cost_npr, municipal_seed_pct, tdf_loan_pct, federal_grant_npr, sales_plots_count FROM project_profile WHERE id = 1') || null;
+    res.json({ ok: true, financials, projectProfile });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load financial records' });
+  }
+});
+
+// GET /api/public/contribution-rules
+router.get('/contribution-rules', (req, res) => {
+  try {
+    const rules = all('SELECT * FROM contribution_rules WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    res.json({ ok: true, rules });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load contribution rules' });
+  }
+});
+
+// GET /api/public/custom-sections
+router.get('/custom-sections', (req, res) => {
+  try {
+    const sections = getPublicCustomSections(req.query.page);
+    res.json({ ok: true, sections });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Failed to load custom sections' });
   }
 });
 

@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
-const { getDb, closeDb } = require('./database');
+const { getDb, closeDb, DEFAULT_DISPLAY_CONFIG } = require('./database');
+const NepalArea = require('../public/js/nepal-area');
 
 function seed() {
   const db = getDb();
@@ -11,6 +12,12 @@ function seed() {
   // Clear existing data in dependency-safe order for idempotent re-seeding
   db.exec(`
     PRAGMA foreign_keys = OFF;
+    DELETE FROM custom_entries;
+    DELETE FROM custom_sections;
+    DELETE FROM contribution_rules;
+    DELETE FROM financial_records;
+    DELETE FROM land_parcels;
+    DELETE FROM project_profile;
     DELETE FROM bookmarks;
     DELETE FROM grievances;
     DELETE FROM sessions;
@@ -104,7 +111,8 @@ function seed() {
     ['future_phase2_title', 'बृहत बैरेनी जग्गा एकीकरण आयोजना (दोस्रो चरण)', 'Greater Baireni Land Pooling Project (Phase II)'],
     ['future_phase2_desc', 'पहिलो चरण (२६१ रोपनी) को सफलता र स्थानीयको सकारात्मक सहभागितालाई आधार बनाई व्यास नगरपालिका वडा नं. १० मा १,५३६ रोपनी क्षेत्रफल समेट्ने गरी दोस्रो चरणको आयोजना अघि बढाइएको छ। यस आयोजनाको DPR शहरी विकास तथा भवन निर्माण विभाग (DUDBC) मार्फत तयार गर्ने प्रक्रिया अघि बढेको छ।', 'Building on the success of Phase I (261 Ropani), Phase II is advancing across 1,536 Ropani in Vyas Ward-10, with the Detailed Project Report (DPR) under preparation via DUDBC.'],
     ['future_manahunkot_title', 'मानहुँकोट पर्यटकीय ग्राम - जग्गा एकीकरण आयोजना', 'Manahunkot Tourist Village Land Pooling Project'],
-    ['future_manahunkot_desc', 'दमौली बजार नजिकै प्राकृतिक दृष्टिले अत्यन्त आकर्षक पर्यटकीय गन्तव्य व्यास नगरपालिका वडा नं. ५ स्थित मानहुँकोटमा करिब ७०० रोपनी क्षेत्रफलमा पर्यटकीय ग्राम (Tourist Village) को रूपमा विकास गर्न जग्गा एकीकरण आयोजना सञ्चालन गर्ने संस्थागत तयारी भइरहेको छ।', 'Institutional preparation is underway to develop a planned Tourist Village across approx. 700 Ropani at Manahunkot (Vyas Ward-5), a premier scenic destination near Damauli.']
+    ['future_manahunkot_desc', 'दमौली बजार नजिकै प्राकृतिक दृष्टिले अत्यन्त आकर्षक पर्यटकीय गन्तव्य व्यास नगरपालिका वडा नं. ५ स्थित मानहुँकोटमा करिब ७०० रोपनी क्षेत्रफलमा पर्यटकीय ग्राम (Tourist Village) को रूपमा विकास गर्न जग्गा एकीकरण आयोजना सञ्चालन गर्ने संस्थागत तयारी भइरहेको छ।', 'Institutional preparation is underway to develop a planned Tourist Village across approx. 700 Ropani at Manahunkot (Vyas Ward-5), a premier scenic destination near Damauli.'],
+    ['display_config', JSON.stringify(DEFAULT_DISPLAY_CONFIG), JSON.stringify(DEFAULT_DISPLAY_CONFIG)]
   ];
   const insertSetting = db.prepare(`INSERT INTO site_settings (key, value_ne, value_en) VALUES (?, ?, ?)`);
   for (const row of settingsData) {
@@ -130,39 +138,49 @@ function seed() {
   const landUseData = [
     [
       'विकसित निजी घडेरी', 'Developed Residential Plots', 67.86, '90,647.49',
-      '१७८-२-३-३ रोपनी', '178-2-3-3 Ropani',
+      '१७८-२-३-३ रोपनी', '178-2-3-3 Ropani', 231, 1,
       'मूल जग्गाधनीहरूलाई चारकिल्ला मिलेका, सडक र पूर्वाधार पुगेका विकसित घडेरी फिर्ता गरिने क्षेत्र (९०,६४७.४९ व.मि.)',
       'Serviced residential plots with proper road access and utilities returned to original landowners (90,647.49 sq.m.)',
       '#1a5276', 'fas fa-home', 1
     ],
     [
       'बाटो र ढल सञ्जाल', 'Roads & Drainage Network', 19.34, '25,833.13',
-      '५०-१२-१-४ रोपनी', '50-12-1-4 Ropani',
+      '५०-१२-१-४ रोपनी', '50-12-1-4 Ropani', 0, 1,
       '८ मि., ७ मि., ६ मि. र ४ मि. चौडाइका कुल ४,१९१ मि. कालोपत्रे सडक तथा टिक ड्रेन नाला (२५,८३३.१३ व.मि.)',
       '4,191m blacktopped roads of 8m, 7m, 6m, and 4m widths with RCC tick-drain networks (25,833.13 sq.m.)',
       '#2980b9', 'fas fa-road', 2
     ],
     [
       'खुल्ला सार्वजनिक क्षेत्र र पार्क', 'Public Open Space & Park (DUDBC)', 8.05, '10,754.28',
-      '२१-२-०-४ रोपनी', '21-2-0-4 Ropani',
+      '२१-२-०-४ रोपनी', '21-2-0-4 Ropani', 0, 1,
       'वातावरण संरक्षण, हरित पार्क र बाल उद्यान — संघीय शहरी विकास कार्यालय (DUDBC) कास्की मार्फत करिब रु. ३ करोडको टेन्डर प्रक्रियामा (१०,७५४.२८ व.मि.)',
       'Green parks and community open space — approx. NPR 3 Crore tender via Federal DUDBC Kaski (10,754.28 sq.m.)',
       '#0f766e', 'fas fa-tree', 3
     ],
     [
       'बिक्रीयोग्य जग्गा (Sales Plot)', 'Sales Plots for TDF Loan Repayment', 4.75, '6,347.31',
-      '१२-७-२-३ रोपनी', '12-7-2-3 Ropani',
+      '१२-७-२-३ रोपनी', '12-7-2-3 Ropani', 16, 1,
       'नगर विकास कोष (TDF) को ७०% ऋण भुक्तानी तथा पूर्वाधार निर्माण खर्च जुटाउन आरक्षित घडेरी (६,३४७.३१ व.मि.)',
       'Reserve plots dedicated to repaying the 70% TDF loan and self-financing infrastructure costs (6,347.31 sq.m.)',
       '#d97706', 'fas fa-hand-holding-usd', 4
     ]
   ];
   const insertLandUse = db.prepare(`
-    INSERT INTO land_use (category_ne, category_en, percentage, area_sqm, area_ropani_ne, area_ropani_en, description_ne, description_en, color, icon, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO land_use (
+      category_ne, category_en, percentage, area_sqm, area_ropani_ne, area_ropani_en,
+      area_bkd_ne, area_bkd_en, plot_count, is_visible,
+      description_ne, description_en, color, icon, sort_order
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const row of landUseData) {
-    insertLandUse.run(...row);
+    const [catNe, catEn, pct, areaSqm, rapdNe, rapdEn, plotCount, isVisible, descNe, descEn, color, icon, sortOrder] = row;
+    const bkd = NepalArea.sqmToBkd(NepalArea.parseSqm(areaSqm));
+    insertLandUse.run(
+      catNe, catEn, pct, areaSqm, rapdNe, rapdEn,
+      `${bkd.ne} बिघा`, `${bkd.en} Bigha`, plotCount, isVisible,
+      descNe, descEn, color, icon, sortOrder
+    );
   }
 
   // 5. INFRASTRUCTURE (7 core items aligned with PPT/PDF)
@@ -726,6 +744,167 @@ function seed() {
   db.prepare(`INSERT INTO bookmarks (user_id, item_type, item_id) VALUES (?, 'notice', 1)`).run(citizenId);
   db.prepare(`INSERT INTO bookmarks (user_id, item_type, item_id) VALUES (?, 'document', 1)`).run(citizenId);
 
+  // 13. PROJECT PROFILE (single row id = 1)
+  const totalSqm = 133582.21;
+  const totalBkd = NepalArea.sqmToBkd(totalSqm);
+  db.prepare(`
+    INSERT INTO project_profile (
+      id, project_name_ne, project_name_en, phase_ne, phase_en,
+      province_ne, province_en, district_ne, district_en,
+      municipality_ne, municipality_en, ward_no, location_ne, location_en,
+      legal_basis_ne, legal_basis_en, gazette_date_bs, gazette_date_ad, gazette_ref,
+      total_area_sqm, total_area_rapd_ne, total_area_rapd_en, total_area_bkd_ne, total_area_bkd_en,
+      original_parcels, developed_plots, beneficiary_families, sales_plots_count, avg_deduction_pct,
+      total_cost_npr, municipal_seed_pct, tdf_loan_pct, federal_grant_npr,
+      project_status_ne, project_status_en,
+      boundary_east_ne, boundary_east_en, boundary_west_ne, boundary_west_en,
+      boundary_north_ne, boundary_north_en, boundary_south_ne, boundary_south_en,
+      gps_lat, gps_lng, google_maps_url
+    ) VALUES (
+      1, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?
+    )
+  `).run(
+    'बैरेनी जग्गा एकीकरण आयोजना', 'Baireni Land Pooling Project',
+    'प्रथम चरण', 'Phase - I',
+    'गण्डकी प्रदेश', 'Gandaki Province',
+    'तनहुँ जिल्ला', 'Tanahun District',
+    'व्यास नगरपालिका', 'Vyas Municipality',
+    '10',
+    'बैरेनी, व्यास नगरपालिका-१० (भोर्लेटार चोकबाट करिब ४ कि.मी. उत्तर)',
+    'Baireni, Vyas Municipality-10 (approx. 4 km north of Bhorletar Chowk)',
+    'नगर विकास ऐन, २०४५ तथा स्थानीय सरकार सञ्चालन ऐन, २०७४',
+    'Town Development Act 2045 BS & Local Government Operation Act 2074 BS',
+    '२०७८ फागुन ०२', '2022-02-14', 'नेपाल राजपत्र खण्ड ७१, संख्या ५४',
+    totalSqm, '२६२-९-१-० रोपनी', '262-9-1-0 Ropani',
+    `${totalBkd.ne} बिघा`, `${totalBkd.en} Bigha`,
+    347, 247, 231, 16, 32.14,
+    96248522.21, 30, 70, 30000000,
+    'जग्गा फिर्ता चरण, पूर्वाधार निर्माण करिब सम्पन्न',
+    'Land Return Phase, Infrastructure Near Completion',
+    'व्यास मार्गदेखि करिब ५० मिटर भित्र', 'Approx. 50m inward from Vyas Marg',
+    'मादी नदी कटानको माथिल्लो डिल', 'Upper ridge formed by Madi River bank',
+    'बोटेनी खोल्सी', 'Boteni Kholsi (Stream)',
+    'बोटे गाउँ जाने ९ मिटर पक्की सडक', '9m paved road leading to Bote Gaun',
+    27.9972881, 84.2539553, 'https://maps.app.goo.gl/1mKsbAi3sd88psxE6'
+  );
+
+  // 14. LAND PARCELS (कित्ता / Long Sheet Registry sample rows)
+  const insertParcel = db.prepare(`
+    INSERT INTO land_parcels (
+      sabik_ward, sabik_kitta_no, map_sheet_no, owner_name_ne, owner_name_en, phone,
+      land_type, original_area_sqm, original_area_rapd, original_area_bkd,
+      deduction_pct, returned_area_sqm, returned_area_rapd, returned_area_bkd,
+      new_block_no, new_plot_no, new_kitta_no, road_width_m,
+      lalpurja_status, lalpurja_no, remarks_ne, remarks_en, is_public_visible
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `);
+
+  const parcelSeeds = [
+    ['10', '142', '104-0852-12', 'राम बहादुर दरै', 'Ram Bahadur Darai', '+977 9846123456', 'raikar', 625.40, 32.0, 'B', '14', '1042', 7, 'shresta_matched', '', 'नापी तथा मालपोत स्रेस्ता मिलान भइसकेको', 'Survey and Land Revenue record reconciled'],
+    ['10', '118', '104-0852-11', 'श्रीराम कुँवर', 'Shriram Kunwar', '+977 9846541425', 'raikar', 1017.47, 34.0, 'A', '03', '1008', 8, 'lalpurja_issued', 'TN-10-2083-0041', 'नयाँ लालपुर्जा वितरण सम्पन्न', 'New Lalpurja issued'],
+    ['10', '215', '104-0852-14', 'सीता देवी पौडेल', 'Sita Devi Paudel', '+977 9846234567', 'raikar', 480.25, 30.0, 'B', '22', '1065', 6, 'survey_verified', '', 'स्थलगत सिमाना यकिन सम्पन्न', 'Field boundary demarcation verified'],
+    ['10', '289', '104-0852-15', 'खम बहादुर दरै', 'Kham Bahadur Darai', '+977 9846311223', 'raikar', 763.10, 32.5, 'C', '09', '1093', 7, 'shresta_matched', '', 'चक्लाबन्दी नक्सा अनुसार स्रेस्ता कायम', 'Record aligned with approved block plan'],
+    ['10', '304', '104-0852-16', 'होम बहादुर बोटे', 'Hom Bahadur Bote', '+977 9846455667', 'raikar', 355.80, 26.0, 'D', '05', '1118', 4, 'pending', '', 'सानो कित्ता योगदान सहुलियत लागू, प्रमाणीकरण बाँकी', 'Small-plot deduction relief applied; verification pending'],
+    ['10', '077', '104-0852-09', 'बैरेनी धार्मिक गुठी (प्रतिनिधि: भूमिलाल ढकाल)', 'Baireni Religious Guthi (Rep: Bhumilal Dhakal)', '', 'guthi', 890.50, 31.0, 'A', '17', '1027', 8, 'survey_verified', '', 'गुठी संस्थान ऐन २०३३ बमोजिम सहमति प्रक्रिया', 'Consent process per Guthi Corporation Act 2033 BS']
+  ];
+  for (const p of parcelSeeds) {
+    const [ward, kitta, sheet, nameNe, nameEn, phone, landType, origSqm, dedPct, blockNo, plotNo, newKitta, roadW, status, lpNo, remNe, remEn] = p;
+    const origRapd = NepalArea.sqmToRapd(origSqm);
+    const origBkd = NepalArea.sqmToBkd(origSqm);
+    const retSqm = Math.round(origSqm * (1 - dedPct / 100) * 100) / 100;
+    const retRapd = NepalArea.sqmToRapd(retSqm);
+    const retBkd = NepalArea.sqmToBkd(retSqm);
+    insertParcel.run(
+      ward, kitta, sheet, nameNe, nameEn, phone, landType,
+      origSqm, origRapd.en, origBkd.en,
+      dedPct, retSqm, retRapd.en, retBkd.en,
+      blockNo, plotNo, newKitta, roadW,
+      status, lpNo, remNe, remEn
+    );
+  }
+
+  // 15. FINANCIAL RECORDS
+  const insertFinancial = db.prepare(`
+    INSERT INTO financial_records (
+      record_type, title_ne, title_en, fiscal_year_bs, category_ne, category_en,
+      planned_amount_npr, actual_amount_npr, percentage, status_ne, status_en,
+      remarks_ne, remarks_en, is_visible, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+
+  const financialData = [
+    ['expenditure', 'कुल स्वीकृत आयोजना लागत', 'Total Approved Project Cost', '२०७९–२०८३', 'समग्र बजेट', 'Overall Budget', 96248522.21, 78500000, 100, 'कार्यान्वयनमा', 'In Execution', 'सडक, ढल, खानेपानी, विद्युतीकरण तथा PIU कार्यालय सहित', 'Includes roads, drainage, water supply, electrification & PIU office', 1],
+    ['funding_source', 'व्यास नगरपालिका (३०% बिँज पूँजी)', 'Vyas Municipality (30% Seed Capital)', '२०७९–२०८३', 'स्थानीय तह लगानी', 'Municipal Co-investment', 28874556.66, 28874556.66, 30, 'निकासा सम्पन्न', 'Disbursed', 'नगरपालिकाको आन्तरिक स्रोतबाट ३०% योगदान', '30% equity contribution from Vyas Municipality internal revenue', 2],
+    ['funding_source', 'नगर विकास कोष (TDF) ७०% ऋण', 'Town Development Fund (TDF) 70% Loan', '२०७९–२०८३', 'ऋण लगानी', 'Loan Financing', 64700000, 52000000, 70, 'सम्झौता र परिचालन', 'Active Disbursement', 'बिक्रीयोग्य घडेरी (Sales Plot) बाट भुक्तानी हुने गरी २०७९/०८/१४ मा सम्झौता', 'Agreement signed 2079/08/14 BS; repaid via Sales Plot proceeds', 3],
+    ['grant', 'संघीय शहरी विकास कार्यालय (DUDBC) कास्की अनुदान', 'Federal DUDBC Kaski Grant (Park Tender)', '२०८३', 'संघीय सह-लगानी', 'Federal Grant', 30000000, 0, 0, 'टेन्डर प्रक्रियामा', 'Tender In Process', '२१-२-०-४ रोपनी (८.०५%) खुल्ला पार्क तथा हरित पूर्वाधार विकासका लागि', 'For green park & civic amenities across 21-2-0-4 Ropani open space', 4],
+    ['sales_plot', 'बिक्रीयोग्य जग्गा (Sales Plot) लागत असुली', 'Sales Plots Cost Recovery Reserve', '२०८३', 'लागत असुली स्रोत', 'Cost Recovery', 64700000, 0, 4.75, 'आरक्षित (फिर्ता पछि बिक्री)', 'Reserved', '१२-७-२-३ रोपनी (६,३४७.३१ व.मि.) — TDF ऋण भुक्तानीका लागि आरक्षित', '6,347.31 sq.m. (12-7-2-3 Ropani) reserved to repay TDF loan', 5]
+  ];
+  for (const f of financialData) insertFinancial.run(...f);
+
+  // 16. CONTRIBUTION RULES (योगदान नीति तालिका)
+  const insertRule = db.prepare(`
+    INSERT INTO contribution_rules (
+      rule_name_ne, rule_name_en, road_width_m, plot_size_range_ne, plot_size_range_en,
+      deduction_pct, description_ne, description_en, is_visible, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+
+  const ruleData = [
+    ['मुख्य पहुँच सडक (८ मिटर) श्रेणी', 'Main Access Road (8m) Tier', '8m', 'मध्यम तथा ठूला कित्ता (> ४०० व.मि.)', 'Medium & Large Plots (> 400 sq.m.)', 34.0, 'मुख्य ८ मिटर कालोपत्रे सडक, फुटपाथ तथा टिक ड्रेनको सुविधा पाउने कित्ताहरूका लागि लागू योगदान दर।', 'Applied to parcels receiving direct frontage along 8m blacktopped main access roads with covered tick drains.', 1],
+    ['कलेक्टर सडक (७ मिटर) श्रेणी', 'Collector Road (7m) Tier', '7m', 'सबै मानक कित्ता', 'All Standard Plots', 32.0, 'दुवैतर्फ आरसीसी नाला कभर सहितको ७ मिटर कलेक्टर सडकसँग जोडिने कित्ताहरूको योगदान दर।', 'Standard contribution rate for parcels connected to 7m collector roads with RCC covered drains.', 2],
+    ['भित्री आवासीय सडक (६ मिटर) श्रेणी', 'Internal Residential Road (6m) Tier', '6m', 'आवासीय घडेरी (३००–६०० व.मि.)', 'Residential Plots (300–600 sq.m.)', 30.0, 'भित्री आवासीय पहुँच सडक, खानेपानी तथा विद्युतीकरण सुविधा प्राप्त कित्ताहरूका लागि।', 'Contribution rate for plots served by 6m internal residential roads, HDPE water, and electrification.', 3],
+    ['शाखा सडक (४ मिटर) / सानो कित्ता सहुलियत', 'Branch Road (4m) / Small Plot Relief', '4m', 'साना तथा सीमान्त कित्ता (< ३५६ व.मि.)', 'Small & Marginal Plots (< 356 sq.m.)', 26.0, 'साना जग्गाधनीहरूलाई विस्थापित हुनबाट जोगाउन न्यूनतम योगदान तथा सहुलियत नीति।', 'Reduced contribution policy protecting small landowners from displacement while guaranteeing utility access.', 4]
+  ];
+  for (const r of ruleData) insertRule.run(...r);
+
+  // 17. CUSTOM SECTIONS & ENTRIES (Dynamic Dataset Example)
+  const visitingColumns = [
+    { key: 'municipality', label_ne: 'पालिकाको नाम', label_en: 'Municipality / Local Level', type: 'text' },
+    { key: 'district', label_ne: 'जिल्ला / प्रदेश', label_en: 'District / Province', type: 'text' },
+    { key: 'visit_purpose', label_ne: 'अवलोकनको उद्देश्य', label_en: 'Purpose of Visit', type: 'text' },
+    { key: 'year_bs', label_ne: 'अवलोकन वर्ष (वि.सं.)', label_en: 'Visit Year (BS)', type: 'text' }
+  ];
+  const sectionRes = db.prepare(`
+    INSERT INTO custom_sections (
+      slug, title_ne, title_en, description_ne, description_en,
+      target_page, display_style, columns_json, is_visible, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+  `).run(
+    'visiting-municipalities',
+    'अध्ययन अवलोकनका लागि आएका पालिकाहरू',
+    'Municipal Delegations Studying Baireni Model',
+    'बैरेनी जग्गा एकीकरण आयोजनाको सफलता अध्ययन गर्न स्थलगत अवलोकन भ्रमणमा आएका देशभरका स्थानीय तहहरूको सूची।',
+    'Local governments across Nepal that conducted field observation visits to learn from and replicate the Baireni model.',
+    'about',
+    'table',
+    JSON.stringify(visitingColumns)
+  );
+  const visitingSectionId = Number(sectionRes.lastInsertRowid);
+  const insertCustomEntry = db.prepare(`
+    INSERT INTO custom_entries (section_id, data_json, is_visible, sort_order)
+    VALUES (?, ?, 1, ?)
+  `);
+  const visitingEntries = [
+    { municipality_ne: 'भानु नगरपालिका', municipality_en: 'Bhanu Municipality', district_ne: 'तनहुँ, गण्डकी प्रदेश', district_en: 'Tanahun, Gandaki Province', visit_purpose_ne: 'जग्गा एकीकरण मोडल तथा उपभोक्ता सहमति अध्ययन', visit_purpose_en: 'Land pooling model & landowner consensus study', year_bs: '2080' },
+    { municipality_ne: 'शुक्लागण्डकी नगरपालिका', municipality_en: 'Shuklagandaki Municipality', district_ne: 'तनहुँ, गण्डकी प्रदेश', district_en: 'Tanahun, Gandaki Province', visit_purpose_ne: 'पूर्वाधार डिजाइन तथा TDF ऋण मोडेल अवलोकन', visit_purpose_en: 'Infrastructure design & TDF loan model review', year_bs: '2080' },
+    { municipality_ne: 'सुन्दरबजार नगरपालिका', municipality_en: 'Sundarbazar Municipality', district_ne: 'लमजुङ, गण्डकी प्रदेश', district_en: 'Lamjung, Gandaki Province', visit_purpose_ne: 'चक्लाबन्दी नक्सा र योगदान तालिका (Long Sheet)', visit_purpose_en: 'Cadastral re-plotting & Long Sheet review', year_bs: '2081' },
+    { municipality_ne: 'कावासोती नगरपालिका', municipality_en: 'Kawasoti Municipality', district_ne: 'नवलपुर, गण्डकी प्रदेश', district_en: 'Nawalpur, Gandaki Province', visit_purpose_ne: 'सफल स्थानीय तह नेतृत्वको सिकाइ आदानप्रदान', visit_purpose_en: 'Peer learning on municipality-led execution', year_bs: '2081' },
+    { municipality_ne: 'विरेन्द्रनगर नगरपालिका', municipality_en: 'Birendranagar Municipality', district_ne: 'सुर्खेत, कर्णाली प्रदेश', district_en: 'Surkhet, Karnali Province', visit_purpose_ne: 'समावेशी शहरी योजना तथा विवाद व्यवस्थापन अभ्यास', visit_purpose_en: 'Inclusive urban planning & dispute resolution', year_bs: '2081' }
+  ];
+  visitingEntries.forEach((entry, idx) => {
+    insertCustomEntry.run(visitingSectionId, JSON.stringify(entry), idx + 1);
+  });
+
   console.log(`Seed complete!
   - Users: 2 (admin@baireni.gov.np, citizen@baireni.gov.np)
   - Site settings: ${settingsData.length}
@@ -738,7 +917,12 @@ function seed() {
   - Notices: ${noticesData.length}
   - Documents: ${docsData.length}
   - Gallery photos: ${manifestFiles.length}
-  - Grievances: 2`);
+  - Grievances: 2
+  - Project profile: 1
+  - Land parcels: ${parcelSeeds.length}
+  - Financial records: ${financialData.length}
+  - Contribution rules: ${ruleData.length}
+  - Custom sections: 1 (entries: ${visitingEntries.length})`);
 }
 
 if (require.main === module) {

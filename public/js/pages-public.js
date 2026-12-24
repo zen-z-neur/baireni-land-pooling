@@ -831,30 +831,57 @@
 
         // Land Use Bars
         const luEl = document.getElementById('homeLandUseBars');
-        const landUse = b.land_use || b.landUse || [];
+        const rawLandUse = b.land_use || b.landUse || [];
+        const landUse = rawLandUse.filter(item => item.is_visible !== 0 && item.is_visible !== false);
         const luColors = ['#1a5276', '#2980b9', '#0f766e', '#d97706', '#64748b'];
         const luIcons = ['fa-home', 'fa-road', 'fa-tree', 'fa-hand-holding-usd', 'fa-building'];
         if (luEl && landUse.length) {
+            const dc = getDisplayConfig();
+            const isEn = window.I18N.getLang() === 'en';
+            const showPct = dc.lu_show_percentage !== false;
+            const showSqm = dc.lu_show_sqm !== false;
+            const showRapd = dc.lu_show_rapd !== false;
+            const showBkd = dc.lu_show_bkd === true;
+            const showDesc = dc.lu_show_description !== false;
+            const showPlots = dc.lu_show_plot_count === true;
+
             luEl.innerHTML = landUse.map((item, idx) => {
                 const color = item.color || luColors[idx % luColors.length];
                 const icon = item.icon || luIcons[idx % luIcons.length];
                 const pct = item.percentage !== undefined ? item.percentage : (item.percent || 0);
                 const name = field(item, 'name') || field(item, 'category') || field(item, 'title');
-                const ropani = field(item, 'area_ropani') || item.area_ropani || item.ropani || '';
-                const sqm = item.area_sqm || item.sqm || '';
+                const sqmNum = parseAreaSqm(item.area_sqm || item.sqm || 0);
+                const rapdStr = getRowRapd(item, sqmNum);
+                const bkdStr = getRowBkd(item, sqmNum);
                 const desc = field(item, 'description') || field(item, 'purpose') || '';
+
+                const rightParts = [];
+                if (showPct) rightParts.push(`${num(pct)}%`);
+                const areaParts = [];
+                if (showRapd && rapdStr) areaParts.push(num(rapdStr));
+                if (showBkd && bkdStr) areaParts.push(`${num(bkdStr)} ${isEn ? 'B-K-D' : 'बि-क-धु'}`);
+                const rightLabel = rightParts.join(' ') + (areaParts.length ? ` (${areaParts.join(' / ')})` : '');
+
+                const subParts = [];
+                if (showDesc && desc) subParts.push(desc);
+                if (showSqm && sqmNum > 0) {
+                    subParts.push(`${num(sqmNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} ${t('common.sqm')}`);
+                }
+                if (showPlots && item.plot_count) {
+                    subParts.push(`${num(item.plot_count)} ${t('common.plots')}`);
+                }
+
                 return `
                     <div class="landuse-bar-item">
                         <div class="landuse-header">
                             <span><i class="fas ${esc(icon)}" style="color:${esc(color)}; margin-right:8px;"></i><strong>${esc(name)}</strong></span>
-                            <span style="color:${esc(color)}; font-weight:700;">${esc(num(pct))}% ${ropani ? `(${esc(num(ropani))})` : ''}</span>
+                            <span style="color:${esc(color)}; font-weight:700;">${esc(rightLabel)}</span>
                         </div>
+                        ${showPct ? `
                         <div class="landuse-track">
                             <div class="landuse-fill" style="width:${Math.min(100, Number(pct) || 0)}%; background:${esc(color)};"></div>
-                        </div>
-                        <small style="color:var(--text-light); font-size:13px;">
-                            ${esc(desc)} ${sqm ? `(${esc(num(sqm))} ${window.I18N.getLang() === 'ne' ? 'व.मि.' : 'sq.m.'})` : ''}
-                        </small>
+                        </div>` : ''}
+                        ${subParts.length ? `<small style="color:var(--text-light); font-size:13px;">${esc(subParts.join(' • '))}</small>` : ''}
                     </div>
                 `;
             }).join('');
@@ -953,13 +980,45 @@
             });
         }
 
-        // MIT Section toggle from settings
         const mitSec = document.getElementById('homeMitSection');
-        if (mitSec && b.settings && b.settings.show_mit_highlight === 'false') {
-            mitSec.style.display = 'none';
+        if (mitSec) {
+            const dc = getDisplayConfig();
+            const hideMit = (dc.show_mit_highlight === false) ||
+                ((!b.displayConfig || b.displayConfig.show_mit_highlight === undefined) && b.settings && b.settings.show_mit_highlight === 'false');
+            mitSec.style.display = hideMit ? 'none' : '';
+        }
+
+        const cmpSec = document.getElementById('homeComparisonSection');
+        if (cmpSec) cmpSec.style.display = isShown('show_before_after') ? '' : 'none';
+
+        const wfSec = document.getElementById('homeWayForwardSection');
+        if (wfSec) wfSec.style.display = isShown('show_way_forward') ? '' : 'none';
+
+        // Dynamic project profile badges & land use subtitle
+        const prof = b.projectProfile;
+        if (prof) {
+            const gazEl = document.getElementById('homeGazetteDate');
+            const gazStr = window.I18N.getLang() === 'en' ? (prof.gazette_date_ad || prof.gazette_date_bs) : (prof.gazette_date_bs || prof.gazette_date_ad);
+            if (gazEl && gazStr) gazEl.textContent = num(gazStr);
+
+            const costEl = document.getElementById('homeCostValue');
+            if (costEl && prof.total_cost_npr) {
+                costEl.textContent = formatNpr(prof.total_cost_npr);
+            }
+
+            const luSubEl = document.getElementById('homeLandUseSub');
+            if (luSubEl && prof.total_area_sqm) {
+                const areaStr = formatProjectTotalArea(prof);
+                if (areaStr) {
+                    luSubEl.textContent = window.I18N.getLang() === 'en'
+                        ? `Scientific land use distribution across the government-approved ${areaStr} project area`
+                        : `नेपाल सरकारबाट स्वीकृत आयोजनाको कुल ${areaStr} क्षेत्रफलको वैज्ञानिक भू-उपयोग वर्गीकरण`;
+                }
+            }
         }
 
         renderHomeHighlights();
+        renderCustomSectionsForPage('index');
     }
 
     function renderHomeHighlights() {
@@ -1363,7 +1422,487 @@
         });
     }
 
+    /* ========================================================================
+       SHARED DYNAMIC CONFIG, NEPAL AREA, FINANCIALS, CONTRIBUTION & CUSTOM DATASETS
+       ======================================================================== */
+    const DEFAULT_DISPLAY_CONFIG = {
+        show_area_sqm: true,
+        show_area_rapd: true,
+        show_area_bkd: false,
+        lu_show_percentage: true,
+        lu_show_sqm: true,
+        lu_show_rapd: true,
+        lu_show_bkd: false,
+        lu_show_description: true,
+        lu_show_plot_count: false,
+        show_project_profile: true,
+        show_financial_summary: true,
+        show_contribution_rules: true,
+        show_parcel_lookup: true,
+        parcel_show_owner_name: true,
+        parcel_show_sabik_kitta: true,
+        parcel_show_new_plot: true,
+        parcel_show_deduction_pct: true,
+        parcel_show_lalpurja_status: true,
+        parcel_show_area_sqm: true,
+        parcel_show_area_rapd: true,
+        parcel_show_area_bkd: false,
+        show_mit_highlight: true,
+        show_before_after: true,
+        show_way_forward: true,
+        show_legal_framework: true
+    };
+
+    function getDisplayConfig() {
+        const b = pageState.bootstrap;
+        const raw = (b && b.displayConfig && typeof b.displayConfig === 'object') ? b.displayConfig : {};
+        return { ...DEFAULT_DISPLAY_CONFIG, ...raw };
+    }
+
+    function isShown(key) {
+        return getDisplayConfig()[key] !== false;
+    }
+
+    function parseAreaSqm(val) {
+        if (window.NepalArea && typeof window.NepalArea.parseSqm === 'function') {
+            return window.NepalArea.parseSqm(val);
+        }
+        const cleaned = String(val == null ? '' : val).replace(/,/g, '').replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function getRowRapd(item, sqmNum) {
+        const lang = window.I18N.getLang();
+        const raw = (lang === 'en' ? (item.area_ropani_en || item.area_ropani) : (item.area_ropani_ne || item.area_ropani)) || item.ropani || '';
+        if (raw) return String(raw);
+        if (sqmNum > 0 && window.NepalArea && typeof window.NepalArea.sqmToRapd === 'function') {
+            const conv = window.NepalArea.sqmToRapd(sqmNum);
+            return conv ? (lang === 'en' ? conv.en : conv.ne) : '';
+        }
+        return '';
+    }
+
+    function getRowBkd(item, sqmNum) {
+        const lang = window.I18N.getLang();
+        const raw = (lang === 'en' ? item.area_bkd_en : item.area_bkd_ne) || item.area_bkd || '';
+        if (raw) return String(raw);
+        if (sqmNum > 0 && window.NepalArea && typeof window.NepalArea.sqmToBkd === 'function') {
+            const conv = window.NepalArea.sqmToBkd(sqmNum);
+            return conv ? (lang === 'en' ? conv.en : conv.ne) : '';
+        }
+        return '';
+    }
+
+    function formatProjectTotalArea(prof) {
+        if (!prof) return '';
+        const dc = getDisplayConfig();
+        const lang = window.I18N.getLang();
+        const isEn = lang === 'en';
+        const sqm = parseAreaSqm(prof.total_area_sqm);
+        if (window.NepalArea && typeof window.NepalArea.formatArea === 'function' && sqm > 0) {
+            const formatted = window.NepalArea.formatArea(sqm, {
+                rapd_ne: prof.total_area_rapd_ne,
+                rapd_en: prof.total_area_rapd_en,
+                bkd_ne: prof.total_area_bkd_ne,
+                bkd_en: prof.total_area_bkd_en
+            }, dc, lang);
+            if (formatted) return formatted;
+        }
+        const parts = [];
+        if (dc.show_area_rapd !== false) {
+            const r = isEn ? (prof.total_area_rapd_en || prof.total_area_rapd_ne) : (prof.total_area_rapd_ne || prof.total_area_rapd_en);
+            if (r) parts.push(`${num(r)} ${isEn ? 'Ropani' : 'रोपनी'}`);
+        }
+        if (dc.show_area_bkd === true) {
+            const bk = isEn ? (prof.total_area_bkd_en || prof.total_area_bkd_ne) : (prof.total_area_bkd_ne || prof.total_area_bkd_en);
+            if (bk) parts.push(`${num(bk)} ${isEn ? 'Bigha' : 'बिघा'}`);
+        }
+        if (dc.show_area_sqm !== false && sqm > 0) {
+            parts.push(`${num(sqm.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} ${t('common.sqm')}`);
+        }
+        return parts.join(' / ');
+    }
+
+    function formatNpr(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n) || n === 0) return '';
+        const isEn = window.I18N.getLang() === 'en';
+        const formatted = n.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+        return `${isEn ? 'NPR' : 'रु.'} ${num(formatted)}`;
+    }
+
+    function sanitizeHref(url) {
+        const raw = String(url || '').trim();
+        if (!raw) return '';
+        if (/^https?:\/\//i.test(raw) || raw.startsWith('/')) return raw;
+        return '';
+    }
+
+    function resolveCustomValue(entryData, col) {
+        if (!entryData || !col) return '';
+        const key = col.key;
+        const lang = window.I18N.getLang();
+        let val = entryData[key];
+        if (val === undefined || val === null || val === '') {
+            const alt = entryData[`${key}_${lang}`] ?? entryData[`${key}_${lang === 'ne' ? 'en' : 'ne'}`];
+            val = alt;
+        }
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+            return val[lang] || val.ne || val.en || '';
+        }
+        return val === undefined || val === null ? '' : val;
+    }
+
+    function renderCustomCellHtml(entryData, col) {
+        const raw = resolveCustomValue(entryData, col);
+        const type = String(col.type || 'text').toLowerCase();
+        if (raw === '' || raw === null || raw === undefined) return '-';
+        if (type === 'boolean') {
+            const truthy = raw === true || raw === 1 || String(raw).toLowerCase() === 'true' || String(raw) === '1';
+            const isEn = window.I18N.getLang() === 'en';
+            return `<span class="${truthy ? 'badge-done' : 'badge-pending'}">${truthy ? (isEn ? 'Yes' : 'हो') : (isEn ? 'No' : 'होइन')}</span>`;
+        }
+        if (type === 'url') {
+            const href = sanitizeHref(raw);
+            if (!href) return esc(raw);
+            return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:600;"><i class="fas fa-external-link-alt" style="font-size:11px;"></i> ${esc(t('common.view'))}</a>`;
+        }
+        if (type === 'badge') {
+            return `<span class="badge-ongoing">${esc(num(raw))}</span>`;
+        }
+        if (type === 'number') {
+            const n = Number(String(raw).replace(/,/g, ''));
+            return esc(num(Number.isFinite(n) ? n.toLocaleString('en-IN') : raw));
+        }
+        return esc(num(raw));
+    }
+
+    function renderCustomSectionsForPage(pageName) {
+        const mount = document.getElementById('customSectionsMount');
+        if (!mount) return;
+        const b = pageState.bootstrap;
+        const all = (b && Array.isArray(b.customSections)) ? b.customSections : [];
+        const sections = all.filter(s =>
+            s && String(s.target_page || '').toLowerCase() === String(pageName).toLowerCase() &&
+            s.is_visible !== 0 && s.is_visible !== false
+        );
+        if (!sections.length) {
+            mount.innerHTML = '';
+            return;
+        }
+
+        mount.innerHTML = sections.map((sec, sIdx) => {
+            let cols = sec.columns;
+            if (typeof cols === 'string') {
+                try { cols = JSON.parse(cols); } catch (_) { cols = []; }
+            }
+            if (!Array.isArray(cols)) cols = [];
+            const visibleCols = cols.filter(c => c && c.visible !== false);
+
+            const entries = (Array.isArray(sec.entries) ? sec.entries : [])
+                .filter(e => e && e.is_visible !== 0 && e.is_visible !== false)
+                .map(e => {
+                    let d = e.data;
+                    if (typeof d === 'string') {
+                        try { d = JSON.parse(d); } catch (_) { d = {}; }
+                    }
+                    if (!d && typeof e.data_json === 'string') {
+                        try { d = JSON.parse(e.data_json); } catch (_) { d = {}; }
+                    }
+                    return d && typeof d === 'object' ? d : {};
+                });
+
+            if (!entries.length || !visibleCols.length) return '';
+
+            const title = field(sec, 'title');
+            const desc = field(sec, 'description');
+            const style = String(sec.display_style || 'table').toLowerCase();
+            const altClass = sIdx % 2 === 1 ? 'alt-bg' : '';
+
+            let bodyHtml = '';
+            if (style === 'cards') {
+                bodyHtml = `
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
+                        ${entries.map(row => {
+                            const headCol = visibleCols[0];
+                            const restCols = visibleCols.slice(1);
+                            return `
+                                <div class="card" style="padding:20px; border-top:4px solid var(--primary);">
+                                    <h4 style="color:var(--primary-dark); font-size:16.5px; margin:0 0 10px;">${renderCustomCellHtml(row, headCol)}</h4>
+                                    <div style="display:flex; flex-direction:column; gap:6px; font-size:13.5px;">
+                                        ${restCols.map(c => `
+                                            <div style="display:flex; justify-content:space-between; gap:10px; border-bottom:1px dashed #e2e8f0; padding-bottom:4px;">
+                                                <span style="color:var(--text-light);">${esc(field(c, 'label') || c.key)}</span>
+                                                <span style="font-weight:600; text-align:right;">${renderCustomCellHtml(row, c)}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            } else if (style === 'key_value') {
+                bodyHtml = `
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                        ${entries.flatMap(row => visibleCols.map(c => `
+                            <div class="card" style="padding:16px 18px; border-left:4px solid var(--secondary);">
+                                <div style="font-size:12.5px; color:var(--text-light); margin-bottom:4px;">${esc(field(c, 'label') || c.key)}</div>
+                                <div style="font-size:18px; font-weight:700; color:var(--primary-dark);">${renderCustomCellHtml(row, c)}</div>
+                            </div>
+                        `)).join('')}
+                    </div>
+                `;
+            } else {
+                bodyHtml = `
+                    <div class="card" style="padding:24px;">
+                        <div class="table-responsive">
+                            <table class="gov-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:60px;">${esc(t('lu.sn'))}</th>
+                                        ${visibleCols.map(c => `<th>${esc(field(c, 'label') || c.key)}</th>`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${entries.map((row, idx) => `
+                                        <tr>
+                                            <td>${esc(num(idx + 1))}</td>
+                                            ${visibleCols.map(c => `<td>${renderCustomCellHtml(row, c)}</td>`).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <section class="section ${altClass}">
+                    <div class="container">
+                        <div class="section-header text-left" style="margin-bottom:20px;">
+                            <span class="section-tag"><i class="fas fa-layer-group"></i> ${esc(title)}</span>
+                            <h2>${esc(title)}</h2>
+                            ${desc ? `<p>${esc(desc)}</p>` : ''}
+                            <div class="section-divider"></div>
+                        </div>
+                        ${bodyHtml}
+                    </div>
+                </section>
+            `;
+        }).join('');
+    }
+
+    function renderFinancialsInto(containerEl, wrapperEl, isCardStyle) {
+        if (!containerEl || !wrapperEl) return;
+        const b = pageState.bootstrap;
+        const rows = ((b && b.financials) || []).filter(r => r && r.is_visible !== 0 && r.is_visible !== false);
+        if (!isShown('show_financial_summary') || !rows.length) {
+            wrapperEl.style.display = 'none';
+            containerEl.innerHTML = '';
+            return;
+        }
+        wrapperEl.style.display = '';
+        const isEn = window.I18N.getLang() === 'en';
+        const prof = b && b.projectProfile;
+        const summaryCards = [];
+        if (prof && prof.total_cost_npr) {
+            summaryCards.push([isEn ? 'Total Project Cost' : 'कुल आयोजना लागत', formatNpr(prof.total_cost_npr), 'fa-coins', 'var(--primary)']);
+        }
+        if (prof && prof.municipal_seed_pct) {
+            summaryCards.push([isEn ? 'Municipal Seed Share' : 'नगरपालिका बिँज पूँजी', `${num(prof.municipal_seed_pct)}%`, 'fa-landmark', '#0f766e']);
+        }
+        if (prof && prof.tdf_loan_pct) {
+            summaryCards.push([isEn ? 'TDF Loan Share' : 'TDF ऋण हिस्सा', `${num(prof.tdf_loan_pct)}%`, 'fa-hand-holding-usd', '#d97706']);
+        }
+        if (prof && prof.federal_grant_npr) {
+            summaryCards.push([isEn ? 'Federal Grant / Park' : 'संघीय अनुदान / पार्क', formatNpr(prof.federal_grant_npr), 'fa-tree', '#059669']);
+        }
+
+        const kpiHtml = summaryCards.length ? `
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:20px;">
+                ${summaryCards.map(([lbl, val, ic, col]) => `
+                    <div class="card" style="padding:16px 18px; border-top:4px solid ${col};">
+                        <div style="font-size:12.5px; color:var(--text-light); display:flex; align-items:center; gap:6px;">
+                            <i class="fas ${ic}" style="color:${col};"></i> ${esc(lbl)}
+                        </div>
+                        <div style="font-size:19px; font-weight:800; color:var(--primary-dark); margin-top:4px;">${esc(val)}</div>
+                    </div>
+                `).join('')}
+            </div>
+        ` : '';
+
+        const tableHtml = `
+            <div class="table-responsive">
+                <table class="gov-table">
+                    <thead>
+                        <tr>
+                            <th>${esc(t('lu.sn'))}</th>
+                            <th>${esc(t('fin.title'))}</th>
+                            <th>${esc(t('fin.type'))}</th>
+                            <th>${esc(t('fin.fiscalYear'))}</th>
+                            <th>${esc(t('fin.planned'))}</th>
+                            <th>${esc(t('fin.actual'))}</th>
+                            <th>${esc(t('fin.share'))}</th>
+                            <th>${esc(t('fin.status'))}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rows.map((r, i) => {
+                            const typeKey = `fin.type.${String(r.record_type || '').toLowerCase()}`;
+                            const typeLabel = t(typeKey, r.record_type || '-');
+                            return `
+                                <tr>
+                                    <td>${esc(num(i + 1))}</td>
+                                    <td>
+                                        <strong>${esc(field(r, 'title'))}</strong>
+                                        ${field(r, 'category') ? `<div style="font-size:12px; color:var(--text-light);">${esc(field(r, 'category'))}</div>` : ''}
+                                    </td>
+                                    <td><span class="badge-ongoing">${esc(typeLabel)}</span></td>
+                                    <td>${esc(num(r.fiscal_year_bs || '-'))}</td>
+                                    <td>${esc(r.planned_amount_npr ? formatNpr(r.planned_amount_npr) : '-')}</td>
+                                    <td>${esc(r.actual_amount_npr ? formatNpr(r.actual_amount_npr) : '-')}</td>
+                                    <td>${esc(r.percentage ? `${num(r.percentage)}%` : '-')}</td>
+                                    <td>${esc(field(r, 'status') || '-')}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        if (isCardStyle) {
+            containerEl.innerHTML = `
+                <div class="card" style="padding:28px;">
+                    <h3 style="color:var(--primary-dark); font-size:20px; margin-bottom:16px; border-bottom:2px solid var(--border); padding-bottom:10px;">
+                        <i class="fas fa-coins" style="color:var(--secondary); margin-right:8px;"></i>
+                        ${esc(t('about.financialsHeading'))}
+                    </h3>
+                    ${kpiHtml}
+                    ${tableHtml}
+                </div>
+            `;
+        } else {
+            containerEl.innerHTML = `
+                <div class="section-header">
+                    <span class="section-tag"><i class="fas fa-coins"></i> ${esc(t('about.financialsTag'))}</span>
+                    <h2>${esc(t('about.financialsHeading'))}</h2>
+                    <div class="section-divider"></div>
+                </div>
+                ${kpiHtml}
+                <div class="card" style="padding:24px;">${tableHtml}</div>
+            `;
+        }
+    }
+
+    function renderAboutProjectProfile() {
+        const card = document.getElementById('aboutProfileCard');
+        if (!card) return;
+        if (!isShown('show_project_profile')) {
+            card.style.display = 'none';
+            return;
+        }
+        card.style.display = '';
+        const prof = pageState.bootstrap && pageState.bootstrap.projectProfile;
+        if (!prof) return;
+        const isEn = window.I18N.getLang() === 'en';
+        const setTxt = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && val) el.textContent = val;
+        };
+        const name = field(prof, 'project_name');
+        const phase = field(prof, 'phase');
+        setTxt('aboutProfName', name ? (phase ? `${name} (${phase})` : name) : '');
+        setTxt('aboutProfLoc', field(prof, 'location') || [field(prof, 'municipality'), prof.ward_no].filter(Boolean).join('-'));
+        setTxt('aboutProfArea', formatProjectTotalArea(prof));
+
+        const benParts = [];
+        if (prof.original_parcels) benParts.push(`${num(prof.original_parcels)} ${isEn ? 'Original Parcels' : 'साबिक कित्ता'}`);
+        if (prof.beneficiary_families) benParts.push(`${num(prof.beneficiary_families)} ${isEn ? 'Beneficiary Families' : 'प्रत्यक्ष लाभग्राही परिवार'}`);
+        setTxt('aboutProfBen', benParts.join(' / '));
+
+        if (prof.total_cost_npr) {
+            const crore = (Number(prof.total_cost_npr) / 10000000).toFixed(2);
+            setTxt('aboutProfCost', `${formatNpr(prof.total_cost_npr)} (${isEn ? `NPR ${crore} Cr` : `रु. ${num(crore)} करोड`})`);
+        }
+        const gazDate = isEn ? (prof.gazette_date_ad || prof.gazette_date_bs) : (prof.gazette_date_bs || prof.gazette_date_ad);
+        if (gazDate) setTxt('aboutProfGaz', `${num(gazDate)} (${isEn ? 'Nepal Gazette' : 'नेपाल राजपत्र'})`);
+
+        const finParts = [];
+        if (prof.municipal_seed_pct) finParts.push(`${isEn ? 'Vyas Mun.' : 'व्यास न.पा.'} (${num(prof.municipal_seed_pct)}%)`);
+        if (prof.tdf_loan_pct) finParts.push(`${isEn ? 'TDF Loan' : 'TDF ऋण'} (${num(prof.tdf_loan_pct)}%)`);
+        setTxt('aboutProfFin', finParts.join(', '));
+
+        const statusRow = document.getElementById('aboutProfStatusRow');
+        const statusText = field(prof, 'project_status');
+        if (statusRow && statusText) {
+            statusRow.style.display = '';
+            setTxt('aboutProfStatus', statusText);
+        }
+    }
+
+    function renderAboutContributionRules() {
+        const sec = document.getElementById('aboutContributionSection');
+        const cont = document.getElementById('aboutContributionContainer');
+        if (!sec || !cont) return;
+        const b = pageState.bootstrap;
+        const rules = ((b && b.contributionRules) || []).filter(r => r && r.is_visible !== 0 && r.is_visible !== false);
+        if (!isShown('show_contribution_rules') || !rules.length) {
+            sec.style.display = 'none';
+            cont.innerHTML = '';
+            return;
+        }
+        sec.style.display = '';
+        const isEn = window.I18N.getLang() === 'en';
+        cont.innerHTML = `
+            <div class="section-header">
+                <span class="section-tag"><i class="fas fa-ruler-combined"></i> ${esc(t('about.contributionTag'))}</span>
+                <h2>${esc(t('about.contributionHeading'))}</h2>
+                <div class="section-divider"></div>
+            </div>
+            <div class="card" style="padding:24px;">
+                <div class="table-responsive">
+                    <table class="gov-table">
+                        <thead>
+                            <tr>
+                                <th>${esc(t('lu.sn'))}</th>
+                                <th>${esc(t('contrib.rule'))}</th>
+                                <th>${esc(t('contrib.roadWidth'))}</th>
+                                <th>${esc(t('contrib.plotRange'))}</th>
+                                <th>${esc(t('contrib.deduction'))}</th>
+                                <th>${esc(t('contrib.description'))}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rules.map((r, i) => `
+                                <tr>
+                                    <td>${esc(num(i + 1))}</td>
+                                    <td><strong>${esc(field(r, 'rule_name'))}</strong></td>
+                                    <td>${esc(r.road_width_m ? `${num(r.road_width_m)} ${isEn ? 'm' : 'मि.'}` : '-')}</td>
+                                    <td>${esc(field(r, 'plot_size_range') || '-')}</td>
+                                    <td><span class="badge-ongoing">${esc(r.deduction_pct !== undefined && r.deduction_pct !== null ? `${num(r.deduction_pct)}%` : '-')}</span></td>
+                                    <td>${esc(field(r, 'description') || '-')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+
     function renderAboutHighlights() {
+        renderAboutProjectProfile();
+        renderFinancialsInto(
+            document.getElementById('aboutFinancialsContainer'),
+            document.getElementById('aboutFinancialsSection'),
+            false
+        );
+        renderAboutContributionRules();
+        renderCustomSectionsForPage('about');
         const isEn = window.I18N.getLang() === 'en';
         const pillarsEl = document.getElementById('aboutPillarsContainer');
         if (pillarsEl) {
@@ -1569,27 +2108,41 @@
         // 6. Way Forward Roadmap Card
         const wfEl = document.getElementById('progressWayForward');
         if (wfEl) {
-            wfEl.innerHTML = `
-                <div class="wayforward-band" style="border-radius:var(--radius); padding:34px 28px;">
-                    <div class="section-header text-left" style="margin-bottom:22px;">
-                        <span class="section-tag"><i class="fas fa-forward"></i> ${isEn ? 'Next Horizon' : 'आगामी विस्तार योजना'}</span>
-                        <h2>${isEn ? 'Institutional Strengthening & Phase II Expansion' : 'संस्थागत सुदृढीकरण तथा भावी बृहत् आयोजना'}</h2>
-                    </div>
-                    <div class="wayforward-grid">
-                        <div class="wayforward-card">
-                            <span class="wayforward-stat">${isEn ? '1,536 Ropani • Ward 10' : '१,५३६ रोपनी • वडा नं. १०'}</span>
-                            <h3>${isEn ? 'Greater Baireni Phase II' : 'बृहत् बैरेनी जग्गा एकीकरण (दोस्रो चरण)'}</h3>
-                            <p>${isEn ? 'Detailed Project Report (DPR) advancing via DUDBC across ~1,536 Ropani.' : 'DUDBC मार्फत DPR तयारी प्रक्रिया अघि बढेको करिब १,५३६ रोपनी क्षेत्रफल।'}</p>
+            if (!isShown('show_way_forward')) {
+                wfEl.style.display = 'none';
+                wfEl.innerHTML = '';
+            } else {
+                wfEl.style.display = '';
+                wfEl.innerHTML = `
+                    <div class="wayforward-band" style="border-radius:var(--radius); padding:34px 28px;">
+                        <div class="section-header text-left" style="margin-bottom:22px;">
+                            <span class="section-tag"><i class="fas fa-forward"></i> ${isEn ? 'Next Horizon' : 'आगामी विस्तार योजना'}</span>
+                            <h2>${isEn ? 'Institutional Strengthening & Phase II Expansion' : 'संस्थागत सुदृढीकरण तथा भावी बृहत् आयोजना'}</h2>
                         </div>
-                        <div class="wayforward-card">
-                            <span class="wayforward-stat">${isEn ? '700 Ropani • Ward 5' : '७०० रोपनी • वडा नं. ५'}</span>
-                            <h3>${isEn ? 'Manhungkot Tourist Village' : 'मानहुँकोट पर्यटकीय ग्राम (वडा ५)'}</h3>
-                            <p>${isEn ? 'Planned ~700 Ropani eco-tourism settlement led by Vyas Municipality PIU.' : 'व्यास नगरपालिकाको आफ्नै PIU मार्फत करिब ७०० रोपनीमा पर्यटकीय ग्राम विकास तयारी।'}</p>
+                        <div class="wayforward-grid">
+                            <div class="wayforward-card">
+                                <span class="wayforward-stat">${isEn ? '1,536 Ropani • Ward 10' : '१,५३६ रोपनी • वडा नं. १०'}</span>
+                                <h3>${isEn ? 'Greater Baireni Phase II' : 'बृहत् बैरेनी जग्गा एकीकरण (दोस्रो चरण)'}</h3>
+                                <p>${isEn ? 'Detailed Project Report (DPR) advancing via DUDBC across ~1,536 Ropani.' : 'DUDBC मार्फत DPR तयारी प्रक्रिया अघि बढेको करिब १,५३६ रोपनी क्षेत्रफल।'}</p>
+                            </div>
+                            <div class="wayforward-card">
+                                <span class="wayforward-stat">${isEn ? '700 Ropani • Ward 5' : '७०० रोपनी • वडा नं. ५'}</span>
+                                <h3>${isEn ? 'Manhungkot Tourist Village' : 'मानहुँकोट पर्यटकीय ग्राम (वडा ५)'}</h3>
+                                <p>${isEn ? 'Planned ~700 Ropani eco-tourism settlement led by Vyas Municipality PIU.' : 'व्यास नगरपालिकाको आफ्नै PIU मार्फत करिब ७०० रोपनीमा पर्यटकीय ग्राम विकास तयारी।'}</p>
+                            </div>
                         </div>
                     </div>
-                </div>
-            `;
+                `;
+            }
         }
+
+        // 7. Financial Overview & Custom Datasets
+        renderFinancialsInto(
+            document.getElementById('progressFinancialsSection'),
+            document.getElementById('progressFinancialsSection'),
+            true
+        );
+        renderCustomSectionsForPage('progress');
     }
 
     /* ========================================================================
@@ -1609,61 +2162,138 @@
         });
     }
 
+    function renderMapBoundariesAndGps() {
+        const b = pageState.bootstrap;
+        const prof = b && b.projectProfile;
+        if (!prof) return;
+
+        const gpsEl = document.getElementById('mapGpsCoords');
+        if (gpsEl && prof.gps_lat && prof.gps_lng) {
+            gpsEl.textContent = `27°59'50.2"N, 84°15'14.2"E (${prof.gps_lat}, ${prof.gps_lng})`;
+        }
+        const gmapLink = document.getElementById('mapGmapLink');
+        if (gmapLink && sanitizeHref(prof.google_maps_url)) {
+            gmapLink.href = sanitizeHref(prof.google_maps_url);
+        }
+
+        const listEl = document.getElementById('mapBoundariesList');
+        if (listEl) {
+            const items = [
+                { key: 'bound.east', val: field(prof, 'boundary_east'), color: '#2980b9', labelColor: 'var(--primary)' },
+                { key: 'bound.west', val: field(prof, 'boundary_west'), color: '#e74c3c', labelColor: 'var(--accent-dark)' },
+                { key: 'bound.north', val: field(prof, 'boundary_north'), color: '#27ae60', labelColor: 'var(--success-dark)' },
+                { key: 'bound.south', val: field(prof, 'boundary_south'), color: '#d4ac0d', labelColor: '#92400e' }
+            ].filter(x => x.val);
+            if (items.length) {
+                listEl.innerHTML = items.map(it => `
+                    <div style="padding:9px 12px; background:#f8fafc; border-radius:6px; border-left:3px solid ${it.color};">
+                        <strong style="color:${it.labelColor};">${esc(t(it.key))}:</strong><br>${esc(it.val)}
+                    </div>
+                `).join('');
+            }
+        }
+    }
+
     function renderMapLandUseTable() {
+        renderMapBoundariesAndGps();
+        renderCustomSectionsForPage('map');
+
+        const thead = document.getElementById('mapLandUseHead');
         const tbody = document.getElementById('mapLandUseBody');
         const b = pageState.bootstrap;
         if (!tbody || !b) return;
-        const rows = b.land_use || b.landUse || [];
+
+        const dc = getDisplayConfig();
+        const showSqm = dc.lu_show_sqm !== false;
+        const showRapd = dc.lu_show_rapd !== false;
+        const showBkd = dc.lu_show_bkd === true;
+        const showPct = dc.lu_show_percentage !== false;
+        const showPlots = dc.lu_show_plot_count === true;
+        const showDesc = dc.lu_show_description !== false;
+
+        const cols = [
+            { key: 'sn', label: t('lu.sn') },
+            { key: 'name', label: t('lu.category') }
+        ];
+        if (showSqm) cols.push({ key: 'sqm', label: t('lu.sqm') });
+        if (showRapd) cols.push({ key: 'rapd', label: t('lu.rapd') });
+        if (showBkd) cols.push({ key: 'bkd', label: t('lu.bkd') });
+        if (showPct) cols.push({ key: 'pct', label: t('lu.pct') });
+        if (showPlots) cols.push({ key: 'plots', label: t('lu.plots') });
+        if (showDesc) cols.push({ key: 'desc', label: t('lu.purpose') });
+
+        if (thead) {
+            thead.innerHTML = `<tr>${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>`;
+        }
+
+        const rawRows = b.land_use || b.landUse || [];
+        const rows = rawRows.filter(item => item && item.is_visible !== 0 && item.is_visible !== false);
         if (!rows.length) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${window.I18N.getLang() === 'ne' ? 'कुनै डेटा उपलब्ध छैन' : 'No data available'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${cols.length}" class="text-center text-muted">${esc(t('common.noData'))}</td></tr>`;
             return;
         }
+
         const colors = ['#27ae60', '#2980b9', '#16a085', '#e67e22', '#64748b'];
-        const totalSqm = rows.reduce((acc, item) => {
-            const v = parseFloat(String(item.area_sqm || item.sqm || '0').replace(/,/g, ''));
-            return acc + (Number.isFinite(v) ? v : 0);
-        }, 0);
-        const totalPct = rows.reduce((acc, item) => {
-            const v = Number(item.percentage !== undefined ? item.percentage : (item.percent || 0));
-            return acc + (Number.isFinite(v) ? v : 0);
-        }, 0);
-        const totalSqmFormatted = totalSqm.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        let totalRopani = '262-9-0-4';
-        if (Math.abs(totalSqm - 133582.21) >= 0.05) {
-            let totalDam = 0;
-            rows.forEach(item => {
-                const raw = String(item.area_ropani_en || item.area_ropani || item.ropani || '');
-                const m = raw.match(/(\d+)\s*-\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)/);
-                if (m) {
-                    totalDam += (Number(m[1]) * 256) + (Number(m[2]) * 16) + (Number(m[3]) * 4) + Number(m[4]);
-                }
-            });
-            if (totalDam > 0) {
-                const r = Math.floor(totalDam / 256);
-                const a = Math.floor((totalDam % 256) / 16);
-                const p = Math.floor((totalDam % 16) / 4);
-                const d = totalDam % 4;
-                totalRopani = `${r}-${a}-${p}-${d}`;
-            } else {
-                totalRopani = '-';
+        const isEn = window.I18N.getLang() === 'en';
+        let totalSqm = 0;
+        let totalPct = 0;
+        let totalPlots = 0;
+
+        const bodyHtml = rows.map((item, idx) => {
+            const sqmNum = parseAreaSqm(item.area_sqm || item.sqm || 0);
+            const pctNum = Number(item.percentage !== undefined ? item.percentage : (item.percent || 0));
+            const plotNum = Number(item.plot_count || 0);
+            totalSqm += sqmNum;
+            totalPct += Number.isFinite(pctNum) ? pctNum : 0;
+            totalPlots += Number.isFinite(plotNum) ? plotNum : 0;
+
+            const sqmStr = sqmNum > 0
+                ? num(sqmNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+                : '-';
+            const rapdStr = getRowRapd(item, sqmNum) || '-';
+            const bkdStr = getRowBkd(item, sqmNum) || '-';
+
+            const cells = [
+                `<td>${esc(num(idx + 1))}</td>`,
+                `<td><strong>${esc(field(item, 'name') || field(item, 'category') || field(item, 'title'))}</strong></td>`
+            ];
+            if (showSqm) cells.push(`<td>${esc(sqmStr)}</td>`);
+            if (showRapd) cells.push(`<td><strong>${esc(num(rapdStr))}</strong></td>`);
+            if (showBkd) cells.push(`<td><strong>${esc(num(bkdStr))}</strong></td>`);
+            if (showPct) cells.push(`<td><span style="color:${esc(item.color || colors[idx % colors.length])}; font-weight:700;">${esc(num(pctNum))}%</span></td>`);
+            if (showPlots) cells.push(`<td>${esc(plotNum > 0 ? num(plotNum) : '-')}</td>`);
+            if (showDesc) cells.push(`<td>${esc(field(item, 'description') || field(item, 'purpose') || '')}</td>`);
+            return `<tr>${cells.join('')}</tr>`;
+        }).join('');
+
+        // Compute totals dynamically via window.NepalArea
+        const totalSqmFormatted = num(totalSqm.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        let totalRapd = '-';
+        let totalBkd = '-';
+        if (totalSqm > 0 && window.NepalArea) {
+            if (typeof window.NepalArea.sqmToRapd === 'function') {
+                const convR = window.NepalArea.sqmToRapd(totalSqm);
+                totalRapd = convR ? (isEn ? convR.en : convR.ne) : '-';
+            }
+            if (typeof window.NepalArea.sqmToBkd === 'function') {
+                const convB = window.NepalArea.sqmToBkd(totalSqm);
+                totalBkd = convB ? (isEn ? convB.en : convB.ne) : '-';
             }
         }
-        tbody.innerHTML = rows.map((item, idx) => `
-            <tr>
-                <td>${esc(num(idx + 1))}</td>
-                <td><strong>${esc(field(item, 'name') || field(item, 'category') || field(item, 'title'))}</strong></td>
-                <td>${esc(num(item.area_sqm || item.sqm || ''))}</td>
-                <td><strong>${esc(num(field(item, 'area_ropani') || item.area_ropani || item.ropani || ''))}</strong></td>
-                <td><span style="color:${esc(item.color || colors[idx % colors.length])}; font-weight:700;">${esc(num(item.percentage !== undefined ? item.percentage : item.percent))}%</span></td>
-                <td>${esc(field(item, 'description') || field(item, 'purpose') || '')}</td>
-            </tr>
-        `).join('') + `
+
+        const totalCells = [
+            `<td colspan="2" style="text-align:right;"><strong>${esc(t('lu.total'))}</strong></td>`
+        ];
+        if (showSqm) totalCells.push(`<td><strong>${esc(totalSqmFormatted)}</strong></td>`);
+        if (showRapd) totalCells.push(`<td><strong>${esc(num(totalRapd))}</strong></td>`);
+        if (showBkd) totalCells.push(`<td><strong>${esc(num(totalBkd))}</strong></td>`);
+        if (showPct) totalCells.push(`<td><strong>${esc(num(`${totalPct.toFixed(2)}%`))}</strong></td>`);
+        if (showPlots) totalCells.push(`<td><strong>${esc(totalPlots > 0 ? num(totalPlots) : '-')}</strong></td>`);
+        if (showDesc) totalCells.push(`<td>${esc(t('lu.totalDesc'))}</td>`);
+
+        tbody.innerHTML = bodyHtml + `
             <tr style="background:#f4f7fb; font-weight:700; border-top:2px solid var(--primary);">
-                <td colspan="2" style="text-align:right;"><strong>${window.I18N.getLang() === 'ne' ? 'कुल जम्मा:' : 'Total:'}</strong></td>
-                <td><strong>${esc(num(totalSqmFormatted))}</strong></td>
-                <td><strong>${esc(num(totalRopani))}</strong></td>
-                <td><strong>${esc(num(`${totalPct.toFixed(2)}%`))}</strong></td>
-                <td>${window.I18N.getLang() === 'ne' ? 'आयोजनाको कुल स्वीकृत क्षेत्रफल' : 'Total Approved Project Area'}</td>
+                ${totalCells.join('')}
             </tr>
         `;
     }
@@ -1762,7 +2392,60 @@
     /* ========================================================================
        6. DOCUMENTS PAGE (documents.html)
        ======================================================================== */
+    function formatDocCategoryLabel(cat) {
+        const key = String(cat || '').toLowerCase();
+        const isEn = window.I18N.getLang() === 'en';
+        const known = {
+            gazette: isEn ? 'Gazette' : 'राजपत्र / Gazette',
+            directive: isEn ? 'Directives' : 'निर्देशिका / Directive',
+            notice: isEn ? 'Notices' : 'सूचना / Notice',
+            policy: isEn ? 'Policy' : 'नीति / Policy',
+            tender: isEn ? 'Tender' : 'बोलपत्र / Tender'
+        };
+        if (known[key]) return known[key];
+        return key.replace(/[-_]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+    }
+
+    function syncDocumentFilterPills() {
+        const container = document.getElementById('docFilterPills');
+        if (!container) return;
+        const existing = new Set(Array.from(container.querySelectorAll('.filter-pill')).map(b => String(b.dataset.cat || '').toLowerCase()));
+        const customCats = [];
+        pageState.documents.forEach(d => {
+            const c = String(d.category || '').trim().toLowerCase();
+            if (c && !existing.has(c) && !customCats.includes(c)) customCats.push(c);
+        });
+        customCats.forEach(c => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'filter-pill';
+            btn.dataset.cat = c;
+            btn.dataset.customCat = '1';
+            btn.textContent = formatDocCategoryLabel(c);
+            btn.addEventListener('click', () => {
+                container.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                pageState.docFilter = btn.dataset.cat || 'all';
+                renderDocuments();
+            });
+            container.appendChild(btn);
+        });
+        container.querySelectorAll('.filter-pill[data-custom-cat="1"]').forEach(b => {
+            b.textContent = formatDocCategoryLabel(b.dataset.cat);
+        });
+    }
+
+    function applyLegalFrameworkVisibility() {
+        const legalCard = document.getElementById('legalFrameworkCard');
+        if (legalCard) {
+            legalCard.style.display = isShown('show_legal_framework') ? '' : 'none';
+        }
+    }
+
     function renderDocuments() {
+        applyLegalFrameworkVisibility();
+        syncDocumentFilterPills();
+        renderCustomSectionsForPage('documents');
         const grid = document.getElementById('documentsGrid');
         if (!grid) return;
 
@@ -2385,6 +3068,8 @@
         }
 
         if (page === 'documents') {
+            applyLegalFrameworkVisibility();
+            renderCustomSectionsForPage('documents');
             activePageLangHandler = renderDocuments;
             document.querySelectorAll('#docFilterPills .filter-pill').forEach(btn => {
                 btn.addEventListener('click', () => {

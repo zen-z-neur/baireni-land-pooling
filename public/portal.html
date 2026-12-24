@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="/css/portal.css?v=6" />
   <link rel="preload" as="image" href="/images/nepal-emblem.svg" />
   <link rel="preload" as="image" href="/images/vyas-municipality-logo.png?v=2" />
-  <script src="/js/i18n.js?v=6"></script>
-  <script src="/js/api.js?v=9"></script>
+  <script src="/js/i18n.js?v=7"></script>
+  <script src="/js/api.js?v=10"></script>
   <style>
     .portal-designation-wrap {
       margin: 6px 0 4px;
@@ -87,6 +87,159 @@
       font-size: 0.8rem;
       color: var(--p-muted, #5c6b7a);
       margin: 0 0 10px 0;
+    }
+    /* Live Parcel Lookup Cards & 4-stage tracker */
+    .parcel-results-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .parcel-card {
+      background: #ffffff;
+      border: 1px solid #d5e0ec;
+      border-top: 4px solid #154360;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 38, 60, 0.05);
+    }
+    .parcel-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e6edf4;
+      margin-bottom: 14px;
+    }
+    .parcel-card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #154360;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .parcel-card-sub {
+      font-size: 0.83rem;
+      color: #5c6b7a;
+      margin-top: 3px;
+    }
+    .parcel-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .parcel-info-item {
+      background: #f6f9fc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 12px;
+    }
+    .parcel-info-item .pi-label {
+      font-size: 0.74rem;
+      color: #64748b;
+      text-transform: none;
+      margin-bottom: 2px;
+    }
+    .parcel-info-item .pi-value {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f2940;
+      word-break: break-word;
+    }
+    .parcel-stage-tracker {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 720px) {
+      .parcel-stage-tracker {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .parcel-stage {
+      border-radius: 10px;
+      padding: 10px 10px 11px;
+      border: 1px solid #dce4ee;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .parcel-stage .ps-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .parcel-stage .ps-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.3;
+    }
+    .parcel-stage .ps-state {
+      font-size: 0.7rem;
+      margin-top: 3px;
+      color: #64748b;
+    }
+    .parcel-stage.done {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+    }
+    .parcel-stage.done .ps-dot {
+      background: #059669;
+      color: #fff;
+    }
+    .parcel-stage.done .ps-title,
+    .parcel-stage.done .ps-state {
+      color: #065f46;
+    }
+    .parcel-stage.active {
+      background: #fffbeb;
+      border-color: #fbbf24;
+    }
+    .parcel-stage.active .ps-dot {
+      background: #d97706;
+      color: #fff;
+    }
+    .parcel-stage.active .ps-title,
+    .parcel-stage.active .ps-state {
+      color: #92400e;
+    }
+    .parcel-disabled-banner {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 18px 20px;
+      border-radius: 12px;
+      background: #fff8eb;
+      border: 1.5px solid #f5d08a;
+      color: #7c4a03;
+    }
+    .parcel-disabled-banner i {
+      font-size: 1.5rem;
+      color: #d97706;
+      margin-top: 2px;
+    }
+    .parcel-remarks-box {
+      margin-top: 12px;
+      padding: 9px 12px;
+      background: #f8fafc;
+      border-left: 3px solid #154360;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      color: #334155;
     }
   </style>
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/index.html","/about.html","/progress.html","/map.html","/news.html","/documents.html","/gallery.html","/contact.html","/login.html","/portal.html"]},"eagerness":"moderate"}]}</script>
@@ -197,70 +350,52 @@
             </div>
           </div>
 
-          <!-- 2. Plot & Lalpurja Status Lookup (SKELETON ONLY — COMING SOON) -->
+          <!-- 2. Live Plot & Lalpurja Status Lookup -->
           <div class="portal-section p-hidden" id="section-plot">
-            <div class="coming-soon-banner">
-              <div class="coming-soon-icon"><i class="fas fa-clock"></i></div>
-              <div>
-                <h3 data-p-i18n="plot_cs_title">शीघ्र आउँदैछ (Coming Soon) — डिजिटल कित्ता तथा लालपुर्जा विवरण सेवा</h3>
-                <p data-p-i18n="plot_cs_desc">नापी तथा मालपोत डिजिटल एकीकरण पश्चात उपलब्ध हुनेछ। हाल यो सेवाको पूर्वावलोकन (Preview) मात्र देखाइएको छ। विस्तृत जानकारीको लागि आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।</p>
-              </div>
-            </div>
-
             <div class="p-card">
               <div class="p-card-header">
-                <h3 class="p-card-title"><i class="fas fa-search-location"></i> <span data-p-i18n="plot_lookup_heading">साविक कित्ता तथा नयाँ घडेरी खोजी (पूर्वावलोकन)</span></h3>
-                <span class="p-badge p-badge-gold"><i class="fas fa-hourglass-half"></i> <span data-p-i18n="badge_coming_soon">शीघ्र आउँदैछ / Coming Soon</span></span>
+                <h3 class="p-card-title"><i class="fas fa-search-location"></i> <span data-p-i18n="plot_lookup_heading">साविक कित्ता तथा नयाँ घडेरी खोजी</span></h3>
+                <span class="p-badge p-badge-user" id="plot-live-badge"><i class="fas fa-database"></i> <span data-p-i18n="plot_live_badge">प्रत्यक्ष खोज / Live Search</span></span>
               </div>
               <div class="p-card-body">
-                <div class="skeleton-preview-box">
-                  <span class="skeleton-tag" data-p-i18n="preview_only">PREVIEW ONLY</span>
-                  <div class="p-form-grid-3">
-                    <div class="p-field">
-                      <label class="p-label" data-p-i18n="plot_sabik_kitta">साविक कित्ता नं. (Sabik Kitta No.)</label>
-                      <input type="text" class="p-input" disabled placeholder="उदा. १४५" />
-                    </div>
-                    <div class="p-field">
-                      <label class="p-label" data-p-i18n="plot_map_sheet">नक्सा सिट नं. (Map Sheet No.)</label>
-                      <input type="text" class="p-input" disabled placeholder="उदा. ०३२-०९८०" />
-                    </div>
-                    <div class="p-field">
-                      <label class="p-label" data-p-i18n="plot_owner_name">जग्गाधनीको नाम (Landowner Name)</label>
-                      <input type="text" class="p-input" disabled placeholder="जग्गाधनीको पूरा नाम" />
-                    </div>
+                <div id="parcel-lookup-disabled" class="parcel-disabled-banner p-hidden">
+                  <i class="fas fa-pause-circle"></i>
+                  <div>
+                    <h4 style="margin:0 0 4px;" data-p-i18n="plot_disabled_title">कित्ता तथा लालपुर्जा खोज सेवा हाल अस्थायी रूपमा बन्द छ</h4>
+                    <p style="margin:0; font-size:0.88rem;" data-p-i18n="plot_disabled_desc">प्रशासनबाट हाल यो सेवा निष्क्रिय गरिएको छ। विस्तृत जानकारीका लागि कृपया आयोजना कार्यान्वयन इकाई (PIU), बैरेनीमा सम्पर्क गर्नुहोस्।</p>
                   </div>
-                  <div class="p-mt-2">
-                    <button type="button" class="p-btn p-btn-primary" disabled>
-                      <i class="fas fa-search"></i> <span data-p-i18n="plot_search_btn">कित्ता विवरण खोज्नुहोस् (शीघ्र उपलब्ध)</span>
-                    </button>
-                  </div>
+                </div>
 
-                  <div class="lalpurja-timeline">
-                    <div class="timeline-stage">
-                      <div class="stage-num">१</div>
-                      <h4 data-p-i18n="stage_1">जग्गा योगदान</h4>
-                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
-                      <div class="skeleton-line"></div>
+                <div id="parcel-lookup-active-wrap">
+                  <p class="p-text-muted p-text-sm" style="margin:0 0 14px;" data-p-i18n="plot_lookup_hint">
+                    आफ्नो साविक कित्ता नं., नक्सा सिट नं. वा जग्गाधनीको नाम मध्ये कम्तिमा एक विवरण हालेर खोज्नुहोस्।
+                  </p>
+                  <form id="parcel-lookup-form" novalidate>
+                    <div class="p-form-grid-3">
+                      <div class="p-field">
+                        <label class="p-label" for="lookup-kitta" data-p-i18n="plot_sabik_kitta">साविक कित्ता नं. (Sabik Kitta No.)</label>
+                        <input type="text" id="lookup-kitta" class="p-input" placeholder="उदा. 145 वा १४५" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="lookup-sheet" data-p-i18n="plot_map_sheet">नक्सा सिट नं. (Map Sheet No.)</label>
+                        <input type="text" id="lookup-sheet" class="p-input" placeholder="उदा. 032-0980" />
+                      </div>
+                      <div class="p-field">
+                        <label class="p-label" for="lookup-owner" data-p-i18n="plot_owner_name">जग्गाधनीको नाम (Landowner Name)</label>
+                        <input type="text" id="lookup-owner" class="p-input" placeholder="जग्गाधनीको नाम" />
+                      </div>
                     </div>
-                    <div class="timeline-stage">
-                      <div class="stage-num">२</div>
-                      <h4 data-p-i18n="stage_2">नयाँ घडेरी बाँडफाँड</h4>
-                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
-                      <div class="skeleton-line"></div>
+                    <div class="p-flex p-mt-2" style="gap:10px; flex-wrap:wrap;">
+                      <button type="submit" class="p-btn p-btn-primary" id="lookup-search-btn">
+                        <i class="fas fa-search"></i> <span data-p-i18n="plot_search_btn">कित्ता विवरण खोज्नुहोस्</span>
+                      </button>
+                      <button type="button" class="p-btn p-btn-outline" id="lookup-clear-btn">
+                        <i class="fas fa-times"></i> <span data-p-i18n="plot_clear_btn">सफा गर्नुहोस्</span>
+                      </button>
                     </div>
-                    <div class="timeline-stage">
-                      <div class="stage-num">३</div>
-                      <h4 data-p-i18n="stage_3">नापी प्रमाणीकरण</h4>
-                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
-                      <div class="skeleton-line"></div>
-                    </div>
-                    <div class="timeline-stage">
-                      <div class="stage-num">४</div>
-                      <h4 data-p-i18n="stage_4">लालपुर्जा वितरण</h4>
-                      <span class="p-badge p-badge-neutral" data-p-i18n="stage_pending_sync">एकीकरण बाँकी</span>
-                      <div class="skeleton-line"></div>
-                    </div>
-                  </div>
+                  </form>
+
+                  <div id="parcel-lookup-results"></div>
                 </div>
               </div>
             </div>
@@ -472,6 +607,7 @@
   <div id="site-footer"></div>
   <div id="p-toast-container"></div>
 
-  <script src="/js/portal.js?v=7"></script>
+  <script src="/js/nepal-area.js?v=1"></script>
+  <script src="/js/portal.js?v=8"></script>
 </body>
 </html>

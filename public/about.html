@@ -13,8 +13,8 @@
     <link rel="stylesheet" href="/css/main.css?v=7">
     <link rel="stylesheet" href="/css/org-chart.css?v=3">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <script src="/js/i18n.js?v=6"></script>
-    <script src="/js/api.js?v=9"></script>
+    <script src="/js/i18n.js?v=7"></script>
+    <script src="/js/api.js?v=10"></script>
     <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/login.html","/portal.html"]},"eagerness":"moderate"}]}</script>
     <link rel="icon" type="image/png" href="/images/vyas-municipality-logo.png?v=2">
     <link rel="apple-touch-icon" href="/images/vyas-municipality-logo.png?v=2">
@@ -73,44 +73,48 @@
                 </div>
 
                 <!-- Quick Facts Card -->
-                <div class="card" style="border-top:5px solid var(--primary);">
+                <div class="card" id="aboutProfileCard" style="border-top:5px solid var(--primary);">
                     <div class="card-body">
                         <h3 style="color:var(--primary-dark); font-size:18px; margin-bottom:14px; border-bottom:2px solid var(--border); padding-bottom:10px;">
                             <i class="fas fa-clipboard-check" style="color:var(--secondary); margin-right:8px;"></i>
                             <span data-i18n="about.profileTitle">आयोजनाको आधिकारिक चिनारी</span>
                         </h3>
-                        <table style="width:100%; border-collapse:collapse; font-size:14px;">
+                        <table id="aboutProfileTable" style="width:100%; border-collapse:collapse; font-size:14px;">
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light); width:38%;" data-i18n="about.profNameLabel">आयोजना नाम</td>
-                                <td style="padding:8px 0; font-weight:700; color:var(--primary-dark);" data-i18n="about.profNameVal">बैरेनी जग्गा एकीकरण आयोजना (प्रथम चरण)</td>
+                                <td id="aboutProfName" style="padding:8px 0; font-weight:700; color:var(--primary-dark);" data-i18n="about.profNameVal">बैरेनी जग्गा एकीकरण आयोजना (प्रथम चरण)</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profLocLabel">स्थल</td>
-                                <td style="padding:8px 0; font-weight:600;" data-i18n="about.profLocVal">बैरेनी, व्यास-१०, तनहुँ (व्यास मार्ग ४ कि.मी.)</td>
+                                <td id="aboutProfLoc" style="padding:8px 0; font-weight:600;" data-i18n="about.profLocVal">बैरेनी, व्यास-१०, तनहुँ (व्यास मार्ग ४ कि.मी.)</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profAreaLabel">कुल क्षेत्रफल</td>
-                                <td style="padding:8px 0; font-weight:700; color:var(--success-dark);" data-i18n="about.profAreaVal">२६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.)</td>
+                                <td id="aboutProfArea" style="padding:8px 0; font-weight:700; color:var(--success-dark);" data-i18n="about.profAreaVal">२६२-९-१-० रोपनी (१,३३,५८२.२१ व.मि.)</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profBenLabel">कित्ता / लाभग्राही</td>
-                                <td style="padding:8px 0; font-weight:600;" data-i18n="about.profBenVal">३४७ साबिक कित्ता / २३१ प्रत्यक्ष लाभग्राही परिवार</td>
+                                <td id="aboutProfBen" style="padding:8px 0; font-weight:600;" data-i18n="about.profBenVal">३४७ साबिक कित्ता / २३१ प्रत्यक्ष लाभग्राही परिवार</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profCostLabel">कुल लागत</td>
-                                <td style="padding:8px 0; font-weight:700; color:var(--accent-dark);" data-i18n="about.profCostVal">रु. ९,६२,४८,५२२.२१ (रु. ९.६२ करोड)</td>
+                                <td id="aboutProfCost" style="padding:8px 0; font-weight:700; color:var(--accent-dark);" data-i18n="about.profCostVal">रु. ९,६२,४८,५२२.२१ (रु. ९.६२ करोड)</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profGazLabel">राजपत्र स्वीकृति</td>
-                                <td style="padding:8px 0; font-weight:600;" data-i18n="about.profGazVal">२०७८ फागुन ०२ (नेपाल राजपत्र)</td>
+                                <td id="aboutProfGaz" style="padding:8px 0; font-weight:600;" data-i18n="about.profGazVal">२०७८ फागुन ०२ (नेपाल राजपत्र)</td>
                             </tr>
                             <tr style="border-bottom:1px solid #edf2f7;">
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profFinLabel">वित्तीय स्रोत</td>
-                                <td style="padding:8px 0; font-weight:600;" data-i18n="about.profFinVal">व्यास न.पा. (३०%), TDF ऋण (७०%)</td>
+                                <td id="aboutProfFin" style="padding:8px 0; font-weight:600;" data-i18n="about.profFinVal">व्यास न.पा. (३०%), TDF ऋण (७०%)</td>
+                            </tr>
+                            <tr id="aboutProfStatusRow" style="border-bottom:1px solid #edf2f7; display:none;">
+                                <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profStatusLabel">आयोजनाको अवस्था</td>
+                                <td id="aboutProfStatus" style="padding:8px 0; font-weight:600;"></td>
                             </tr>
                             <tr>
                                 <td style="padding:8px 0; color:var(--text-light);" data-i18n="about.profTechLabel">प्राविधिक सहयोग</td>
-                                <td style="padding:8px 0; font-weight:600;" data-i18n="about.profTechVal">NSET नेपाल तथा देको-मिवा-ईतापाके भक्तपुर</td>
+                                <td id="aboutProfTech" style="padding:8px 0; font-weight:600;" data-i18n="about.profTechVal">NSET नेपाल तथा देको-मिवा-ईतापाके भक्तपुर</td>
                             </tr>
                         </table>
                     </div>
@@ -301,6 +305,18 @@
         </div>
     </section>
 
+    <!-- Dynamic Financial Summary & Contribution Rules -->
+    <section class="section alt-bg" id="aboutFinancialsSection" style="display:none;">
+        <div class="container" id="aboutFinancialsContainer"></div>
+    </section>
+
+    <section class="section" id="aboutContributionSection" style="display:none;">
+        <div class="container" id="aboutContributionContainer"></div>
+    </section>
+
+    <!-- Admin-configured Custom Datasets Mount -->
+    <div id="customSectionsMount"></div>
+
     <!-- Strengths, Challenges & Future Plans -->
     <section class="section">
         <div class="container">
@@ -331,6 +347,7 @@
 
     <div id="site-footer"></div>
 
-    <script src="/js/pages-public.js?v=7"></script>
+    <script src="/js/nepal-area.js?v=1"></script>
+    <script src="/js/pages-public.js?v=8"></script>
 </body>
 </html>

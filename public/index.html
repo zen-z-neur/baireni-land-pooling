@@ -12,8 +12,8 @@
     <link rel="preload" as="image" href="/images/vyas-municipality-logo.png?v=2">
     <link rel="stylesheet" href="/css/main.css?v=7">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <script src="/js/i18n.js?v=6"></script>
-    <script src="/js/api.js?v=9"></script>
+    <script src="/js/i18n.js?v=7"></script>
+    <script src="/js/api.js?v=10"></script>
     <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/login.html","/portal.html"]},"eagerness":"moderate"}]}</script>
     <link rel="icon" type="image/png" href="/images/vyas-municipality-logo.png?v=2">
     <link rel="apple-touch-icon" href="/images/vyas-municipality-logo.png?v=2">
@@ -147,14 +147,14 @@
                         <i class="fas fa-calendar-check"></i>
                         <div>
                             <strong data-i18n="home.gazetteLabel">राजपत्र स्वीकृति</strong>
-                            <span data-i18n="home.gazetteDate">२०७८ फागुन ०२</span>
+                            <span id="homeGazetteDate" data-i18n="home.gazetteDate">२०७८ फागुन ०२</span>
                         </div>
                     </div>
                     <div class="info-badge bottom-badge">
                         <i class="fas fa-coins"></i>
                         <div>
                             <strong data-i18n="home.costLabel">कुल आयोजना लागत</strong>
-                            <span data-i18n="home.costValue">रु. ९,६२,४८,५२२.२१</span>
+                            <span id="homeCostValue" data-i18n="home.costValue">रु. ९,६२,४८,५२२.२१</span>
                         </div>
                     </div>
                 </div>
@@ -175,7 +175,7 @@
             <div class="section-header">
                 <span class="section-tag" data-i18n="home.landUseTag">भू-उपयोग योजना</span>
                 <h2 data-i18n="home.landUseHeading">आयोजनाको प्रस्तावित भू-उपयोग बाँडफाँड</h2>
-                <p data-i18n="home.landUseSub"></p>
+                <p id="homeLandUseSub" data-i18n="home.landUseSub"></p>
                 <div class="section-divider"></div>
             </div>
             <div class="landuse-box" id="homeLandUseBars">
@@ -235,6 +235,9 @@
         </div>
     </section>
 
+    <!-- Admin-configured Custom Datasets Mount -->
+    <div id="customSectionsMount"></div>
+
     <!-- Way Forward / Upcoming Mega-Projects Band (PPT Slide 14) -->
     <section class="wayforward-band" id="homeWayForwardSection">
         <div class="container">
@@ -257,6 +260,7 @@
 
     <div id="site-footer"></div>
 
-    <script src="/js/pages-public.js?v=7"></script>
+    <script src="/js/nepal-area.js?v=1"></script>
+    <script src="/js/pages-public.js?v=8"></script>
 </body>
 </html>
